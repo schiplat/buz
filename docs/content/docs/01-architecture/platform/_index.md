@@ -17,7 +17,9 @@ You administer the **Manager control plane**: who can use what (RBAC, secret acc
 5. [Ops Approval Switch](./ops-approval-switch/) — two-person approval for host-config and grant changes
 6. [GitHub Actions Secrets/Variables Sync](./github-actions-sync/) — push values to GitHub repos
 7. [Admin Audit Logs](./admin-audit-logs/)
-8. [API Reference](./api-reference/)
+8. [OIDC Single Sign-On](./oidc-sso/) — any standards-compliant provider, JIT provisioning, back-channel logout
+9. [Instance Branding](./branding/) — custom logo, built-in mark stays the default
+10. [API Reference](./api-reference/)
 
 Pipeline YAML fields: [Authoring → Pipeline Format](/docs/01-architecture/authoring/pipeline-format/). Usage-side secret syntax: [Secrets & Variables](/docs/01-architecture/authoring/secrets-variables/).
 
@@ -31,5 +33,7 @@ Pipeline YAML fields: [Authoring → Pipeline Format](/docs/01-architecture/auth
   {{< card link="ops-approval-switch/" title="Ops Approval Switch" subtitle="Two-person approval for host-config changes" >}}
   {{< card link="github-actions-sync/" title="GitHub Actions Sync" subtitle="Bind secrets/vars to repos, push to Actions" >}}
   {{< card link="admin-audit-logs/" title="Admin Audit Logs" subtitle="Mutation audit + redaction" >}}
+  {{< card link="oidc-sso/" title="OIDC Single Sign-On" subtitle="Any OIDC provider, JIT, back-channel logout" >}}
+  {{< card link="branding/" title="Instance Branding" subtitle="Custom logo, built-in mark default" >}}
   {{< card link="api-reference/" title="API Reference" subtitle="HTTP endpoints" >}}
 {{< /cards >}}

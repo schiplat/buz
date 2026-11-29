@@ -318,3 +318,35 @@ Job execution records. Includes `trigger_params` (JSON) for manual trigger input
 Chunked log storage. Unique constraint on `(job_id, chunk_index)` for idempotent uploads.
 
 Reads use `ORDER BY step_order, chunk_index`. Per-step index layout is defined by the Runner (`step_log_base` + offsets in `crates/runner/src/client/poll.rs`) so display order matches execution: prepare → config → config prep → login → exec → RUN → stream → result. See [Secrets Access Control — Log display order](/docs/01-architecture/platform/secrets-access-control/#log-display-order-chunk_index).
+
+### SSO / identity tables (OIDC single sign-on, v2.1.10+)
+
+One authentication origin per user (`users.auth_source`: `local` | `oidc`;
+`users.password_login_disabled` gates password login for JIT-provisioned
+accounts), plus the browser round trip and the provider-driven revocation
+stamp (`users.sessions_revoked_epoch` — every user JWT with
+`iat <=` the stamp is refused; API tokens are unaffected). Design:
+[OIDC Single Sign-On](/docs/01-architecture/platform/oidc-sso/).
+
+| Table | Purpose |
+|-------|---------|
+| `oidc_settings` | Singleton (`id = 1`) web-editable SSO configuration — issuer, client id, **encrypted** client secret, redirect override, scopes, auto-provision policy, `token_auth` override, mirror-only `groups_claim`, `updated_by` |
+| `external_identities` | `(provider, issuer, subject)` → `user_id` binding; `groups_json` mirrors the IdP claim for display/audit only (never authorization) |
+| `pending_identities` | Refused sign-ins when auto-provision is off — the admin approval queue |
+| `sso_flows` | Authorization flows: hashed `state`, `nonce`, PKCE verifier — single-use, TTL'd |
+| `sso_tickets` | Session-handoff tickets after the callback: hashed, single-use, 60 s |
+
+### branding (v2.1.16)
+
+Singleton (`id = 1`) instance logo uploaded from **Settings → Branding**.
+
+| Column | Notes |
+|-------|-------|
+| `logo_mime` | Allowlisted `image/png` / `image/jpeg` / `image/webp` / `image/svg+xml` (magic-byte checked; SVG screened against a reject list) |
+| `logo_base64` | Image bytes inline as base64 — absent row means the built-in mark |
+| `logo_bytes` | Decoded size, capped at 512 KB by the API |
+| `updated_by` / `updated_at` | Actor + instant; **not** exposed in the public descriptor (pre-auth surface) |
+
+The public read path is `GET /api/v1/branding` (descriptor + recommendations)
+and `GET /api/v1/branding/logo` (bytes, ETag + `nosniff` + restrictive CSP).
+See [Instance Branding](/docs/01-architecture/platform/branding/).

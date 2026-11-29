@@ -34,7 +34,7 @@ In the Signet dashboard open **Clients → New client** and register Buz with:
 | Post-logout redirect URI | `{BUZ_BASE_URL}/auth/sso/logged-out` |
 | Back-channel logout URI | `{BUZ_BASE_URL}/api/v1/auth/oidc/backchannel-logout` |
 | Scopes | `openid profile email` |
-| Client authentication | `client_secret_post` (Buz negotiates if the provider only offers `client_secret_basic`) |
+| Client authentication | `client_secret_basic` (RFC 6749 §2.3.1 default — Signet declares both methods, so Buz sends Basic; an override exists on the SSO page) |
 
 `{BUZ_BASE_URL}` is the public origin users reach Buz at (for example
 `https://buz.example.com`). The Buz SSO page prints the same three URIs under

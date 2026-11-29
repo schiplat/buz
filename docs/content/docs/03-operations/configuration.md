@@ -109,7 +109,7 @@ level = "info"                 # error | warn | info | debug | trace
 | `server` | `tls_cert` + `tls_key` | Optional HTTPS (both required). See [TLS](/docs/03-operations/tls/) |
 | `database` | `path` | SQLite file |
 | `auth` | `jwt_secret` | Signs JWTs + encrypts secrets/hosts. **Required** (≥ 32 chars). Empty / `CHANGE_ME` / `changeme` / `demo-only` placeholders are **refused at startup** unless `BUZ_ALLOW_INSECURE_JWT=1` (local only) |
-| `auth` | `jwt_ttl_hours` | UI/API JWT lifetime |
+| `auth` | `jwt_ttl_hours` | UI/API JWT lifetime (default when no DB override; **Settings → SSO → Access policy** stores `session_ttl_hours` in the database and wins) |
 | `auth` | `runner_register_token_ttl_hours` | Runner JWT lifetime after register |
 | env `BUZ_JWT_SECRET` | — | Overrides `auth.jwt_secret` (same key derivation); takes precedence over the config file |
 | env `BUZ_HTTP_NO_SYSTEM_PROXY` | — | Set (any value except `0`) to skip the OS-level proxy probe in outbound HTTP clients and honor proxy environment variables explicitly (`http_proxy`/`https_proxy`/`all_proxy`/`no_proxy`). On macOS the default probe can stall seconds per process. See `.cargo/config.toml` for the workspace default |

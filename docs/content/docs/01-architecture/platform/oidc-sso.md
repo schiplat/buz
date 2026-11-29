@@ -277,12 +277,13 @@ Dashboard "Sign out"
   of stranding the user on a provider error page.
 
 Token-endpoint client authentication is negotiated from discovery:
-`client_secret_post` when the provider declares it (the common case),
-`Authorization: Basic` otherwise — providers that accept both work with
-either. `client_secret_post` stays the fallback when discovery is silent.
-The SSO settings page offers an explicit override (`auto` /
-`client_secret_basic` / `client_secret_post`) for providers whose discovery
-document is wrong or silent; `auto` keeps the negotiation above.
+`client_secret_basic` is the default (RFC 6749 §2.3.1) and is what Buz sends
+when the provider declares it — or declares nothing at all. Form credentials
+(`client_secret_post`) are used only when the provider positively declares
+them and does not declare Basic. The SSO settings page offers an explicit
+override (`auto` / `client_secret_basic` / `client_secret_post`) for
+providers whose discovery document is wrong or silent; `auto` keeps the
+negotiation above.
 
 ## Configuration
 

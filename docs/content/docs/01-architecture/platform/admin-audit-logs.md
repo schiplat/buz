@@ -10,18 +10,34 @@ aliases:
 
 Successful JWT mutations write best-effort rows to `audit_logs`. Platform admins can list and inspect them under **Access → Audit logs** (`/audit-logs`). Sensitive fields are redacted before insert; audit write failures never fail the primary API.
 
-## Recorded actions (v1)
+## Recorded actions (current)
 
 | Action | Resource |
 |--------|----------|
 | `auth.login` | user (never password) |
-| `secret.*` / `variable.*` / `host.*` | create / update / delete |
+| `auth.setup` | system — first platform admin |
+| `auth.change_password` | self |
+| `auth.oidc_login` / `auth.oidc_provision` | SSO sign-in + JIT-provisioned account |
+| `auth.oidc_backchannel_logout` | system — provider logout token revoked the account's sessions |
+| `auth.oidc_identity_approve` / `auth.oidc_identity_reject` | pending identity queue (platform admin) |
+| `branding.update` / `branding.reset` | instance logo (mime + size only — never the image bytes) |
+| `setting.update` / `setting.reset` | platform settings: session policy (`session_ttl_hours`, `session_idle_minutes`), plugin index knobs, SSO config (`auth.oidc`) |
+| `secret.*` / `variable.*` / `host.*` | create / update / delete (+ GitHub binds, push) |
 | `user.*` / `team.*` / `team.member_*` | create / update / delete / members |
-| `pipeline.*` | create / update / delete / toggle_active / trigger |
+| `pipeline.*` / `pipeline.yaml_*` | create / update / delete / toggle_active / trigger / YAML authoring |
 | `git_hook.*` | create / delete (no secret ciphertext) |
 | `api_token.create` / `api_token.revoke` | API tokens (never plaintext) |
+| `environment.*` | CRUD, overrides, host allowlist, concurrency cancel |
+| `github_connection.*` / `github_repo.*` | CRUD, test, fetch |
+| `runner.*` | create / update / delete / freeze / restart / reprobe / token reissue |
+| `sandbox_host.*` / `resource_grant.update` | ops namespace (enroll, config approvals, rollback, budget) |
+| `plugin_pool.*` / `plugin_source.*` | toggle, refresh, sources CRUD, sync, watermark reset |
 
 **Not recorded:** Runner poll/claim/heartbeat, job log upload, health, pure GETs.
+
+The closed action catalog lives in `crates/manager/src/audit.rs`; the
+route-coverage test (`tests/audit_coverage_test.rs`) fails CI when a write
+route ships without one.
 
 ## Tiered visibility
 

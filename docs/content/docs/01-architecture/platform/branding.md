@@ -46,6 +46,11 @@ small. The row carries `logo_mime`, `logo_bytes`, `updated_by` and
 (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`) and the bytes must
 match the declared format (magic bytes; structural checks for SVG).
 
+The **public descriptor** (`GET /api/v1/branding`) deliberately omits
+`updated_by`: it is readable before authentication, and a pre-auth caller has
+no business learning which account admins this instance. Who changed branding
+is in the audit log (`branding.update` / `branding.reset`, admin-scoped).
+
 ## Caching and rendering
 
 * `GET /api/v1/branding/logo` answers `Cache-Control: no-cache` with a
