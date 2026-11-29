@@ -32,8 +32,9 @@ const status = computed(() => {
   if (!branding.hasCustom) return 'Built-in mark'
   const info = branding.info
   const size = info?.size_bytes != null ? ` · ${formatBytes(info.size_bytes)}` : ''
-  const by = info?.updated_by ? ` · saved by ${info.updated_by}` : ''
-  return `Custom logo · ${info?.mime ?? 'image'}${size}${by}`
+  // No "saved by": the public descriptor deliberately omits the actor's
+  // username (pre-auth surface) — the audit log records it admin-side.
+  return `Custom logo · ${info?.mime ?? 'image'}${size}`
 })
 
 function formatBytes(bytes: number): string {

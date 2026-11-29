@@ -68,7 +68,12 @@ async fn upload_serves_bytes_with_cache_headers() {
     assert_eq!(branding["custom"], true);
     assert_eq!(branding["mime"], "image/png");
     assert_eq!(branding["size_bytes"], PNG_1X1.len() as i64);
-    assert_eq!(branding["updated_by"], "boss");
+    // The descriptor is public (the sign-in pages read it pre-auth), so an
+    // administrator's username must never ride along.
+    assert!(
+        branding.get("updated_by").is_none(),
+        "updated_by leaked in the public payload: {branding}"
+    );
     let etag_hex = branding["etag"].as_str().expect("content etag").to_string();
 
     let (status, headers, bytes) = logo_raw(&app).await;

@@ -20,7 +20,10 @@ export interface BrandingInfo {
   logo_url: string
   mime: string | null
   size_bytes: number | null
-  updated_by: string | null
+  /** Deliberately absent from the payload: the descriptor is a pre-auth
+   *  surface, so the acting admin's username never rides along (audit log
+   *  records it admin-side). Kept as `undefined` so old callers type-check. */
+  updated_by?: string | null
   updated_at: string | null
   /** Content-derived version for `?v=` cache busting; null with the built-in mark. */
   etag: string | null

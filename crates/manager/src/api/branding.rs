@@ -198,7 +198,11 @@ fn payload(row: Option<&crate::store::branding::BrandingRow>) -> Value {
         "logo_url": "/api/v1/branding/logo",
         "mime": row.map(|r| r.logo_mime.clone()),
         "size_bytes": row.map(|r| r.logo_bytes),
-        "updated_by": row.map(|r| r.updated_by.clone()),
+        // `updated_by` (an administrator's username) is deliberately NOT part
+        // of this payload: the descriptor is public — the sign-in pages read
+        // it before authentication — and a pre-auth caller has no business
+        // learning which account admins this instance. Who changed branding
+        // lives in the audit log (`branding.update`), which is admin-scoped.
         "updated_at": row.map(|r| r.updated_at.clone()),
         // Content-derived version for `?v=` cache busting; absent when built-in.
         "etag": etag,

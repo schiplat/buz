@@ -169,6 +169,33 @@ const bindTarget = ref<Record<string, string>>({}) // pending id → existing us
 const bindUsername = ref<Record<string, string>>({})
 const bindDisablePassword = ref<Record<string, boolean>>({})
 
+// Mirror of the backend's `services::username` derivation, for the placeholder
+// only (the server's value is authoritative): email local-part → display name
+// → sso-<12 chars of subject>, lowercased and restricted to the characters the
+// write path keeps. Stale hints caused real confusion when the backend's third
+// fallback changed from the literal `sso-user` to a subject-derived base.
+function defaultSsoUsername(item: PendingIdentity): string {
+  const sanitize = (raw: string): string => {
+    const cleaned = raw
+      .toLowerCase()
+      .split('')
+      .filter((c) => /[a-z0-9._-]/.test(c))
+      .join('')
+      .slice(0, 48)
+    return cleaned || ''
+  }
+  const local = item.email ? sanitize(item.email.split('@')[0] ?? '') : ''
+  if (local) return local
+  const name = sanitize(item.display_name?.trim() ?? '')
+  if (name) return name
+  const sub = (item.subject || '')
+    .split('')
+    .filter((c) => /[a-zA-Z0-9._-]/.test(c))
+    .slice(0, 12)
+    .join('')
+  return sub ? `sso-${sub.toLowerCase()}` : 'sso-user'
+}
+
 async function approveIdentity(item: PendingIdentity) {
   const existingId = bindTarget.value[item.id] ?? ''
   const disablePassword = bindDisablePassword.value[item.id] ?? false
@@ -475,7 +502,7 @@ onMounted(load)
                 v-if="!(bindTarget[item.id])"
                 v-model="bindUsername[item.id]"
                 type="text"
-                :placeholder="`Username (default: ${(item.email || 'sso-user').split('@')[0]})`"
+                :placeholder="`Username (default: ${defaultSsoUsername(item)})`"
                 class="w-52 rounded-xl border border-border bg-background px-2 py-1 text-xs"
               />
               <label v-if="bindTarget[item.id]" class="flex items-center gap-1.5 text-[11px] text-muted-foreground">

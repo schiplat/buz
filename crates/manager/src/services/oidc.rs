@@ -183,8 +183,9 @@ impl EffectiveOidc {
             || issuer.starts_with("http://localhost")
             || issuer.starts_with("http://[::1]");
         if !issuer.starts_with("https://") && !is_local_http {
-            return Err("issuer must be https (http allowed only for localhost                         development)"
-                .into());
+            return Err(
+                "issuer must be https (http allowed only for localhost development)".into(),
+            );
         }
         if self.client_id.trim().is_empty() {
             return Err("client_id is required when SSO is enabled".into());
