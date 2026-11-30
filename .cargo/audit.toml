@@ -2,6 +2,34 @@
 # SECURITY.md. Anything not listed here must stay clean.
 [advisories]
 ignore = [
+    # curve25519-dalek 4.1.3 (via crypto_box 0.9.1): scalar-multiplication
+    # arithmetic bug in the **AVX-512 backend** only. Advisory 2026-11-29,
+    # patched in >=5.1.0; the 4.x line has no fixed release, and crypto_box 0.9.1
+    # is the newest release and pins `curve25519-dalek = "4"`, so the 4.1.3 edge
+    # cannot be upgraded away without replacing the sealed-box primitive.
+    #
+    # Where the vulnerable code can actually run: x86_64, and only when that
+    # backend is compiled in — nightly with `--cfg
+    # curve25519_dalek_backend="unstable_avx512"` (4.2.0-5.0.0-rc.1) or
+    # `..._backend="avx512"` (5.0.0), or `+avx512ifma` target features. On the
+    # 4.x line the backend is chosen at *runtime*: nightly build plus a CPU
+    # exposing avx512ifma AND avx512vl. Release builds are pinned stable
+    # (rust-toolchain.toml, CI toolchain inputs) with RUSTFLAGS `-D warnings
+    # -C debuginfo=0` and no `target-cpu` override, so the backend is not
+    # compiled in; aarch64 (macOS aarch64, linux aarch64) has no AVX-512 at all.
+    #
+    # Consequence is fail-closed, not a security break: an affected build can
+    # call an attacker-chosen Edwards/Ristretto point invalid, so a *valid*
+    # signature is rejected. It cannot turn a bad signature into an accepted
+    # one — and the workspace is the verifier for signatures it already trusts
+    # by transport. x25519 (the path crypto_box actually uses for sealed boxes)
+    # is explicitly unaffected; ed25519-dalek is on 5.1.0 since the same
+    # commit, so plugin-signature verification never sees 4.1.3.
+    #
+    # Revisit when crypto_box ships a curve25519-dalek 5.x-compatible release, or
+    # when the sealed-box path is reimplemented on a maintained crate. See
+    # SECURITY.md.
+    "RUSTSEC-2026-0620",
     # rsa (via russh SSH support): Marvin Attack timing side channel. No fixed
     # release exists upstream. Impact is limited to RSA key exchange paths —
     # prefer Ed25519 keys and modern ciphers. See SECURITY.md.
