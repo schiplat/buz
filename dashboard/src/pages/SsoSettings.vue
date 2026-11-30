@@ -94,6 +94,7 @@ const policyError = ref('')
 let policyNoticeTimer: number | undefined
 const copiedKey = ref('')
 const notice = ref('')
+const saveWarning = ref('')
 const error = ref('')
 
 const tick = ref(0)
@@ -117,6 +118,17 @@ const probeHealthy = computed(
 // down at save/startup time). The UI must say so instead of leaving a bare
 // "Inactive" next to a switched-on toggle.
 const runtimeInactive = computed(() => enabled.value && !active.value)
+
+// Tooltip for the status chip — the three reasons SSO can sit inactive, so
+// the chip itself points at the next action instead of decorating the strip.
+const statusChipTitle = computed(() => {
+  if (active.value) return 'Runtime active — SSO sign-ins are served.'
+  if (firstTime.value) {
+    return 'No configuration saved yet — fill in Provider connection and Save.'
+  }
+  if (!enabled.value) return 'Sign-in is switched off.'
+  return 'Sign-in is on but inactive — see the warning below: the provider is unreachable, or the issuer does not match.'
+})
 
 const probeAge = computed(() => {
   if (lastProbeAt.value === null) return ''
@@ -334,6 +346,7 @@ async function save() {
   saving.value = true
   error.value = ''
   notice.value = ''
+  saveWarning.value = ''
   try {
     const secretNeeded = replacingSecret.value || !oidcMeta.value?.client_secret_configured
     const settings = await oidcSettingsApi.update({
@@ -351,7 +364,18 @@ async function save() {
     probe.value = null
     lastProbeAt.value = null
     if (!settings.auto_provision) await loadPendingCount()
-    notice.value = 'Saved and applied.'
+    // "Saved" and "applied" are separate outcomes: the row is always persisted,
+    // but activation (runtime build against live discovery) can fail — the
+    // backend returns the reason in `activation_error` next to `active: false`.
+    if (settings.active) {
+      notice.value = 'Saved and applied.'
+    } else if (!settings.enabled) {
+      notice.value = 'Saved — single sign-on is switched off.'
+    } else {
+      saveWarning.value = settings.activation_error
+        ? `Saved, but sign-in is inactive: ${settings.activation_error}`
+        : 'Saved, but sign-in is inactive — run Test connection for the likely cause.'
+    }
   } catch (e: any) {
     error.value = e.message || 'Save failed'
   } finally {
@@ -369,6 +393,7 @@ async function clearConfiguration() {
     return
   error.value = ''
   notice.value = ''
+  saveWarning.value = ''
   try {
     apply(await oidcSettingsApi.reset())
     probe.value = null
@@ -474,6 +499,7 @@ async function setPolicy(value: boolean) {
         <span
           class="inline-flex items-center gap-1.5"
           :class="active ? 'chip-success' : 'chip-neutral'"
+          :title="statusChipTitle"
         >
           <span class="h-1.5 w-1.5 rounded-full" :class="active ? 'bg-success' : 'bg-muted-foreground'" />
           {{ active ? 'Active' : 'Inactive' }}
@@ -521,12 +547,48 @@ async function setPolicy(value: boolean) {
         </UiButton>
       </div>
 
-      <p v-if="runtimeInactive" class="notice-warning text-sm">
-        Sign-in is switched on, but the runtime is inactive. The provider's
-        discovery document must report the issuer above character-for-character
-        (<span class="font-mono">{{ issuer }}</span>) — run Test connection to
-        see what it actually reports.
-      </p>
+      <!-- Inactive ↔ diagnostics linkage: the banner states what the last
+           probe found and carries its own Test connection action, so the
+           status chip and the probe stop reading as unrelated features. -->
+      <div
+        v-if="runtimeInactive"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 notice-warning text-sm"
+      >
+        <span class="min-w-0">
+          <template v-if="probe?.ok && probe.issuer_match === false">
+            Issuer mismatch: the provider reports
+            <span class="font-mono">{{ probe.discovered_issuer }}</span> — it must
+            match the Issuer above
+            (<span class="font-mono">{{ issuer }}</span>) character-for-character.
+            Fix it and Save.
+          </template>
+          <template v-else-if="probe && !probe.ok">
+            The provider is unreachable right now
+            (<span class="font-mono">{{ probe.error }}</span>) — sign-in stays
+            inactive until discovery succeeds.
+          </template>
+          <template v-else-if="probe?.ok">
+            The provider is reachable and the issuer matches — Save re-applies
+            the configuration and should activate sign-in.
+          </template>
+          <template v-else>
+            Sign-in is switched on, but the runtime is inactive. The provider's
+            discovery document must report the issuer above
+            character-for-character
+            (<span class="font-mono">{{ issuer }}</span>).
+          </template>
+        </span>
+        <UiButton
+          variant="outline"
+          size="sm"
+          :disabled="testing || !issuer.trim()"
+          class="ml-auto"
+          title="Probes the discovery document — nothing is saved."
+          @click="testConnection"
+        >
+          {{ testing ? 'Testing…' : 'Test connection' }}
+        </UiButton>
+      </div>
 
       <p v-if="!loading && error" class="field-error">{{ error }}</p>
 
@@ -645,6 +707,7 @@ async function setPolicy(value: boolean) {
                   type="button"
                   variant="outline"
                   :disabled="testing || !issuer.trim()"
+                  title="Probes the issuer's discovery document — nothing is saved, so you can verify before the first Save."
                   @click="testConnection"
                 >
                   {{ testing ? 'Testing…' : 'Test connection' }}
@@ -698,6 +761,7 @@ async function setPolicy(value: boolean) {
               </div>
 
               <p v-if="notice" class="notice-success text-sm">{{ notice }}</p>
+              <p v-if="saveWarning" class="notice-warning text-sm">{{ saveWarning }}</p>
               <p v-if="error" class="field-error">{{ error }}</p>
             </div>
           </div>

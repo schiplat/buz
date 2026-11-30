@@ -23,6 +23,10 @@ export interface OidcSettings {
   groups_claim: string
   updated_by: string
   active: boolean
+  /** Set on the PUT response when the configuration saved but the runtime
+   *  could not activate (provider unreachable, issuer mismatch). `null` on
+   *  GET and on successful activation — the why behind `active: false`. */
+  activation_error: string | null
   validation: { ok: boolean; error?: string }
 }
 

@@ -48,6 +48,7 @@ const settings = (overrides: Partial<OidcSettings> = {}): OidcSettings => ({
   groups_claim: 'groups',
   updated_by: 'boss',
   active: true,
+  activation_error: null,
   validation: { ok: true },
   ...overrides,
 })
@@ -254,5 +255,26 @@ describe('SsoSettings', () => {
 
     expect(oidcSettingsApi.update).not.toHaveBeenCalled()
     expect(root.textContent).toContain('rides along with your first Save')
+  })
+
+  // A save that persists but fails to activate (provider unreachable, issuer
+  // mismatch) must not read as "Saved and applied." — the backend's
+  // `activation_error` is the why, shown next to the Inactive chip.
+  it('warns instead of claiming success when the save does not activate', async () => {
+    vi.mocked(oidcSettingsApi.update).mockResolvedValue(
+      settings({
+        active: false,
+        activation_error:
+          'discovery failed: issuer mismatch: expected http://localhost:8443, got http://127.0.0.1:8443',
+      }),
+    )
+    const root = await mountPage()
+
+    buttonByText(root, 'Save & apply').click()
+    await flush()
+
+    expect(root.textContent).not.toContain('Saved and applied.')
+    expect(root.textContent).toContain('Saved, but sign-in is inactive')
+    expect(root.textContent).toContain('issuer mismatch')
   })
 })
