@@ -400,7 +400,12 @@ async fn main() -> anyhow::Result<()> {
             &config.server.public_base_url,
             &config.auth.jwt_secret,
         ) {
-            Ok(effective) => services::oidc::OidcRuntime::build_effective(&effective).await,
+            Ok(effective) => services::oidc::OidcRuntime::build_effective(&effective)
+                .await
+                // build_effective logs the precise reason itself (config
+                // shape, empty secret, discovery mismatch); startup keeps
+                // serving local login with SSO off either way.
+                .unwrap_or(None),
             Err(error) => {
                 tracing::error!("oidc disabled — {error}");
                 None

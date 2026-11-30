@@ -412,7 +412,9 @@ async fn build_mock_runtime(
     effective: &manager::services::oidc::EffectiveOidc,
 ) -> Option<Arc<OidcRuntime>> {
     for _ in 0..3 {
-        if let Some(runtime) = OidcRuntime::build_effective(effective).await {
+        // `Err` here is the activation reason (discovery unreachable/mismatched)
+        // — the retry loop covers the transient-fetch starvation case only.
+        if let Ok(Some(runtime)) = OidcRuntime::build_effective(effective).await {
             return Some(runtime);
         }
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;

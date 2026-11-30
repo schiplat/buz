@@ -34,7 +34,10 @@ heartbeat_timeout_seconds = 90
 # auto_approve = ["standalone-runner"]
 
 [pipeline]
+# Import/export location for the `buz-manager pipeline import/export` CLI.
+# Pipeline definitions live in the database; never watched or written.
 yaml_scan_dir = "./pipelines"
+# Retired: accepted for compatibility, no longer used.
 yaml_scan_interval_seconds = 30
 
 ["*.aliyuncs.com"]

@@ -34,10 +34,12 @@ runner_register_token_ttl_hours = 24
 heartbeat_timeout_seconds = 90
 
 [pipeline]
-# File/Git authority for pipelines (mount or sync a repo here).
-# UI Save writes .yml into this dir and upserts the DB projection immediately;
-# the scanner also picks up external Git/FS edits on this interval.
+# Import/export location for the `buz-manager pipeline import/export` CLI
+# (git receives read-only snapshots). Pipeline definitions live in the
+# database; this directory is never watched or written by the server.
+# Default plugin index: ./pipelines/plugins
 yaml_scan_dir = "./pipelines"
+# Retired: accepted for compatibility, no longer used.
 yaml_scan_interval_seconds = 30
 
 ["*.aliyuncs.com"]

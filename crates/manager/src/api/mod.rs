@@ -183,7 +183,9 @@ pub fn router(state: AppState) -> Router {
         // Pipelines / jobs
         .route("/pipelines", get(pipelines::list).post(pipelines::create))
         .route("/pipelines/validate", post(pipelines::validate_yaml))
-        // File-backed YAML authoring (scan dir is authority; DB is projection)
+        // YAML-first authoring: the pipeline row is the authority — the
+        // API/UI is the only writer, nothing touches the scan dir on disk
+        // (that directory is the `pipeline import/export` CLI location only).
         .route(
             "/pipelines/yaml-files",
             get(pipeline_yaml_files::list_files).post(pipeline_yaml_files::create_file),

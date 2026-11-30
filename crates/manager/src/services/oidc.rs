@@ -452,18 +452,31 @@ impl OidcRuntime {
     /// disabled or the configuration is invalid — callers keep serving local
     /// login either way (SSO misconfiguration never prevents the server from
     /// starting).
-    pub async fn build_effective(effective: &EffectiveOidc) -> Option<Arc<Self>> {
+    ///
+    /// Returns `Ok(None)` when SSO is disabled, and `Err(reason)` when it is
+    /// enabled but could not be activated (invalid shape, empty secret,
+    /// unreachable provider, issuer mismatch). The reason is what the settings
+    /// API surfaces to the administrator — "saved but not applied" must come
+    /// with its why, not just a log line.
+    pub async fn build_effective(effective: &EffectiveOidc) -> Result<Option<Arc<Self>>, String> {
         if !effective.enabled {
-            return None;
+            return Ok(None);
         }
         if let Err(error) = effective.validate() {
             tracing::error!("oidc disabled — configuration invalid: {error}");
-            return None;
+            return Err(format!("configuration invalid: {error}"));
         }
         if effective.client_secret.trim().is_empty() {
             tracing::error!("oidc disabled — client secret is empty");
-            return None;
+            return Err("client secret is empty".into());
         }
+        let http = reqwest::Client::builder()
+            // Provider endpoints only; never follow redirects — discovery
+            // and JWKS URLs come from admin config and must answer directly.
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("http client init failed: {e}"))?;
         let runtime = Arc::new(Self {
             issuer: effective.issuer.trim().trim_end_matches('/').to_string(),
             client_id: effective.client_id.trim().to_string(),
@@ -473,13 +486,7 @@ impl OidcRuntime {
             auto_provision: effective.auto_provision,
             token_auth: effective.token_auth,
             groups_claim: effective.groups_claim.trim().to_string(),
-            http: reqwest::Client::builder()
-                // Provider endpoints only; never follow redirects — discovery
-                // and JWKS URLs come from admin config and must answer directly.
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(10))
-                .build()
-                .ok()?,
+            http,
             cached: RwLock::new(None),
         });
         // Fail fast on a plainly wrong issuer: an unreachable or lying
@@ -496,11 +503,11 @@ impl OidcRuntime {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         if let Err(error) = discovered {
-            tracing::error!("oidc disabled — discovery failed at startup: {error}");
-            return None;
+            tracing::error!("oidc disabled — discovery failed: {error}");
+            return Err(format!("discovery failed: {error}"));
         }
         tracing::info!(issuer = %runtime.issuer, "oidc sign-in enabled");
-        Some(runtime)
+        Ok(Some(runtime))
     }
 
     /// Discovery + JWKS, cached with a TTL. `force` bypasses the TTL — used

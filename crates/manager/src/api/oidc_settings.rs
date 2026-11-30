@@ -146,7 +146,7 @@ pub async fn get_settings(
     let row = crate::store::oidc_settings::get(&state.pool).await?;
     let effective = resolve_for_state(&state, row.as_ref())?;
     Ok(Json(ApiResponse::success(
-        settings_payload(&state, &effective, row.as_ref()).await,
+        settings_payload(&state, &effective, row.as_ref(), None).await,
     )))
 }
 
@@ -275,7 +275,14 @@ pub async fn update_settings(
     .await?;
 
     // Rebuild the runtime and swap it in: enabled/changed without a restart.
-    let runtime = oidc::OidcRuntime::build_effective(&effective).await;
+    // Activation can still fail here (provider unreachable, issuer mismatch) —
+    // that is NOT a save failure: the row is persisted and local login keeps
+    // working. The reason rides back to the administrator in the payload
+    // (`activation_error`) instead of living only in the manager log.
+    let (runtime, activation_error) = match oidc::OidcRuntime::build_effective(&effective).await {
+        Ok(runtime) => (runtime, None),
+        Err(reason) => (None, Some(reason)),
+    };
     state.set_oidc_runtime(runtime).await;
 
     audit::record(
@@ -292,6 +299,7 @@ pub async fn update_settings(
                 "token_auth": effective.token_auth.as_str(),
                 "groups_claim": effective.groups_claim,
                 "secret_changed": req.client_secret.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false),
+                "activated": activation_error.is_none(),
             }))),
     )
     .await;
@@ -299,7 +307,7 @@ pub async fn update_settings(
     let row = crate::store::oidc_settings::get(&state.pool).await?;
     let effective = resolve_for_state(&state, row.as_ref())?;
     Ok(Json(ApiResponse::success(
-        settings_payload(&state, &effective, row.as_ref()).await,
+        settings_payload(&state, &effective, row.as_ref(), activation_error).await,
     )))
 }
 
@@ -314,7 +322,11 @@ pub async fn reset_settings(
 
     let effective = oidc::resolve_effective(None, &state.config.server.public_base_url, "")
         .expect("the empty configuration always resolves");
-    let runtime = OidcRuntime::build_effective(&effective).await;
+    // The cleared configuration is disabled by definition — build_effective
+    // cannot fail here; `unwrap_or(None)` keeps the type honest anyway.
+    let runtime = OidcRuntime::build_effective(&effective)
+        .await
+        .unwrap_or(None);
     state.set_oidc_runtime(runtime).await;
 
     if existed {
@@ -326,7 +338,7 @@ pub async fn reset_settings(
     }
 
     Ok(Json(ApiResponse::success(
-        settings_payload(&state, &effective, None).await,
+        settings_payload(&state, &effective, None, None).await,
     )))
 }
 
@@ -380,10 +392,16 @@ fn resolve_for_state(
 /// The masked settings payload: `client_secret_configured` instead of the
 /// secret, plus the derivation inputs so the UI can explain the effective
 /// callback URL.
+///
+/// `activation_error` is set only on the PUT response when the configuration
+/// saved but the runtime could not activate (provider unreachable, issuer
+/// mismatch) — the why behind `active: false`. GET answers `None`: the reason
+/// is a property of the failing save, not of the stored state.
 async fn settings_payload(
     state: &AppState,
     effective: &EffectiveOidc,
     row: Option<&crate::store::oidc_settings::OidcSettingsRow>,
+    activation_error: Option<String>,
 ) -> serde_json::Value {
     let secret_configured = match row {
         Some(row) => !row.client_secret_ciphertext.is_empty(),
@@ -407,6 +425,11 @@ async fn settings_payload(
         "groups_claim": effective.groups_claim,
         "updated_by": row.as_ref().map(|r| r.updated_by.clone()).unwrap_or_default(),
         "active": state.oidc_runtime().await.is_some(),
+        // Why the last save failed to activate (provider unreachable, issuer
+        // mismatch, …). `None` on GET and on successful activation — the UI
+        // renders "Saved and applied" vs "Saved, but inactive: <reason>" from
+        // this pair with `active`.
+        "activation_error": activation_error,
         "validation": match effective.validate() {
             Ok(()) => serde_json::json!({ "ok": true }),
             Err(error) => serde_json::json!({ "ok": false, "error": error }),

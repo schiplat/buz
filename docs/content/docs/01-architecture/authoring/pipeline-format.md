@@ -8,7 +8,7 @@ aliases:
 
 Buz pipeline definitions follow a simplified GitHub Actions-style format with sequential step execution.
 
-> **Authoring direction:** File/Git under Manager `yaml_scan_dir` is the authority; the UI online editor writes that path. Form step-card authoring has been **removed** — see [YAML-First Pipeline Authoring](./yaml-first-authoring.md). Per-field tables below may still mention a historical **Form** column; ignore it when authoring (use YAML + Definition).
+> **Authoring direction:** **The pipeline row is the authority** — the UI/API editor writes the validated YAML straight into the database; nothing is watched or written on disk. `yaml_scan_dir` is only the import/export location for the `buz-manager pipeline import/export` CLI (git receives read-only snapshots). Form step-card authoring has been **removed** — see [YAML-First Pipeline Authoring](./yaml-first-authoring.md). Per-field tables below may still mention a historical **Form** column; ignore it when authoring (use YAML + Definition).
 
 ## Field registration (required before use)
 
