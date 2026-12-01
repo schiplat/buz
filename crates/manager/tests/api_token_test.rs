@@ -320,6 +320,11 @@ async fn ops_token_denied_identity_and_governance_planes() {
         ("GET", "/api/v1/users"),
         ("POST", "/api/v1/api-tokens"),
         ("POST", "/api/v1/auth/change-password"),
+        // SSO identity bindings are a second way into an account.
+        ("GET", "/api/v1/auth/oidc/identities/pending"),
+        ("POST", "/api/v1/auth/oidc/identities/pending/x/bind"),
+        ("DELETE", "/api/v1/auth/oidc/identities/pending/x"),
+        ("POST", "/api/v1/auth/oidc/identities/x/unbind"),
     ] {
         let resp = app
             .clone()

@@ -2,6 +2,8 @@ import apiClient from './client'
 
 /** An external identity bound to an account. `provider` is `oidc` today. */
 export interface UserIdentity {
+  /** The binding's id — what the unbind endpoint takes. */
+  id: string
   provider: string
   email: string
   display_name: string
@@ -57,4 +59,28 @@ export const usersApi = {
   async delete(id: string): Promise<void> {
     await apiClient.delete(`/users/${id}`)
   },
+  /**
+   * Remove one SSO binding from an account.
+   *
+   * `password` is required when the account signs in only through SSO — it
+   * has no usable local password, so without one it would be left with no way
+   * in. For an account whose password login stays open it is optional,
+   * and rotates the password when given.
+   */
+  async unbind(identityId: string, password?: string): Promise<UnbindResult> {
+    const resp = await apiClient.post(
+      `/auth/oidc/identities/${identityId}/unbind`,
+      password ? { password } : {},
+    )
+    return resp.data as UnbindResult
+  },
+}
+
+/** The outcome of removing one SSO binding from an account. */
+export interface UnbindResult {
+  user_id: string
+  username: string
+  /** True when the account signed in only through SSO and now signs in with
+   *  `password`: its local password login was restored by this request. */
+  restored_local_login: boolean
 }

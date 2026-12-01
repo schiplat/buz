@@ -256,3 +256,113 @@ pub async fn reject_pending(
         "dismissed": true,
     }))))
 }
+
+#[derive(Deserialize)]
+pub struct UnbindRequest {
+    /// Replacement local password. Required when the account signs in only
+    /// through SSO (it would otherwise be left with no way in); optional when
+    /// its password login is already open, in which case it rotates it.
+    #[serde(default)]
+    pub password: Option<String>,
+}
+
+/// `POST /auth/oidc/identities/{id}/unbind` — remove one binding.
+///
+/// Removing the link must not strand an account: an SSO-only account (JIT,
+/// approval-created, or converted) has no usable password, so the request has
+/// to carry a replacement, held to the same policy as every other password
+/// and written in the same transaction as the removal. An account whose
+/// password login is open simply loses its second way in.
+///
+/// The `(provider, subject)` pair is free afterwards. A later sign-in is an
+/// unbound identity again: a new plain account under auto-provisioning, or a
+/// fresh queue entry otherwise. Nothing about the old binding is remembered.
+///
+/// Who may do it mirrors binding: a platform admin, and a super admin when the
+/// account is a super admin's. Cutting a super admin off from their sign-in
+/// identity, or handing that account a password, is managing it.
+pub async fn unbind(
+    auth: PlatformAdmin,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<UnbindRequest>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let mut tx = state.pool.begin_immediate().await?;
+    let binding = crate::store::external_identities::get_tx(&mut tx, &id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("identity binding not found".into()))?;
+    let facts = crate::store::users::binding_facts_tx(&mut tx, &binding.user_id)
+        .await?
+        // A user delete cascades to its bindings, so this cannot happen
+        // through the API. Fail closed rather than touch the row.
+        .ok_or_else(|| AppError::NotFound("bound account not found".into()))?;
+
+    if facts.is_super_admin && !auth.is_super_admin {
+        return Err(AppError::Forbidden(
+            crate::api::users::SUPER_ACCOUNT_REFUSAL.into(),
+        ));
+    }
+
+    let password_login_open = crate::store::auth::password_login_allowed(
+        &facts.auth_source,
+        facts.password_login_disabled,
+    );
+    let new_hash = match req.password.as_deref() {
+        Some("") => {
+            return Err(AppError::ValidationFailed(
+                "password cannot be empty".into(),
+            ))
+        }
+        Some(pw) => {
+            crate::password::validate_password_complexity(pw)
+                .map_err(AppError::ValidationFailed)?;
+            Some(crate::password::hash_password(pw).map_err(AppError::Internal)?)
+        }
+        None => None,
+    };
+    // An SSO-only account has nothing left to sign in with once the link is
+    // gone, so the replacement is not optional for it.
+    if !password_login_open && new_hash.is_none() {
+        return Err(AppError::ValidationFailed(
+            "this account signs in only through SSO; set a password to keep it able to sign in"
+                .into(),
+        ));
+    }
+
+    crate::store::external_identities::delete_tx(&mut tx, &id).await?;
+    if let Some(hash) = new_hash.as_deref() {
+        if password_login_open {
+            crate::store::users::set_password_tx(&mut tx, &binding.user_id, hash).await?;
+        } else {
+            crate::store::users::restore_local_login_tx(&mut tx, &binding.user_id, hash).await?;
+        }
+    }
+    tx.commit().await?;
+
+    let restored_local_login = !password_login_open;
+    audit::record(
+        &state.pool,
+        AuditEvent::new(Action::AuthOidcIdentityUnbind, &auth)
+            .on(Resource::user(&binding.user_id, &facts.username))
+            .before(Some(serde_json::json!({
+                "provider": binding.provider,
+                "subject": binding.subject,
+                "email": binding.email,
+            })))
+            .after(Some(serde_json::json!({
+                "restored_local_login": restored_local_login,
+                "password_changed": new_hash.is_some(),
+                "detail": format!(
+                    "unbound {} identity from account {}",
+                    binding.provider, facts.username
+                ),
+            }))),
+    )
+    .await;
+
+    Ok(Json(ApiResponse::success(serde_json::json!({
+        "user_id": binding.user_id,
+        "username": facts.username,
+        "restored_local_login": restored_local_login,
+    }))))
+}

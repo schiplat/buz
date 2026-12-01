@@ -133,6 +133,45 @@ Request:
 
 Rules: both fields required; `new_password` per the [password policy](#password-policy) and different from `current_password`. Wrong current password → validation error (does not invalidate the session). An account that signs in only through SSO is refused (`password_login` is `false` in `/auth/me`).
 
+### SSO identity bindings
+
+`GET /users` reports each account's bindings as `identities[]`
+(`{ id, provider, email, display_name, last_login_at }`). An account is linked
+to SSO when that list is non-empty — `auth_source` alone does not say so,
+because it flips to `oidc` only when the local password is closed.
+
+Two routes manage a binding. Both require a browser session: the identity
+plane is closed to API tokens (`403` with `api tokens cannot access identity
+endpoints`).
+
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/auth/oidc/identities/{binding_id}/unbind` | Remove one binding |
+| DELETE | `/auth/oidc/identities/pending/{id}` | Dismiss a queued sign-in |
+
+`unbind` removes the link and keeps the account:
+
+```json
+{ "password": "optional; required for an SSO-only account" }
+```
+
+- An **SSO-only** account (`auth_source: "oidc"`) has no usable local password,
+  so `password` is required (`422` otherwise) and is held to the password
+  policy. The account returns to `local` sign-in with it in the same
+  transaction; the response says `restored_local_login: true`.
+- An account whose password login is open loses the link and keeps its
+  password. `password` is optional and rotates the password when given
+  (`restored_local_login: false`).
+- The bound account's tier decides who may call it: only a super admin may
+  unbind a super admin's account, like binding.
+- Audited as `auth.oidc_identity_unbind`; the audit record names the provider, subject,
+  subject, provider-side email and whether local sign-in was restored, never
+  the password.
+
+`(provider, subject)` is free afterwards. A later sign-in from the same
+identity is unbound again: a fresh plain account under auto-provisioning,
+otherwise a fresh queue entry.
+
 ## Version & Health
 
 | Method | Path | Auth |

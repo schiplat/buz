@@ -105,7 +105,7 @@ impl AuthUser {
     /// tokens are operations-plane credentials, so regardless of scope they
     /// may never reach:
     /// - the **identity plane** — user management, token management (no
-    ///   self-perpetuation), password change;
+    ///   self-perpetuation), password change, SSO identity bindings;
     /// - the **governance plane** — platform settings, plugin sources/pool
     ///   curation.
     ///
@@ -124,7 +124,14 @@ impl AuthUser {
             .strip_prefix("api/v1/")
             .unwrap_or_else(|| path.trim_start_matches('/'));
 
-        const IDENTITY_PREFIXES: &[&str] = &["users", "api-tokens", "auth/change-password"];
+        const IDENTITY_PREFIXES: &[&str] = &[
+            "users",
+            "api-tokens",
+            "auth/change-password",
+            // Binding an SSO identity to an account is a second way into it,
+            // so a token that could do it could turn itself into a session.
+            "auth/oidc/identities",
+        ];
         const GOVERNANCE_PREFIXES: &[&str] = &[
             "admin/settings",
             "admin/plugin-sources",
@@ -138,8 +145,8 @@ impl AuthUser {
         };
         if denied(IDENTITY_PREFIXES) {
             return Err(AppError::Forbidden(
-                "api tokens cannot access identity endpoints (users, api-tokens, password change) \
-                 — use a browser session"
+                "api tokens cannot access identity endpoints (users, api-tokens, password \
+                 change, SSO identity bindings) — use a browser session"
                     .into(),
             ));
         }

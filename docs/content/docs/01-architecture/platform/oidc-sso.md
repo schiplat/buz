@@ -213,6 +213,17 @@ SPA login page "Continue with SSO"
    a binding unless the caller is a super admin: an SSO identity is a second
    way in, the same power as a password reset, and that tier is managed by
    super admins only (see [RBAC](/docs/01-architecture/platform/rbac/)).
+   The row's **unlink** action calls
+   `POST /api/v1/auth/oidc/identities/{binding_id}/unbind`. An SSO-only account
+   has no usable local password, so that request must carry a `password` (the
+   ordinary policy, same transaction) or it answers `422` — unbinding never
+   leaves an account with no way in. An account whose password login is open
+   loses the link and keeps its password; a password may still be supplied to
+   rotate it. Unbinding and binding share the tier rule: only a super admin
+   acts on a super admin's account. The `(provider, sub)` pair is free
+   afterwards, so a later sign-in from the same identity is an *unbound*
+   identity again — a new plain account under auto-provisioning, or a fresh
+   queue entry otherwise. Nothing about the old link is remembered.
 4. Bound to a disabled user → refuse.
 5. Converting an existing local account to OIDC sign-in by the user (proving
    local possession, one OIDC round trip) remains a deliberate, signal-driven

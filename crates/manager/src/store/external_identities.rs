@@ -15,10 +15,46 @@ use crate::store::exec::{self, DbPool};
 pub struct IdentityRow {
     pub id: String,
     pub user_id: String,
+    pub provider: String,
+    pub subject: String,
     pub issuer: String,
     pub email: String,
     pub display_name: String,
     pub groups_json: String,
+}
+
+/// One binding by its id, inside the caller's transaction (`None` = no such
+/// binding). The unbind path reads through this before it removes anything.
+pub async fn get_tx(
+    tx: &mut crate::store::exec::DbTx<'_>,
+    id: &str,
+) -> Result<Option<IdentityRow>, AppError> {
+    Ok(tx
+        .fetch_optional(
+            "SELECT id, user_id, provider, subject, issuer, email, display_name, groups_json
+             FROM external_identities WHERE id = ?",
+            &[id.into()],
+        )
+        .await?
+        .map(|r| IdentityRow {
+            id: r.text_of("id"),
+            user_id: r.text_of("user_id"),
+            provider: r.text_of("provider"),
+            subject: r.text_of("subject"),
+            issuer: r.text_of("issuer"),
+            email: r.text_of("email"),
+            display_name: r.text_of("display_name"),
+            groups_json: r.text_of("groups_json"),
+        }))
+}
+
+/// Remove one binding inside the caller's transaction. `false` means it was
+/// already gone when the statement ran.
+pub async fn delete_tx(tx: &mut crate::store::exec::DbTx<'_>, id: &str) -> Result<bool, AppError> {
+    let removed = tx
+        .execute("DELETE FROM external_identities WHERE id = ?", &[id.into()])
+        .await?;
+    Ok(removed > 0)
 }
 
 /// The identity bound to `(provider, subject)`, if any. This is the sign-in
@@ -31,7 +67,7 @@ pub async fn find_by_subject(
 ) -> Result<Option<IdentityRow>, AppError> {
     Ok(exec::fetch_optional(
         pool,
-        "SELECT id, user_id, issuer, email, display_name, groups_json
+        "SELECT id, user_id, provider, subject, issuer, email, display_name, groups_json
          FROM external_identities
          WHERE provider = ? AND subject = ?",
         &[provider.into(), subject.into()],
@@ -40,6 +76,8 @@ pub async fn find_by_subject(
     .map(|r| IdentityRow {
         id: r.text_of("id"),
         user_id: r.text_of("user_id"),
+        provider: r.text_of("provider"),
+        subject: r.text_of("subject"),
         issuer: r.text_of("issuer"),
         email: r.text_of("email"),
         display_name: r.text_of("display_name"),
@@ -197,9 +235,10 @@ pub async fn touch_login(
 
 /// An identity as shown beside the account it belongs to. `sub` is not part
 /// of it: it is the provider's lookup key, not something an administrator
-/// reads, and the account list has no use for it.
+/// reads. `id` is: it is what the unbind endpoint takes.
 #[derive(Debug, Clone)]
 pub struct LinkedIdentity {
+    pub id: String,
     pub provider: String,
     pub email: String,
     pub display_name: String,
@@ -216,7 +255,7 @@ pub struct LinkedIdentity {
 pub async fn list_all(pool: &DbPool) -> Result<Vec<(String, LinkedIdentity)>, AppError> {
     let rows = exec::fetch_all(
         pool,
-        "SELECT user_id, provider, email, display_name, last_login_at
+        "SELECT id, user_id, provider, email, display_name, last_login_at
          FROM external_identities
          ORDER BY user_id, created_at, id",
         &[],
@@ -228,6 +267,7 @@ pub async fn list_all(pool: &DbPool) -> Result<Vec<(String, LinkedIdentity)>, Ap
             (
                 r.text_of("user_id"),
                 LinkedIdentity {
+                    id: r.text_of("id"),
                     provider: r.text_of("provider"),
                     email: r.text_of("email"),
                     display_name: r.text_of("display_name"),

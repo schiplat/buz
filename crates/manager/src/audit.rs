@@ -41,6 +41,7 @@ pub enum Action {
     AuthOidcBackchannelLogout,
     AuthOidcIdentityApprove,
     AuthOidcIdentityReject,
+    AuthOidcIdentityUnbind,
     AuthSetup,
 
     // api_token
@@ -182,6 +183,7 @@ impl Action {
             Action::AuthOidcBackchannelLogout => "auth.oidc_backchannel_logout",
             Action::AuthOidcIdentityApprove => "auth.oidc_identity_approve",
             Action::AuthOidcIdentityReject => "auth.oidc_identity_reject",
+            Action::AuthOidcIdentityUnbind => "auth.oidc_identity_unbind",
             Action::AuthSetup => "auth.setup",
             Action::ApiTokenCreate => "api_token.create",
             Action::ApiTokenRevoke => "api_token.revoke",

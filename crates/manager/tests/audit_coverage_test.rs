@@ -32,6 +32,10 @@ const AUDITED: &[(&str, &str)] = &[
         "DELETE /api/v1/auth/oidc/identities/pending/{id}",
         "auth.oidc_identity_reject",
     ),
+    (
+        "POST /api/v1/auth/oidc/identities/{id}/unbind",
+        "auth.oidc_identity_unbind",
+    ),
     ("DELETE /api/v1/admin/settings/{key}", "setting.reset"),
     (
         "DELETE /api/v1/admin/plugin-sources/{id}",

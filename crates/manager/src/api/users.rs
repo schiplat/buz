@@ -33,6 +33,7 @@ pub async fn list(
         std::collections::HashMap::new();
     for (user_id, identity) in crate::store::external_identities::list_all(&state.db()).await? {
         linked.entry(user_id).or_default().push(serde_json::json!({
+            "id": identity.id,
             "provider": identity.provider,
             "email": identity.email,
             "display_name": identity.display_name,

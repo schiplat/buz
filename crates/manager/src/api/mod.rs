@@ -145,6 +145,12 @@ pub fn router(state: AppState) -> Router {
             "/auth/oidc/identities/pending/{id}",
             delete(oidc_identities::reject_pending),
         )
+        // Remove a binding. An account that signs in only through SSO must be
+        // given a password in the same request, so it is never left stranded.
+        .route(
+            "/auth/oidc/identities/{id}/unbind",
+            post(oidc_identities::unbind),
+        )
         // Recent SSO authentication events (platform admin; SSO-only scope,
         // see the module doc for the visibility decision)
         .route("/auth/oidc/events", get(oidc_events::list_events))

@@ -2558,12 +2558,13 @@ async fn users_list_reports_the_identity_bindings_of_each_account() {
     assert_eq!(
         member["identities"],
         json!([{
+            "id": "ident-sub-member",
             "provider": "oidc",
             "email": "member@sso",
             "display_name": "Member",
             "last_login_at": null,
         }]),
-        "a binding that never signed in carries no last_login_at"
+        "a binding carries its id (the unbind key) and no last_login_at yet"
     );
 
     // SSO-only: the origin flips to `oidc`, and the binding carries the

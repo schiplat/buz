@@ -152,6 +152,10 @@ pub struct BindingFacts {
     /// Effective super admin (the flag counts only together with platform
     /// admin — see [`is_effective_super`]).
     pub is_super_admin: bool,
+    /// Whether local password login is closed on this account (every SSO-only
+    /// account). Unbinding decides from this whether a replacement password
+    /// is needed.
+    pub password_login_disabled: bool,
 }
 
 /// One account's facts for binding an external identity (`None` = no user).
@@ -161,7 +165,8 @@ pub async fn binding_facts_tx(
 ) -> Result<Option<BindingFacts>, AppError> {
     Ok(tx
         .fetch_optional(
-            "SELECT username, auth_source, is_active, is_platform_admin, is_super_admin
+            "SELECT username, auth_source, is_active, is_platform_admin, is_super_admin,
+                    password_login_disabled
              FROM users WHERE id = ?",
             &[user_id.into()],
         )
@@ -177,6 +182,7 @@ pub async fn binding_facts_tx(
                     row.i64_of("is_super_admin") != 0,
                     is_platform_admin,
                 ),
+                password_login_disabled: row.i64_of("password_login_disabled") != 0,
             }
         }))
 }
@@ -200,6 +206,43 @@ pub async fn convert_to_oidc_tx(
     tx.execute(
         "UPDATE users SET auth_source = 'oidc', password_login_disabled = 1 WHERE id = ?",
         &[user_id.into()],
+    )
+    .await?;
+    Ok(())
+}
+
+/// The inverse of [`convert_to_oidc_tx`], for when an account's SSO identity
+/// is unbound and it would otherwise have no way in: the origin returns to
+/// `local`, the password gate opens, and `password_hash` becomes the one the
+/// administrator supplies in the same request. Never the hash retired at
+/// conversion time — it predates the current password policy, and on a
+/// JIT-created account there is nothing but the empty placeholder.
+pub async fn restore_local_login_tx(
+    tx: &mut crate::store::exec::DbTx<'_>,
+    user_id: &str,
+    password_hash: &str,
+) -> Result<(), AppError> {
+    tx.execute(
+        "UPDATE users
+         SET auth_source = 'local', password_login_disabled = 0, password_hash = ?,
+             updated_at = datetime('now')
+         WHERE id = ?",
+        &[password_hash.into(), user_id.into()],
+    )
+    .await?;
+    Ok(())
+}
+
+/// Replace a password hash inside the caller's transaction — an unbind that
+/// also rotates the password of an account whose password login stays open.
+pub async fn set_password_tx(
+    tx: &mut crate::store::exec::DbTx<'_>,
+    user_id: &str,
+    password_hash: &str,
+) -> Result<(), AppError> {
+    tx.execute(
+        "UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?",
+        &[password_hash.into(), user_id.into()],
     )
     .await?;
     Ok(())

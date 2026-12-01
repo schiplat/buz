@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
-import { BookOpen, Clock, Layers, Plus, Trash2, Users } from '@lucide/vue'
+import { BookOpen, Clock, Layers, Plus, Trash2, Unlink, Users } from '@lucide/vue'
 import { usersApi, type User, type UserIdentity } from '@/api/users'
 import { PASSWORD_POLICY_HINT, passwordPolicyError } from '@/utils/password'
 import { teamsApi, type Team, type TeamMember } from '@/api/teams'
@@ -405,6 +405,67 @@ function onAdminToggle() {
   if (!formAdmin.value && formSuper.value) formSuper.value = false
 }
 
+// -- unbind an SSO identity ----------------------------------------------------
+
+/** The binding an Unlink button asks to remove, with its owning account. */
+const unbindTarget = ref<{ identityId: string; user: User } | null>(null)
+const unbindPassword = ref('')
+const unbindError = ref('')
+const unbinding = ref(false)
+
+/** An SSO-only account has no usable local password: the binding is its only
+ *  way in, so removing it must be given a password in the same request. */
+const unbindNeedsPassword = computed(
+  () => unbindTarget.value?.user.auth_source !== 'local',
+)
+
+function openUnbind(user: User) {
+  // The button only renders on a row that carries a binding; read the id
+  // from the same place so a badge without one cannot crash it.
+  const identity = ssoIdentity(user)
+  if (!identity) return
+  unbindTarget.value = { identityId: identity.id, user }
+  unbindPassword.value = ''
+  unbindError.value = ''
+}
+
+function closeUnbind() {
+  if (unbinding.value) return
+  unbindTarget.value = null
+}
+
+async function submitUnbind() {
+  const target = unbindTarget.value
+  if (!target) return
+  unbindError.value = ''
+  if (unbindNeedsPassword.value && !unbindPassword.value) {
+    unbindError.value = 'This account signs in only through SSO, so it needs a password.'
+    return
+  }
+  if (unbindPassword.value) {
+    const policyError = passwordPolicyError(unbindPassword.value)
+    if (policyError) {
+      unbindError.value = policyError
+      return
+    }
+  }
+  unbinding.value = true
+  try {
+    const result = await usersApi.unbind(target.identityId, unbindPassword.value || undefined)
+    unbindTarget.value = null
+    await load()
+    await dialog.alert(
+      result.restored_local_login
+        ? `Removed the SSO link from "${result.username}"; it now signs in with the password you set.`
+        : `Removed the SSO link from "${result.username}".`,
+    )
+  } catch (e: any) {
+    unbindError.value = e?.message || 'Failed to remove the link'
+  } finally {
+    unbinding.value = false
+  }
+}
+
 // ── team actions ─────────────────────────────────────────────────────────────
 
 const showCreateTeam = ref(false)
@@ -753,7 +814,7 @@ onMounted(load)
                       <span class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
                       <span
                         v-if="ssoBadgeByUser.get(u.id)"
-                        class="ml-2 inline-flex items-center rounded-lg bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle"
+                        class="chip-info ml-2 align-middle"
                         :title="ssoBadgeByUser.get(u.id)?.title"
                       >{{ ssoBadgeByUser.get(u.id)?.label }}</span>
                       <span v-if="u.display_name" class="ml-2 text-xs text-muted-foreground">{{ u.display_name }}</span>
@@ -784,6 +845,21 @@ onMounted(load)
                         @click="toggleSuper(u)"
                       >
                         {{ isSuper(u) ? 'Demote' : 'Promote' }}
+                      </UiButton>
+                      <!-- Unlink lives with the row's other actions, labelled, and
+                           shares the cautious-operation hover: for an SSO-only
+                           account it closes the provider sign-in path. -->
+                      <UiButton
+                        v-if="ssoIdentity(u)"
+                        variant="ghost"
+                        size="sm"
+                        class="hover:bg-destructive/10"
+                        :disabled="acting || !mayManage(u)"
+                        :title="mayManage(u) ? 'Remove the SSO link' : SUPER_ACCOUNT_REFUSAL"
+                        @click="openUnbind(u)"
+                      >
+                        <Unlink class="h-3.5 w-3.5 text-destructive" />
+                        Unlink
                       </UiButton>
                       <UiButton variant="ghost" size="sm" :disabled="acting || !mayManage(u)" :title="mayManage(u) ? undefined : SUPER_ACCOUNT_REFUSAL" @click="toggleActive(u)">
                         {{ u.is_active ? 'Disable' : 'Enable' }}
@@ -924,9 +1000,21 @@ onMounted(load)
                     <span class="font-mono text-[12px] font-medium text-foreground/90">{{ u.username }}</span>
                     <span
                       v-if="ssoBadgeByUser.get(u.id)"
-                      class="ml-2 inline-flex items-center rounded-lg bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle"
+                      class="chip-info ml-2 align-middle"
                       :title="ssoBadgeByUser.get(u.id)?.title"
                     >{{ ssoBadgeByUser.get(u.id)?.label }}</span>
+                    <UiButton
+                      v-if="ssoIdentity(u)"
+                      variant="ghost"
+                      size="sm"
+                      class="ml-2 hover:bg-destructive/10"
+                      :disabled="acting || !mayManage(u)"
+                      :title="mayManage(u) ? 'Remove the SSO link' : SUPER_ACCOUNT_REFUSAL"
+                      @click="openUnbind(u)"
+                    >
+                      <Unlink class="h-3.5 w-3.5 text-destructive" />
+                      Unlink
+                    </UiButton>
                   </td>
                   <td class="px-4 py-2.5 text-xs">{{ u.is_active ? 'active' : 'disabled' }}</td>
                   <td class="px-4 py-2.5">
@@ -1028,6 +1116,54 @@ onMounted(load)
           <div class="flex justify-end gap-3 mt-6 pt-5 border-t border-border/40">
             <UiButton variant="ghost" size="sm" @click="showCreateTeam = false">Cancel</UiButton>
             <UiButton size="sm" :disabled="saving" @click="createTeam">{{ saving ? 'Creating…' : 'Create' }}</UiButton>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div v-if="unbindTarget" class="fixed inset-0 z-50 flex items-center justify-center">
+        <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="closeUnbind" />
+        <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
+          <h3 class="text-[15px] font-semibold mb-1">Unlink SSO identity</h3>
+          <p class="type-heading-desc mb-5">
+            <span class="font-mono">{{ unbindTarget.user.username }}</span> signs in through
+            <span class="font-mono">oidc</span> as
+            <span class="font-mono">{{ ssoIdentity(unbindTarget.user)?.email }}</span>.
+            Its password login is unaffected.
+          </p>
+          <ul class="type-meta list-disc pl-4 space-y-1">
+            <li>
+              If the provider still vouches for it, a later sign-in is an unbound identity
+              again: a new plain account under auto-provisioning, otherwise a fresh queue
+              entry.
+            </li>
+            <li v-if="unbindNeedsPassword">
+              This account signs in <strong>only</strong> through SSO, so it needs a local
+              password; without one it would have no way in.
+            </li>
+            <li v-else>
+              Its password login stays open. Set a password only to rotate it.
+            </li>
+          </ul>
+          <div class="mt-4">
+            <label class="block text-[12px] font-medium mb-1">
+              {{ unbindNeedsPassword ? 'New password' : 'Rotate password (optional)' }}
+            </label>
+            <input
+              v-model="unbindPassword"
+              type="password"
+              autocomplete="new-password"
+              class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            />
+            <p class="type-meta mt-1">{{ PASSWORD_POLICY_HINT }}</p>
+          </div>
+          <p v-if="unbindError" class="field-error mt-3">{{ unbindError }}</p>
+          <div class="flex justify-end gap-3 mt-6 pt-5 border-t border-border/40">
+            <UiButton variant="ghost" size="sm" :disabled="unbinding" @click="closeUnbind">Cancel</UiButton>
+            <UiButton size="sm" :disabled="unbinding" @click="submitUnbind">
+              {{ unbinding ? 'Removing…' : 'Remove link' }}
+            </UiButton>
           </div>
         </div>
       </div>

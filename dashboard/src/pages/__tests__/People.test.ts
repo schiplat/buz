@@ -16,7 +16,7 @@ const { auth, dialog } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/users', () => ({
-  usersApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  usersApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), unbind: vi.fn() },
 }))
 vi.mock('@/api/teams', () => ({
   teamsApi: {
@@ -66,6 +66,7 @@ function buttonByText(text: string): HTMLButtonElement {
 }
 
 const identity = (overrides: Partial<UserIdentity> = {}): UserIdentity => ({
+  id: 'ident-1',
   provider: 'oidc',
   email: 'user@sso.example',
   display_name: '',
@@ -490,5 +491,102 @@ it('offers Promote or Demote only on platform admin rows', async () => {
     expect(row.textContent).toContain('member')
     expect(row.textContent).not.toContain('super admin')
     expect(actionButton(row, 'Demote')).toBeUndefined()
+  })
+})
+
+describe('Users & teams — unbind an SSO link', () => {
+  const unlinkButton = (row: HTMLElement): HTMLButtonElement | undefined =>
+    [...row.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.textContent?.trim() === 'Unlink',
+    )
+
+  const rowOf = (username: string): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('tbody tr')].find((row) =>
+      [...row.querySelectorAll('span')].some((span) => span.textContent?.trim() === username),
+    )
+
+  const fill = (input: HTMLInputElement, value: string) => {
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
+
+  const dialogInput = () =>
+    document.querySelector<HTMLInputElement>('input[autocomplete="new-password"]')!
+
+  const submit = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
+      node.textContent?.includes('Remove link'),
+    )!
+
+  it('offers Unlink only on accounts that carry a binding', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-linked', username: 'linked', identities: [identity()] }),
+      user({ id: 'u-plain', username: 'plain' }),
+    ])
+    mount()
+    await flush()
+
+    expect(unlinkButton(rowOf('linked')!)).toBeTruthy()
+    expect(unlinkButton(rowOf('plain')!)).toBeUndefined()
+  })
+
+  it('removes the link straight away for an account that keeps its password', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-linked', username: 'linked', identities: [identity()] }),
+    ])
+    vi.mocked(usersApi.unbind).mockResolvedValue({
+      user_id: 'u-linked',
+      username: 'linked',
+      restored_local_login: false,
+    })
+    mount()
+    await flush()
+
+    unlinkButton(rowOf('linked')!)!.click()
+    await flush()
+    // The dialog still names the link and says the password login is unaffected.
+    expect(document.body.textContent).toContain('Unlink SSO identity')
+    expect(document.body.textContent).toContain('unaffected')
+    submit().click()
+    await flush()
+
+    expect(vi.mocked(usersApi.unbind)).toHaveBeenCalledWith('ident-1', undefined)
+    expect(vi.mocked(dialog.alert)).toHaveBeenCalledWith('Removed the SSO link from "linked".')
+  })
+
+  it('requires a password from an account that signs in only through SSO', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({
+        id: 'u-sso',
+        username: 'ssoonly',
+        auth_source: 'oidc',
+        identities: [identity({ id: 'ident-sso', email: 'sso@sso.example' })],
+      }),
+    ])
+    mount()
+    await flush()
+
+    unlinkButton(rowOf('ssoonly')!)!.click()
+    await flush()
+    submit().click()
+    await flush()
+    expect(document.body.textContent).toContain('signs in only through SSO')
+    expect(vi.mocked(usersApi.unbind)).not.toHaveBeenCalled()
+
+    fill(dialogInput(), 'weak')
+    submit().click()
+    await flush()
+    expect(document.body.textContent).toContain('at least 8 characters')
+    expect(vi.mocked(usersApi.unbind)).not.toHaveBeenCalled()
+
+    vi.mocked(usersApi.unbind).mockResolvedValue({
+      user_id: 'u-sso',
+      username: 'ssoonly',
+      restored_local_login: true,
+    })
+    fill(dialogInput(), 'Str0ng!Passw0rd')
+    submit().click()
+    await flush()
+    expect(vi.mocked(usersApi.unbind)).toHaveBeenCalledWith('ident-sso', 'Str0ng!Passw0rd')
   })
 })
