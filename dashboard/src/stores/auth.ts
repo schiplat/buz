@@ -14,6 +14,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** Platform-ops user: sandbox host administration (admin implies ops). */
   const isOps = ref(localStorage.getItem('buz_is_ops') === '1')
   const teams = ref<TeamMembership[]>([])
+  /** The account has a local password to change; false for SSO-only accounts. */
+  const passwordLogin = ref(true)
   /** True once `/me` succeeded — the router gates zero-team accounts on it. */
   const profileLoaded = ref(false)
   let profileRequest: Promise<void> | null = null
@@ -138,6 +140,9 @@ export const useAuthStore = defineStore('auth', () => {
       isOps.value = !!me.is_ops || me.is_platform_admin
       localStorage.setItem('buz_is_ops', isOps.value ? '1' : '0')
       isSuperAdmin.value = !!me.is_super_admin
+      // Only an explicit `false` hides password features: an older Manager
+      // sends nothing, and it let every account change its password.
+      passwordLogin.value = me.password_login !== false
       teams.value = me.teams || []
       localStorage.setItem('buz_user_id', me.id)
       localStorage.setItem('buz_username', me.username)
@@ -171,6 +176,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('buz_is_ops')
     isSuperAdmin.value = false
     teams.value = []
+    passwordLogin.value = true
     profileLoaded.value = false
     localStorage.removeItem('buz_token')
     localStorage.removeItem('buz_username')
@@ -190,6 +196,7 @@ export const useAuthStore = defineStore('auth', () => {
     isOps,
     isSuperAdmin,
     teams,
+    passwordLogin,
     profileLoaded,
     activeTeamId,
     isAuthenticated,

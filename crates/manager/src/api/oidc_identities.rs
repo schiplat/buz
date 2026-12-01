@@ -4,9 +4,12 @@
 //! approve it — bind to an existing account, or create a plain SSO user —
 //! or dismiss it.
 //!
-//! Authority note: a platform admin can already reset any user's password,
-//! so binding an identity on their behalf grants no new power; the binding
-//! is an explicit admin assertion on a verified `sub`, never an email match.
+//! Authority note: a platform admin can already reset the password of any
+//! account *below the super tier*, so binding an identity to one of those
+//! grants no new power; the binding is an explicit admin assertion on a
+//! verified `sub`, never an email match. A super admin's account is the
+//! exception — binding an identity is a second way into it, exactly like a
+//! password reset, so it takes a super admin (`SUPER_ACCOUNT_REFUSAL`).
 //! Disabling the target's local password is a separate, explicit choice.
 
 use axum::{extract::Path, extract::State, Json};
@@ -95,6 +98,11 @@ pub async fn bind_pending(
         let Some(facts) = crate::store::users::binding_facts_tx(&mut tx, user_id).await? else {
             return Err(AppError::NotFound("user not found".into()));
         };
+        if facts.is_super_admin && !auth.is_super_admin {
+            return Err(AppError::Forbidden(
+                crate::api::users::SUPER_ACCOUNT_REFUSAL.into(),
+            ));
+        }
         if !facts.is_active {
             return Err(AppError::ValidationFailed(
                 "cannot bind to a disabled user".into(),

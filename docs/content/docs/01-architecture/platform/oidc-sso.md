@@ -50,7 +50,8 @@ is both the design record and the operator reference.
 
 ## Account model
 
-One authorization subject, two mutually exclusive authentication origins:
+One authorization subject, two authentication origins (an account is `local`
+or `oidc`; a `local` one can additionally be *linked* to an SSO identity):
 
 ```
 users.auth_source            TEXT    'local' (default) | 'oidc'
@@ -59,19 +60,31 @@ users.sessions_revoked_epoch BIGINT   0 (default) | Unix second of the last
                                       IdP-initiated account-wide revocation
 ```
 
-- **`local` accounts** authenticate with username/password exactly as today and
-  cannot use OIDC sign-in.
-- **`oidc` accounts** are rows created for OIDC users (no local password,
-  `password_login_disabled = 1`) and can only sign in through the provider.
+- **`local` accounts** authenticate with username/password exactly as today. An
+  administrator can also *link* an SSO identity to one (the approval queue,
+  below): it then signs in either way, and stays `local` until its password is
+  closed. The two passwords are unrelated — the Buz one lives in Buz (Argon2id),
+  the provider's never reaches Buz — and neither is synchronised with the other.
+- **`oidc` accounts** are rows created for OIDC users, or converted from a local
+  account on request, with **no usable local password**
+  (`password_login_disabled = 1`; created ones carry an empty hash, converted
+  ones keep their old hash for audit only). They can only sign in through the
+  provider, and nothing can give them a password: `change-password` and an
+  administrator's reset (`PUT /users/{id}` with `password`) both refuse them,
+  and `/auth/me` reports `password_login: false` so the dashboard does not offer
+  "Change password".
 - The stable identity key is `(provider, subject)` — the IdP's `sub` — never
   email or display name. `email` / `name` claims are display-only attributes.
-- A login attempt against the wrong origin fails with the same generic
-  "invalid credentials" error as any other login failure; the response does not
-  reveal which origins an account has.
+- A login that cannot be checked against a password — unknown username, an
+  SSO-only account — fails with the same generic "invalid username or password"
+  error as a wrong password **and takes the same time**: a decoy hash
+  verification stands in for the real one, so neither the body nor the clock
+  tells an unauthenticated caller which usernames exist or how an account signs
+  in. A *disabled* account is reported as disabled only after the correct
+  password was supplied.
 - At least one **local platform administrator** should be preserved per
   instance as break-glass. Buz refuses to disable or demote the last active
-  platform admin (existing invariant) and refuses identity changes that would
-  leave an account with no way to sign in.
+  platform admin (existing invariant) and refuses identity changes that would  leave an account with no way to sign in.
 
 Every OIDC user is a full Buz user for authorization purposes: team
 memberships, resource ownership, audit attribution, and API tokens all key on
@@ -189,6 +202,17 @@ SPA login page "Continue with SSO"
    — and the last active local platform admin can never lose password login
    through this path. Every approval/dismissal is audited
    (`auth.oidc_identity_approve` / `auth.oidc_identity_reject`).
+   **Linked is not the same as `auth_source = 'oidc'`.** The origin flips only
+   when the password is disabled, so an account bound with its password kept
+   still reads `local` while signing in both ways. The account list carries
+   each account's bindings (`GET /api/v1/users` → `identities[]`: provider,
+   provider-side email, last sign-in), and **Users & teams** renders three
+   states from that pair: no badge, *SSO linked* (binding + password), or
+   *SSO* (binding, password closed). An account already carrying a binding is
+   not offered as a bind target. A super admin's account is out of bounds for
+   a binding unless the caller is a super admin: an SSO identity is a second
+   way in, the same power as a password reset, and that tier is managed by
+   super admins only (see [RBAC](/docs/01-architecture/platform/rbac/)).
 4. Bound to a disabled user → refuse.
 5. Converting an existing local account to OIDC sign-in by the user (proving
    local possession, one OIDC round trip) remains a deliberate, signal-driven

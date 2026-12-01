@@ -81,9 +81,29 @@ pub struct LoginUser {
     pub is_ops: bool,
     /// Authentication origin: `local` (password) or `oidc` (SSO only).
     pub auth_source: String,
-    /// JIT-provisioned SSO accounts carry no local password; local login and
-    /// password change refuse them before touching the (empty) hash.
+    /// Closed for every SSO-only account (JIT, approval-created, or converted
+    /// from a local one). See [`password_login_allowed`].
     pub password_login_disabled: bool,
+}
+
+impl LoginUser {
+    /// Whether this account may sign in with a local password at all.
+    pub fn password_login_allowed(&self) -> bool {
+        password_login_allowed(&self.auth_source, self.password_login_disabled)
+    }
+}
+
+/// Whether an account of this origin may authenticate — and therefore set or
+/// change — a local password.
+///
+/// The one predicate behind every place that must agree: the login gate,
+/// self-service password change, an administrator's reset, and the
+/// `password_login` flag `/auth/me` reports to the dashboard. An account
+/// *linked* to SSO with its password kept is `local` and open; an SSO-only one
+/// is closed whether it was created that way (empty hash) or converted from a
+/// local account (old hash retained for audit, but dead).
+pub fn password_login_allowed(auth_source: &str, password_login_disabled: bool) -> bool {
+    auth_source == "local" && !password_login_disabled
 }
 
 pub async fn find_login_by_username(
@@ -122,15 +142,39 @@ pub async fn username_taken_tx(tx: &mut exec::DbTx<'_>, username: &str) -> Resul
         .is_some())
 }
 
-/// Stored password hash of one user (`None` = no such user).
-pub async fn password_hash_of(pool: &DbPool, user_id: &str) -> Result<Option<String>, AppError> {
+/// What decides whether one account can use a local password.
+#[derive(Debug, Clone)]
+pub struct PasswordState {
+    pub password_hash: String,
+    pub auth_source: String,
+    pub password_login_disabled: bool,
+}
+
+impl PasswordState {
+    /// The account can sign in with a password *and* has one to change: the
+    /// origin gate is open and the stored hash is not the empty placeholder.
+    pub fn can_use_password(&self) -> bool {
+        password_login_allowed(&self.auth_source, self.password_login_disabled)
+            && !self.password_hash.is_empty()
+    }
+}
+
+/// Password facts of one user (`None` = no such user).
+pub async fn password_state_of(
+    pool: &DbPool,
+    user_id: &str,
+) -> Result<Option<PasswordState>, AppError> {
     Ok(exec::fetch_optional(
         pool,
-        "SELECT password_hash FROM users WHERE id = ?",
+        "SELECT password_hash, auth_source, password_login_disabled FROM users WHERE id = ?",
         &[user_id.into()],
     )
     .await?
-    .map(|r| r.text_of("password_hash")))
+    .map(|r| PasswordState {
+        password_hash: r.text_of("password_hash"),
+        auth_source: r.text_of("auth_source"),
+        password_login_disabled: r.i64_of("password_login_disabled") != 0,
+    }))
 }
 
 /// Replace one user's password hash.

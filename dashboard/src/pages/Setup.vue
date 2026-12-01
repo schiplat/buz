@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import UiButton from '@/components/ui/UiButton.vue'
 import BrandMark from '@/components/brand/BrandMark.vue'
+import { passwordPolicyError } from '@/utils/password'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -38,19 +39,9 @@ async function handleSetup() {
     error.value = 'Passwords do not match'
     return
   }
-  if (password.value.length < 8) {
-    error.value = 'Password must be at least 8 characters'
-    return
-  }
-  const complexity =
-    /[a-z]/.test(password.value) &&
-    /[A-Z]/.test(password.value) &&
-    /[0-9]/.test(password.value) &&
-    /[^A-Za-z0-9\s]/.test(password.value) &&
-    !/\s/.test(password.value)
-  if (!complexity) {
-    error.value =
-      'Password must include uppercase, lowercase, a digit, and a symbol (e.g. !@#$%)'
+  const policyError = passwordPolicyError(password.value)
+  if (policyError) {
+    error.value = policyError
     return
   }
   loading.value = true

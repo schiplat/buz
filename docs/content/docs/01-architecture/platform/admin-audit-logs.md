@@ -49,7 +49,7 @@ The `users.is_super_admin` flag (managed in **Access → Users**) introduces two
 | **Regular platform admin** | Only records where they are the actor | Only their own tokens |
 | Non-admin user | No access | No access |
 
-The first admin created via `/auth/setup` is a super admin. Regular platform admins keep their existing team-level privileges; they simply see a filtered audit log and their own API tokens.
+The first admin created via `/auth/setup` is a super admin. Regular platform admins keep their existing team-level privileges; they simply see a filtered audit log and their own API tokens. The super flag counts only on a platform admin (super widens platform admin, it is not a role beside it), and a super admin's account - password, flags, deletion, SSO bindings - is managed by super admins only: that is what keeps this tier meaningful. See [RBAC](/docs/01-architecture/platform/rbac/).
 
 ## Redaction
 

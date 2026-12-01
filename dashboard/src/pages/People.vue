@@ -4,7 +4,8 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { BookOpen, Clock, Layers, Plus, Trash2, Users } from '@lucide/vue'
-import { usersApi, type User } from '@/api/users'
+import { usersApi, type User, type UserIdentity } from '@/api/users'
+import { PASSWORD_POLICY_HINT, passwordPolicyError } from '@/utils/password'
 import { teamsApi, type Team, type TeamMember } from '@/api/teams'
 import { oidcIdentitiesApi, type PendingIdentity } from '@/api/oidcIdentities'
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +19,27 @@ const ROLES = ['owner', 'maintainer', 'developer', 'viewer'] as const
 const auth = useAuthStore()
 const dialog = useAppDialog()
 const isAdmin = computed(() => auth.isPlatformAdmin)
+
+/**
+ * An account that actually holds the super tier. The flag on its own grants
+ * nothing — the server reports it only on platform admins and ignores a stale
+ * one elsewhere — so the UI reads the pair too (rows left over from when the
+ * dialog allowed "Super admin" without "Platform admin" must not read as
+ * super, nor be demoted by a call that cannot touch them).
+ */
+const isSuper = (u: { is_super_admin: boolean; is_platform_admin: boolean }) =>
+  u.is_super_admin && u.is_platform_admin
+
+/**
+ * Whether this caller may manage that account. A super admin's account is
+ * managed by super admins only — resetting its password is signing in as it,
+ * and the super tier is what sees every audit record and every API token.
+ */
+const mayManage = (u: { is_super_admin: boolean; is_platform_admin: boolean }) =>
+  auth.isSuperAdmin || !isSuper(u)
+
+/** Shown on the disabled actions of a row this caller may not manage. */
+const SUPER_ACCOUNT_REFUSAL = 'Only a super admin can manage a super admin account'
 
 const users = ref<User[]>([])
 const teams = ref<Team[]>([])
@@ -60,6 +82,47 @@ const membershipsByUser = computed(() => {
   return map
 })
 
+/** The SSO identity bound to an account, if any. */
+function ssoIdentity(u: User): UserIdentity | undefined {
+  // `identities` is read defensively: a dashboard newer than its Manager gets
+  // no such field, and that must degrade to "no badge", not a crash.
+  return u.identities?.find((identity) => identity.provider === 'oidc')
+}
+
+type SsoBadge = { label: string; title: string }
+
+/**
+ * The badge an account's row carries for SSO, or `null` when it is not tied
+ * to the provider at all.
+ *
+ * "Tied" is decided by the binding, not by `auth_source`: the origin only
+ * flips to `oidc` when the local password is closed, so an account bound
+ * through the approval queue *with* its password kept still reads `local`
+ * while signing in both ways. Three states, three renderings:
+ *
+ *   no binding                 → no badge
+ *   binding, password kept     → "SSO linked"
+ *   binding, password closed   → "SSO"
+ */
+function describeSso(u: User): SsoBadge | null {
+  const identity = ssoIdentity(u)
+  if (u.auth_source !== 'oidc' && !identity) return null
+  const asEmail = identity?.email ? ` as ${identity.email}` : ''
+  return u.auth_source === 'oidc'
+    ? { label: 'SSO', title: `Signs in through SSO${asEmail}; no local password` }
+    : {
+        label: 'SSO linked',
+        title: `Linked to SSO${asEmail}; local password sign-in is also enabled`,
+      }
+}
+
+/** user_id → that account's SSO badge (`null` when it has none). */
+const ssoBadgeByUser = computed(() => {
+  const map = new Map<string, SsoBadge | null>()
+  for (const u of users.value) map.set(u.id, describeSso(u))
+  return map
+})
+
 /** Active accounts that hold no team — the bucket that needs attention first. */
 const ungroupedUsers = computed(() =>
   users.value.filter((u) => !membershipsByUser.value.has(u.id)),
@@ -96,7 +159,7 @@ const filteredUsers = computed(() => {
       u.username,
       u.display_name,
       u.is_platform_admin ? 'platform admin' : 'member',
-      u.is_super_admin ? 'super admin' : '',
+      isSuper(u) ? 'super admin' : '',
       u.is_active ? 'active' : 'disabled',
       memberships,
     ]
@@ -113,7 +176,7 @@ const { sorted, toggleSort, sortIndicator } = useClientSort(filteredUsers, {
   getValue: (row, key) => {
     switch (key) {
       case 'username': return row.username
-      case 'role': return row.is_super_admin ? 2 : row.is_platform_admin ? 1 : 0
+      case 'role': return isSuper(row) ? 2 : row.is_platform_admin ? 1 : 0
       case 'status': return row.is_active ? 1 : 0
       default: return ''
     }
@@ -250,6 +313,13 @@ async function createUser() {
     await dialog.alert('Username and password are required')
     return
   }
+  // The Manager holds an administrator to the same policy as everyone else;
+  // saying so here spares a round trip.
+  const policyError = passwordPolicyError(formPassword.value)
+  if (policyError) {
+    await dialog.alert(policyError)
+    return
+  }
   saving.value = true
   try {
     await usersApi.create({
@@ -266,6 +336,10 @@ async function createUser() {
     formAdmin.value = false
     formSuper.value = false
     await load()
+  } catch (e: any) {
+    // Without this a refusal (duplicate username, a policy the client did not
+    // anticipate) left the dialog open and said nothing.
+    await dialog.alert(e?.message || 'Failed to create user')
   } finally {
     saving.value = false
   }
@@ -276,13 +350,17 @@ async function toggleActive(u: User) {
   try {
     await usersApi.update(u.id, { is_active: !u.is_active })
     await load()
+  } catch (e: any) {
+    // A refusal has to reach the admin: silently doing nothing looks like a
+    // broken button.
+    await dialog.alert(e?.message || 'Failed to change the account status')
   } finally {
     acting.value = false
   }
 }
 
 async function toggleSuper(u: User) {
-  const action = u.is_super_admin ? 'demote from super admin' : 'promote to super admin'
+  const action = isSuper(u) ? 'demote from super admin' : 'promote to super admin'
   if (!(await dialog.confirm(`${action[0].toUpperCase() + action.slice(1)} "${u.username}"?`, {
     title: 'Change role',
     confirmLabel: 'Confirm',
@@ -292,6 +370,8 @@ async function toggleSuper(u: User) {
   try {
     await usersApi.update(u.id, { is_super_admin: !u.is_super_admin })
     await load()
+  } catch (e: any) {
+    await dialog.alert(e?.message || 'Failed to change the super admin status')
   } finally {
     acting.value = false
   }
@@ -307,9 +387,22 @@ async function deleteUser(u: User) {
   try {
     await usersApi.delete(u.id)
     await load()
+  } catch (e: any) {
+    await dialog.alert(e?.message || 'Failed to delete the user')
   } finally {
     acting.value = false
   }
+}
+
+/** Super sits on top of platform admin: a super admin is always an admin. */
+function onSuperToggle() {
+  if (formSuper.value) formAdmin.value = true
+}
+
+/** Dropping platform admin drops the super flag with it — the Manager refuses
+ *  the pair without it anyway, so the dialog does not offer the state. */
+function onAdminToggle() {
+  if (!formAdmin.value && formSuper.value) formSuper.value = false
 }
 
 // ── team actions ─────────────────────────────────────────────────────────────
@@ -494,7 +587,10 @@ onMounted(load)
                 class="field-select-sm"
               >
                 <option value="">Create new user</option>
-                <option v-for="u in users.filter((u) => u.auth_source === 'local' && u.is_active)" :key="u.id" :value="u.id">
+                <!-- An account carries at most one identity per provider, and the
+                     backend refuses a second one — so accounts already linked
+                     are not offered as a target. -->
+                <option v-for="u in users.filter((u) => u.auth_source === 'local' && u.is_active && !ssoIdentity(u))" :key="u.id" :value="u.id">
                   Bind to {{ u.username }}
                 </option>
               </select>
@@ -656,10 +752,10 @@ onMounted(load)
                     <td class="px-4 py-2.5">
                       <span class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
                       <span
-                        v-if="u.auth_source === 'oidc'"
+                        v-if="ssoBadgeByUser.get(u.id)"
                         class="ml-2 inline-flex items-center rounded-lg bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle"
-                        title="Signs in through SSO; no local password"
-                      >SSO</span>
+                        :title="ssoBadgeByUser.get(u.id)?.title"
+                      >{{ ssoBadgeByUser.get(u.id)?.label }}</span>
                       <span v-if="u.display_name" class="ml-2 text-xs text-muted-foreground">{{ u.display_name }}</span>
                     </td>
                     <td class="px-4 py-2.5 text-xs text-muted-foreground">
@@ -671,19 +767,28 @@ onMounted(load)
                       <span v-else>no team</span>
                     </td>
                     <td class="px-4 py-2.5 text-xs">
-                      <span v-if="u.is_super_admin" class="font-semibold text-warning">super admin</span>
+                      <span v-if="isSuper(u)" class="font-semibold text-warning">super admin</span>
                       <span v-else-if="u.is_platform_admin">platform admin</span>
                       <span v-else>member</span>
                     </td>
                     <td class="px-4 py-2.5 text-xs">{{ u.is_active ? 'active' : 'disabled' }}</td>
                     <td class="px-4 py-2.5 text-right space-x-1">
-                      <UiButton v-if="auth.isSuperAdmin && u.id !== auth.userId" variant="ghost" size="sm" :disabled="acting" @click="toggleSuper(u)">
-                        {{ u.is_super_admin ? 'Demote' : 'Promote' }}
+                      <!-- Promote applies to platform admins (super sits on top of
+                           that); only a super admin may do it. Everything on a super
+                           admin's row is super-only; others see it read-only. -->
+                      <UiButton
+                        v-if="auth.isSuperAdmin && u.id !== auth.userId && (isSuper(u) || u.is_platform_admin)"
+                        variant="ghost"
+                        size="sm"
+                        :disabled="acting"
+                        @click="toggleSuper(u)"
+                      >
+                        {{ isSuper(u) ? 'Demote' : 'Promote' }}
                       </UiButton>
-                      <UiButton variant="ghost" size="sm" :disabled="acting" @click="toggleActive(u)">
+                      <UiButton variant="ghost" size="sm" :disabled="acting || !mayManage(u)" :title="mayManage(u) ? undefined : SUPER_ACCOUNT_REFUSAL" @click="toggleActive(u)">
                         {{ u.is_active ? 'Disable' : 'Enable' }}
                       </UiButton>
-                      <UiButton variant="ghost" size="sm" :disabled="acting" @click="deleteUser(u)">
+                      <UiButton variant="ghost" size="sm" :disabled="acting || !mayManage(u)" :title="mayManage(u) ? undefined : SUPER_ACCOUNT_REFUSAL" @click="deleteUser(u)">
                         <Trash2 class="h-3.5 w-3.5 text-destructive" />
                       </UiButton>
                     </td>
@@ -818,9 +923,10 @@ onMounted(load)
                   <td class="px-4 py-2.5">
                     <span class="font-mono text-[12px] font-medium text-foreground/90">{{ u.username }}</span>
                     <span
-                      v-if="u.auth_source === 'oidc'"
+                      v-if="ssoBadgeByUser.get(u.id)"
                       class="ml-2 inline-flex items-center rounded-lg bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle"
-                    >SSO</span>
+                      :title="ssoBadgeByUser.get(u.id)?.title"
+                    >{{ ssoBadgeByUser.get(u.id)?.label }}</span>
                   </td>
                   <td class="px-4 py-2.5 text-xs">{{ u.is_active ? 'active' : 'disabled' }}</td>
                   <td class="px-4 py-2.5">
@@ -876,18 +982,19 @@ onMounted(load)
             </div>
             <div>
               <label class="block text-[12px] font-medium mb-1">Password <span class="text-destructive">*</span></label>
-              <input v-model="formPassword" type="password" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+              <input v-model="formPassword" type="password" autocomplete="new-password" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+              <p class="type-meta mt-1">{{ PASSWORD_POLICY_HINT }}</p>
             </div>
             <div>
               <label class="block text-[12px] font-medium mb-1">Display name</label>
               <input v-model="formDisplay" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
             </div>
             <label class="flex items-center gap-2 text-sm">
-              <input v-model="formAdmin" type="checkbox" class="rounded-sm" />
+              <input v-model="formAdmin" type="checkbox" class="rounded-sm" @change="onAdminToggle" />
               Platform admin
             </label>
             <label v-if="auth.isSuperAdmin" class="flex items-center gap-2 text-sm">
-              <input v-model="formSuper" type="checkbox" class="rounded-sm" />
+              <input v-model="formSuper" type="checkbox" class="rounded-sm" :disabled="!formAdmin" @change="onSuperToggle" />
               Super admin (sees all API tokens &amp; audit logs)
             </label>
           </div>

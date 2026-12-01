@@ -71,11 +71,29 @@ Runner management remains **platform-admin-only** global infrastructure. Job **d
 
 | Role | Capability |
 |------|------------|
-| `super_admin` | Everything a platform admin can do, plus: view **all** audit logs and list/revoke **any** admin's API tokens; grant/revoke the super-admin flag |
+| `super_admin` | Everything a platform admin can do, plus: view **all** audit logs and list/revoke **any** admin's API tokens; grant/revoke the super-admin flag; manage other super admins |
 | `platform_admin` | Full access: all teams, runners, user/team admin, unscoped hosts, own API tokens |
 | `member` | Only resources in teams they belong to, constrained by team role |
 
-`is_super_admin` is a separate boolean on `users`. The first admin created via `/setup` is a super admin. Regular platform admins see a filtered audit log (only their own actions) and only their own API tokens. See [Admin Audit Logs](/docs/01-architecture/platform/admin-audit-logs/).
+`is_super_admin` is a separate boolean on `users` and sits **on top of**
+platform admin, never instead of it: the Manager reports it only on a platform
+admin and refuses to create or promote an account holding one without the
+other (`a super admin must also be a platform admin`). A stored flag on a
+member row - possible on a database written by an older dashboard that offered
+the box on its own - confers nothing and is ignored. The first admin created
+via `/setup` is a platform admin *and* a super admin. Regular platform admins
+see a filtered audit log (only their own actions) and only their own API
+tokens. See [Admin Audit Logs](/docs/01-architecture/platform/admin-audit-logs/).
+
+A super admin's account is managed by super admins only: it is the account
+that sees every audit record and every administrator's API tokens, so letting
+a regular platform admin reset its password (and then sign in as it) or
+disable it would leave the tier protecting nothing. A regular platform admin
+doing either gets `403` with `only a super admin can manage a super admin
+account`, and binding an SSO identity to such an account is refused the same
+way. Super admins do not lose power against each other: one super admin may
+disable or delete another, and may not demote, (de)activate or delete
+themselves if that would leave the instance without a super admin.
 
 ### Team role matrix
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import People from '@/pages/People.vue'
-import { usersApi, type User } from '@/api/users'
+import { usersApi, type User, type UserIdentity } from '@/api/users'
 import { teamsApi, type Team, type TeamMember } from '@/api/teams'
 import { oidcIdentitiesApi, type PendingIdentity } from '@/api/oidcIdentities'
 
@@ -65,6 +65,14 @@ function buttonByText(text: string): HTMLButtonElement {
   return element!
 }
 
+const identity = (overrides: Partial<UserIdentity> = {}): UserIdentity => ({
+  provider: 'oidc',
+  email: 'user@sso.example',
+  display_name: '',
+  last_login_at: null,
+  ...overrides,
+})
+
 const user = (overrides: Partial<User>): User => ({
   id: 'u',
   username: 'user',
@@ -73,6 +81,7 @@ const user = (overrides: Partial<User>): User => ({
   is_super_admin: false,
   is_active: true,
   auth_source: 'local',
+  identities: [],
   ...overrides,
 })
 
@@ -279,5 +288,207 @@ describe('Users & teams — delete guard', () => {
     expect(vi.mocked(dialog.alert)).toHaveBeenCalledWith(
       'team still has 1 pipeline(s), 0 secret(s), 1 host(s)',
     )
+  })
+})
+
+describe('Users & teams — new user password', () => {
+  const STRONG = 'Str0ng!Passw0rd'
+
+  async function openNewUserDialog() {
+    mount()
+    await flush()
+    buttonByText('New user').click()
+    await flush()
+    const modal = document.querySelector<HTMLElement>('.surface-modal')
+    expect(modal, 'Missing new-user dialog').toBeTruthy()
+    return modal!
+  }
+
+  function fill(input: HTMLInputElement, value: string) {
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
+
+  async function submit(modal: HTMLElement, username: string, password: string) {
+    const [usernameInput] = modal.querySelectorAll<HTMLInputElement>('input:not([type])')
+    fill(usernameInput, username)
+    fill(modal.querySelector<HTMLInputElement>('input[type="password"]')!, password)
+    const create = [...modal.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.textContent?.trim() === 'Create',
+    )
+    expect(create, 'Missing Create button').toBeTruthy()
+    create!.click()
+    await flush()
+  }
+
+  it('states the policy under the password field', async () => {
+    const modal = await openNewUserDialog()
+    expect(modal.textContent).toContain('At least 8 characters')
+  })
+
+  it('refuses a weak password before asking the Manager', async () => {
+    const modal = await openNewUserDialog()
+    await submit(modal, 'newbie', 'abc123')
+
+    expect(vi.mocked(dialog.alert)).toHaveBeenCalledWith('Password must be at least 8 characters')
+    expect(vi.mocked(usersApi.create)).not.toHaveBeenCalled()
+  })
+
+  it('creates the user with a compliant password', async () => {
+    vi.mocked(usersApi.create).mockResolvedValueOnce(user({ id: 'u-new', username: 'newbie' }))
+    const modal = await openNewUserDialog()
+    await submit(modal, 'newbie', STRONG)
+
+    expect(vi.mocked(usersApi.create)).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'newbie', password: STRONG }),
+    )
+    expect(vi.mocked(dialog.alert)).not.toHaveBeenCalled()
+  })
+
+  it('says why the Manager refused instead of failing silently', async () => {
+    vi.mocked(usersApi.create).mockRejectedValueOnce({ message: 'username already exists' })
+    const modal = await openNewUserDialog()
+    await submit(modal, 'dave', STRONG)
+
+    expect(vi.mocked(dialog.alert)).toHaveBeenCalledWith('username already exists')
+  })
+})
+
+describe('Users & teams — SSO linkage on accounts', () => {
+  const badge = (label: string): HTMLSpanElement | undefined =>
+    [...document.querySelectorAll<HTMLSpanElement>('tbody span')].find(
+      (node) => node.textContent?.trim() === label,
+    )
+
+  const rowOf = (username: string): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('tbody tr')].find((row) =>
+      [...row.querySelectorAll('span')].some((span) => span.textContent?.trim() === username),
+    )
+
+  it('badges an account linked to SSO even when it keeps its local password', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({
+        id: 'u-linked',
+        username: 'linked',
+        identities: [identity({ email: 'linked@sso.example' })],
+      }),
+      user({ id: 'u-plain', username: 'plain' }),
+      user({
+        id: 'u-sso',
+        username: 'ssoonly',
+        auth_source: 'oidc',
+        identities: [identity({ email: 'sso@sso.example' })],
+      }),
+    ])
+    mount()
+    await flush()
+
+    // Linked with the password kept: `auth_source` is still `local`, so only
+    // the binding can produce this badge. It names the provider-side account.
+    const linked = badge('SSO linked')
+    expect(linked, 'Missing "SSO linked" badge').toBeTruthy()
+    expect(linked!.getAttribute('title')).toContain('linked@sso.example')
+    expect(linked!.getAttribute('title')).toContain('local password sign-in is also enabled')
+    expect(rowOf('linked')!.textContent).toContain('SSO linked')
+
+    // SSO-only keeps the short badge and says the password is closed.
+    const ssoOnly = badge('SSO')
+    expect(ssoOnly, 'Missing "SSO" badge').toBeTruthy()
+    expect(ssoOnly!.getAttribute('title')).toContain('sso@sso.example')
+    expect(ssoOnly!.getAttribute('title')).toContain('no local password')
+
+    // A password-only account carries no badge at all.
+    expect(rowOf('plain')!.textContent).not.toContain('SSO')
+  })
+
+  it('reads a payload without identities as "not linked" instead of failing', async () => {
+    // A Manager older than this dashboard answers without the field.
+    const legacy = { ...user({ id: 'u-legacy', username: 'legacy' }), identities: undefined }
+    vi.mocked(usersApi.list).mockResolvedValue([legacy as unknown as User])
+    mount()
+    await flush()
+
+    expect(rowOf('legacy')).toBeTruthy()
+    expect(badge('SSO linked')).toBeUndefined()
+    expect(badge('SSO')).toBeUndefined()
+  })
+
+  it('does not offer an account that is already linked as a bind target', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-linked', username: 'linked', identities: [identity()] }),
+      user({ id: 'u-free', username: 'free' }),
+    ])
+    vi.mocked(oidcIdentitiesApi.listPending).mockResolvedValue([pendingItem()])
+    mount()
+    await flush()
+
+    const options = [...document.querySelectorAll<HTMLSelectElement>('select')].flatMap(
+      (select) => [...select.options].map((option) => option.textContent?.trim()),
+    )
+    expect(options).toContain('Bind to free')
+    expect(options).not.toContain('Bind to linked')
+  })
+})
+
+describe('Users & teams — super admin tier is protected', () => {
+  const accountRow = (username: string): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('tbody tr')].find((row) =>
+      [...row.querySelectorAll('span')].some((span) => span.textContent?.trim() === username),
+    )
+
+  const actionButton = (row: HTMLElement, label: string): HTMLButtonElement | undefined =>
+    [...row.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
+      node.textContent?.includes(label),
+    )
+
+  it('lets a plain platform admin see a super admin row but not manage it', async () => {
+    auth.isSuperAdmin = false
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-root', username: 'root', is_platform_admin: true, is_super_admin: true }),
+      user({ id: 'u-copy', username: 'copy', is_platform_admin: true }),
+    ])
+    mount()
+    await flush()
+
+    const root = accountRow('root')!
+    expect(root.textContent).toContain('super admin')
+    const disable = actionButton(root, 'Disable')!
+    expect(disable.disabled).toBe(true)
+    expect(disable.getAttribute('title')).toContain('Only a super admin')
+    // The delete button on the same row is protected by the same rule.
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('button')]
+    expect(buttons.filter((b) => b.disabled).length).toBe(buttons.length)
+
+    // A plain admin row stays manageable, and it is not the super row that
+    // changed.
+    expect(actionButton(accountRow('copy')!, 'Disable')!.disabled).toBe(false)
+  })
+
+it('offers Promote or Demote only on platform admin rows', async () => {
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-root', username: 'root', is_platform_admin: true, is_super_admin: true }),
+      user({ id: 'u-copy', username: 'copy', is_platform_admin: true }),
+      user({ id: 'u-carol', username: 'carol' }),
+    ])
+    mount()
+    await flush()
+
+    expect(actionButton(accountRow('root')!, 'Demote')).toBeTruthy()
+    expect(actionButton(accountRow('copy')!, 'Promote')).toBeTruthy()
+    expect(actionButton(accountRow('carol')!, 'Promote')).toBeUndefined()
+  })
+
+  it('a stale super flag on a member does not read as super admin', async () => {
+    auth.isSuperAdmin = true
+    vi.mocked(usersApi.list).mockResolvedValue([
+      user({ id: 'u-stale', username: 'stale', is_platform_admin: false, is_super_admin: true }),
+    ])
+    mount()
+    await flush()
+
+    const row = accountRow('stale')!
+    expect(row.textContent).toContain('member')
+    expect(row.textContent).not.toContain('super admin')
+    expect(actionButton(row, 'Demote')).toBeUndefined()
   })
 })

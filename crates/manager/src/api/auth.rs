@@ -14,7 +14,9 @@ use uuid::Uuid;
 
 use crate::audit::{self, Action, AuditEvent, Resource};
 use crate::middleware::AuthUser;
-use crate::password::{hash_password, validate_password_complexity, verify_password};
+use crate::password::{
+    burn_verification, hash_password, validate_password_complexity, verify_password,
+};
 use crate::state::AppState;
 
 pub async fn setup_status(
@@ -133,21 +135,19 @@ pub async fn login(
         return Err(AppError::AuthFailed("invalid username or password".into()));
     }
 
-    let user = crate::store::auth::find_login_by_username(&state.pool, username)
-        .await?
-        .ok_or_else(|| AppError::AuthFailed("invalid username or password".into()))?;
-
-    if !user.is_active {
-        return Err(AppError::AuthFailed("user is disabled".into()));
-    }
-
-    // Account-level authentication origin: an SSO account must sign in
-    // through the provider. The refusal is deliberately identical to every
-    // other login failure — the response reveals nothing about which origins
-    // an account has (see docs platform/oidc-sso.md).
-    if user.auth_source != "local" || user.password_login_disabled {
-        return Err(AppError::AuthFailed("invalid username or password".into()));
-    }
+    // Every refusal before a real password check — no such user, an SSO-only
+    // account, a closed password gate — says the same thing AND costs the same
+    // time: a decoy verification stands in for the one that cannot happen. An
+    // unauthenticated caller learns neither which usernames exist nor how an
+    // account signs in, from the body or from the clock (see docs
+    // platform/oidc-sso.md).
+    let user = match crate::store::auth::find_login_by_username(&state.pool, username).await? {
+        Some(user) if user.password_login_allowed() => user,
+        _ => {
+            burn_verification(&req.password);
+            return Err(AppError::AuthFailed("invalid username or password".into()));
+        }
+    };
 
     if !verify_password(&req.password, &user.password_hash) {
         tracing::warn!(
@@ -156,6 +156,13 @@ pub async fn login(
             "login rejected: password verify failed"
         );
         return Err(AppError::AuthFailed("invalid username or password".into()));
+    }
+
+    // Only a caller who has just proven the password learns the account is
+    // disabled: saying so earlier would confirm to anyone that the username
+    // exists.
+    if !user.is_active {
+        return Err(AppError::AuthFailed("user is disabled".into()));
     }
 
     let role = if user.is_platform_admin {
@@ -200,7 +207,14 @@ pub async fn verify(auth: AuthUser) -> Result<Json<ApiResponse<()>>, AppError> {
     Ok(Json(ApiResponse::success(())))
 }
 
-pub async fn me(auth: AuthUser) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+pub async fn me(
+    auth: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    // How this account authenticates, so the dashboard can offer a password
+    // change only to accounts that have a password to change. `None` can only
+    // mean the row vanished since the token was checked: report "no password".
+    let credential = crate::store::auth::password_state_of(&state.pool, &auth.id).await?;
     let teams: Vec<serde_json::Value> = auth
         .memberships
         .iter()
@@ -220,6 +234,8 @@ pub async fn me(auth: AuthUser) -> Result<Json<ApiResponse<serde_json::Value>>, 
         "is_platform_admin": auth.is_platform_admin,
         "is_super_admin": auth.is_super_admin,
         "is_ops": auth.is_ops,
+        "auth_source": credential.as_ref().map_or("local", |c| c.auth_source.as_str()),
+        "password_login": credential.as_ref().is_some_and(|c| c.can_use_password()),
         "teams": teams,
     }))))
 }
@@ -254,20 +270,22 @@ pub async fn change_password(
 ) -> Result<Json<ApiResponse<()>>, AppError> {
     validate_change_password(&req)?;
 
-    let password_hash = crate::store::auth::password_hash_of(&state.pool, &auth.id)
+    let credential = crate::store::auth::password_state_of(&state.pool, &auth.id)
         .await?
         .ok_or_else(|| AppError::NotFound("user not found".into()))?;
 
-    // JIT-provisioned SSO accounts carry no local password: refusing here
-    // keeps them from acquiring one through the change endpoint (an account
-    // keeps exactly one authentication origin — see oidc-sso docs).
-    if password_hash.is_empty() {
+    // An SSO-only account has no usable local password — JIT and approval-
+    // created ones carry an empty hash, converted ones a dead one. Refusing
+    // here keeps them from acquiring one through the change endpoint (an
+    // account that signs in only through the provider keeps exactly that
+    // origin — see oidc-sso docs).
+    if !credential.can_use_password() {
         return Err(AppError::ValidationFailed(
             "this account signs in through SSO and has no local password".into(),
         ));
     }
 
-    if !verify_password(&req.current_password, &password_hash) {
+    if !verify_password(&req.current_password, &credential.password_hash) {
         return Err(AppError::ValidationFailed(
             "current password is incorrect".into(),
         ));

@@ -1,5 +1,13 @@
 import apiClient from './client'
 
+/** An external identity bound to an account. `provider` is `oidc` today. */
+export interface UserIdentity {
+  provider: string
+  email: string
+  display_name: string
+  last_login_at: string | null
+}
+
 export interface User {
   id: string
   username: string
@@ -9,8 +17,14 @@ export interface User {
   is_active: boolean
   created_at?: string
   updated_at?: string
-  /** `local` (password) or `oidc` (SSO only). */
+  /**
+   * `local` (password) or `oidc` (SSO only). It flips to `oidc` only when the
+   * local password is closed, so an account can be linked to SSO and still
+   * read `local` — check `identities` to know whether it is linked.
+   */
   auth_source: 'local' | 'oidc'
+  /** Identities bound to this account; empty when it signs in by password only. */
+  identities: UserIdentity[]
 }
 
 export const usersApi = {

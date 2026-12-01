@@ -2501,6 +2501,95 @@ async fn bind_to_existing_user_honors_the_password_choice() {
         .is_some());
 }
 
+/// The account list says which accounts are tied to SSO — and "tied" means
+/// "owns a binding", not `auth_source = 'oidc'`. A user who keeps the local
+/// password (the bind default) reads `local`, so the binding is the only thing
+/// that reveals the account also signs in through the provider.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn users_list_reports_the_identity_bindings_of_each_account() {
+    let app = common::TestApp::boot().await;
+    // member-1 keeps the local password and gains a provider binding.
+    bind_identity(&app.pool, "sub-member", common::MEMBER).await;
+    exec::execute(
+        &app.pool,
+        "UPDATE external_identities
+         SET email = 'member@sso', display_name = 'Member'
+         WHERE subject = 'sub-member'",
+        &[],
+    )
+    .await
+    .unwrap();
+
+    // The ops account has an SSO binding with password login disabled.
+    bind_identity(&app.pool, "sub-ops", common::OPS).await;
+    exec::execute(
+        &app.pool,
+        "UPDATE users SET auth_source = 'oidc', password_login_disabled = 1 WHERE id = ?",
+        &[common::OPS.into()],
+    )
+    .await
+    .unwrap();
+    manager::store::external_identities::touch_login(
+        &app.pool,
+        "ident-sub-ops",
+        "ops@sso",
+        "Ops",
+        "[]",
+    )
+    .await
+    .unwrap();
+
+    let (status, body) = app.get("/api/v1/users", Some(&app.admin_jwt())).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let listed = |id: &str| {
+        body.pointer("/data")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == json!(id))
+            .unwrap_or_else(|| panic!("{id} not listed"))
+            .clone()
+    };
+
+    // Linked with the password kept: the origin is unchanged, so the binding
+    // is what says this account also signs in through SSO.
+    let member = listed(common::MEMBER);
+    assert_eq!(member["auth_source"], json!("local"));
+    assert_eq!(
+        member["identities"],
+        json!([{
+            "provider": "oidc",
+            "email": "member@sso",
+            "display_name": "Member",
+            "last_login_at": null,
+        }]),
+        "a binding that never signed in carries no last_login_at"
+    );
+
+    // SSO-only: the origin flips to `oidc`, and the binding carries the
+    // provider-side profile plus the time of its last sign-in.
+    let ops = listed(common::OPS);
+    assert_eq!(ops["auth_source"], json!("oidc"));
+    assert_eq!(ops["identities"].as_array().map(Vec::len), Some(1), "{ops}");
+    assert_eq!(ops["identities"][0]["provider"], json!("oidc"));
+    assert_eq!(ops["identities"][0]["email"], json!("ops@sso"));
+    assert_eq!(ops["identities"][0]["display_name"], json!("Ops"));
+    assert!(
+        ops["identities"][0]["last_login_at"].is_string(),
+        "a binding that has signed in reports when: {ops}"
+    );
+
+    // An unbound account carries an empty list, never a missing key, so the
+    // dashboard reads one shape for every row.
+    let admin = listed(common::ADMIN);
+    assert_eq!(admin["auth_source"], json!("local"));
+    assert_eq!(admin["identities"], json!([]));
+
+    // Still platform-admin only.
+    let (status, _) = app.get("/api/v1/users", Some(&app.member_jwt())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
 /// Binding an SSO identity onto an account that already has one, a disabled
 /// account, or an SSO-origin account is refused in-tx with clear errors.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

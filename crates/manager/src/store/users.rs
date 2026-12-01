@@ -149,6 +149,9 @@ pub struct BindingFacts {
     pub auth_source: String,
     pub is_active: bool,
     pub is_platform_admin: bool,
+    /// Effective super admin (the flag counts only together with platform
+    /// admin — see [`is_effective_super`]).
+    pub is_super_admin: bool,
 }
 
 /// One account's facts for binding an external identity (`None` = no user).
@@ -158,17 +161,34 @@ pub async fn binding_facts_tx(
 ) -> Result<Option<BindingFacts>, AppError> {
     Ok(tx
         .fetch_optional(
-            "SELECT username, auth_source, is_active, is_platform_admin
+            "SELECT username, auth_source, is_active, is_platform_admin, is_super_admin
              FROM users WHERE id = ?",
             &[user_id.into()],
         )
         .await?
-        .map(|row| BindingFacts {
-            username: row.text_of("username"),
-            auth_source: row.text_of("auth_source"),
-            is_active: row.i64_of("is_active") != 0,
-            is_platform_admin: row.i64_of("is_platform_admin") != 0,
+        .map(|row| {
+            let is_platform_admin = row.i64_of("is_platform_admin") != 0;
+            BindingFacts {
+                username: row.text_of("username"),
+                auth_source: row.text_of("auth_source"),
+                is_active: row.i64_of("is_active") != 0,
+                is_platform_admin,
+                is_super_admin: is_effective_super(
+                    row.i64_of("is_super_admin") != 0,
+                    is_platform_admin,
+                ),
+            }
         }))
+}
+
+/// The super-admin flag only means something on a platform admin: the super
+/// tier widens what a platform admin can see and manage, it is not a role of
+/// its own. A row carrying the flag without platform admin (the dashboard used
+/// to allow ticking only "Super admin") is a plain member, and is treated as
+/// one everywhere — sign-in, the account list, the guards — so the stored flag
+/// alone can never confer anything.
+pub fn is_effective_super(is_super_admin: bool, is_platform_admin: bool) -> bool {
+    is_super_admin && is_platform_admin
 }
 
 /// Convert an existing account to SSO-only: the origin flips and the local
@@ -211,12 +231,18 @@ pub struct UserUpdateBefore {
     pub is_platform_admin: bool,
     pub is_super_admin: bool,
     pub is_active: bool,
+    /// Authentication origin and password gate — whether a password can be
+    /// set on this account at all (see `store::auth::password_login_allowed`).
+    pub auth_source: String,
+    pub password_login_disabled: bool,
 }
 
 pub async fn update_facts(pool: &DbPool, id: &str) -> Result<Option<UserUpdateBefore>, AppError> {
     let row = exec::fetch_optional(
         pool,
-        "SELECT id, username, display_name, is_platform_admin, is_super_admin, is_active FROM users WHERE id = ?",
+        "SELECT id, username, display_name, is_platform_admin, is_super_admin, is_active,
+                auth_source, password_login_disabled
+         FROM users WHERE id = ?",
         &[id.into()],
     )
     .await?;
@@ -227,6 +253,8 @@ pub async fn update_facts(pool: &DbPool, id: &str) -> Result<Option<UserUpdateBe
         is_platform_admin: r.i64_of("is_platform_admin") != 0,
         is_super_admin: r.i64_of("is_super_admin") != 0,
         is_active: r.i64_of("is_active") != 0,
+        auth_source: r.text_of("auth_source"),
+        password_login_disabled: r.i64_of("password_login_disabled") != 0,
     }))
 }
 
@@ -370,11 +398,13 @@ pub async fn update_is_platform_admin(pool: &DbPool, id: &str, flag: bool) -> Re
 }
 
 /// Active super-admin count — the "cannot remove the last super admin"
-/// guard reads this.
+/// guard reads this. Counts *effective* super admins (flag + platform admin),
+/// the same predicate as [`is_effective_super`].
 pub async fn count_active_super_admins(pool: &DbPool) -> Result<i64, AppError> {
     Ok(exec::fetch_scalar_i64(
         pool,
-        "SELECT COUNT(*) FROM users WHERE is_super_admin = 1 AND is_active = 1",
+        "SELECT COUNT(*) FROM users
+         WHERE is_super_admin = 1 AND is_platform_admin = 1 AND is_active = 1",
         &[],
     )
     .await?)

@@ -13,6 +13,14 @@ export interface MeResponse {
   is_platform_admin: boolean
   is_super_admin: boolean
   is_ops?: boolean
+  /** `local` or `oidc`. Absent on a Manager older than this dashboard. */
+  auth_source?: 'local' | 'oidc'
+  /**
+   * Whether this account signs in with a local password and so has one to
+   * change — false for SSO-only accounts. Absent on an older Manager; read
+   * that as "yes", which is what those Managers assumed.
+   */
+  password_login?: boolean
   teams: TeamMembership[]
 }
 

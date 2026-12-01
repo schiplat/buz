@@ -42,6 +42,20 @@ All API endpoints use the prefix `/api/v1/`.
 | GET | `/api/v1/auth/verify` | JWT |
 | POST | `/api/v1/auth/change-password` | JWT |
 
+### Password policy
+
+One policy applies wherever a password is set — `POST /auth/setup`,
+`POST /auth/change-password`, an administrator creating a user (`POST /users`)
+and an administrator resetting one (`PUT /users/{id}` with `password`): at least
+**8 characters** (characters, not bytes) including an **uppercase** letter, a
+**lowercase** letter, a **digit** and a **symbol**, with no whitespace. A
+violation is `422` (code 3001). Passwords are stored as **Argon2id** (not AES —
+AES is only for Infrastructure Secrets/Hosts).
+
+An account that signs in only through SSO has no local password: a reset
+(`PUT /users/{id}` with `password`) and `change-password` both answer `422` for
+it, and the rest of that request is not applied.
+
 ### GET /auth/setup-status
 
 ```json
@@ -59,7 +73,7 @@ Request:
 { "username": "admin", "password": "at-least-8-chars" }
 ```
 
-Rules: username 2–64 chars (`[A-Za-z0-9_.-]`); password ≥ 8 characters and must include **uppercase**, **lowercase**, a **digit**, and a **symbol** (no whitespace). Stored as **Argon2id** (not AES — AES is only for Infrastructure Secrets/Hosts).
+Rules: username 2–64 chars (`[A-Za-z0-9_.-]`); password per the [password policy](#password-policy).
 
 ### POST /auth/login
 
@@ -77,6 +91,34 @@ Response:
 
 If the instance is not initialized, login fails and the client should open `/setup`.
 
+A failure that happens before the password could be checked — unknown username,
+an account that signs in only through SSO — answers `401` with the same
+`invalid username or password` as a wrong password, and costs the same time (a
+decoy hash verification stands in for the real one). A **disabled** account is
+reported as `user is disabled` only to a caller who supplied its correct
+password; anyone else sees the generic failure.
+
+### GET /auth/me
+
+The signed-in account.
+
+```json
+{
+  "code": 0,
+  "data": {
+    "id": "…", "username": "alice",
+    "is_platform_admin": false, "is_super_admin": false, "is_ops": false,
+    "auth_source": "local",
+    "password_login": true,
+    "teams": [{ "id": "…", "slug": "alpha", "name": "Alpha", "role": "developer" }]
+  }
+}
+```
+
+`auth_source` is `local` or `oidc`. `password_login` is `false` for an account
+that signs in only through SSO — it has no local password to change, and the
+dashboard does not offer "Change password".
+
 ### POST /auth/change-password
 
 Authenticated user updates their own password. Requires the current password.
@@ -89,7 +131,7 @@ Request:
 }
 ```
 
-Rules: both fields required; `new_password` ≥ 6 characters and must differ from `current_password`. Wrong current password → validation error (does not invalidate the session).
+Rules: both fields required; `new_password` per the [password policy](#password-policy) and different from `current_password`. Wrong current password → validation error (does not invalidate the session). An account that signs in only through SSO is refused (`password_login` is `false` in `/auth/me`).
 
 ## Version & Health
 

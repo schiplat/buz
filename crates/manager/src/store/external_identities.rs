@@ -194,3 +194,46 @@ pub async fn touch_login(
     .await?;
     Ok(())
 }
+
+/// An identity as shown beside the account it belongs to. `sub` is not part
+/// of it: it is the provider's lookup key, not something an administrator
+/// reads, and the account list has no use for it.
+#[derive(Debug, Clone)]
+pub struct LinkedIdentity {
+    pub provider: String,
+    pub email: String,
+    pub display_name: String,
+    pub last_login_at: Option<String>,
+}
+
+/// Every binding, as `(owning user id, identity)`, grouped by account.
+///
+/// One statement for the whole account list. This is what makes "linked to
+/// SSO" visible: an account is linked when it owns a binding, which is **not**
+/// the same as `users.auth_source = 'oidc'` — an identity bound through the
+/// approval queue without "disable local password" leaves the origin `local`,
+/// so that account signs in both ways and nothing on the user row says so.
+pub async fn list_all(pool: &DbPool) -> Result<Vec<(String, LinkedIdentity)>, AppError> {
+    let rows = exec::fetch_all(
+        pool,
+        "SELECT user_id, provider, email, display_name, last_login_at
+         FROM external_identities
+         ORDER BY user_id, created_at, id",
+        &[],
+    )
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.text_of("user_id"),
+                LinkedIdentity {
+                    provider: r.text_of("provider"),
+                    email: r.text_of("email"),
+                    display_name: r.text_of("display_name"),
+                    last_login_at: r.opt_text_of("last_login_at"),
+                },
+            )
+        })
+        .collect())
+}

@@ -36,6 +36,19 @@ Jenkins](https://buz.docs.sconts.com/docs/01-architecture/comparison/).
   against a plugin marketplace and are content-hash locked at save time.
 - **Secrets are GHA-style.** `${secrets.NAME}` at the use site, encrypted at
   rest (AES-256-GCM), never auto-injected into the process environment.
+- **SSO if you want it.** OIDC sign-in (Signet, Keycloak, any compliant IdP)
+  alongside local accounts — configured from the UI, no restart. The account
+  list shows which accounts are linked to the provider; with
+  `auto_provision` off, identities that arrive unrecognised wait in an
+  approval queue instead of being refused. An
+  account can sign in either way; one that signs in only through the provider
+  cannot be handed a local password, by the user or by an administrator — and
+  the last local admin stays the break-glass path.
+- **Your brand, if you want it.** The built-in "Bz" mark stays unless you
+  upload a square logo (SVG or PNG, 512 × 512, transparent, up to 512 KB); it
+  replaces the sign-in, setup, callback and sidebar marks and the favicon.
+  The upload is admin-only and audited by content type and size, never the
+  image bytes. Reset brings the built-in mark back.
 
 In its design, Buz borrows proven ideas from GitHub Actions and Jenkins.
 

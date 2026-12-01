@@ -178,7 +178,11 @@ pub async fn load_auth_user(pool: &DbPool, user_id: &str) -> Result<AuthUser, Ap
         id: row.id,
         username: row.username,
         is_platform_admin: row.is_platform_admin,
-        is_super_admin: row.is_super_admin,
+        // The super tier widens a platform admin; the flag alone grants nothing.
+        is_super_admin: crate::store::users::is_effective_super(
+            row.is_super_admin,
+            row.is_platform_admin,
+        ),
         is_ops: row.is_platform_admin || row.is_ops,
         memberships,
         api_token_scope: None,

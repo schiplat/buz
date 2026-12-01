@@ -8,6 +8,7 @@ import NotificationBell from '@/components/layout/NotificationBell.vue'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import { PASSWORD_POLICY_HINT, passwordPolicyError } from '@/utils/password'
 
 const ui = useUiStore()
 const auth = useAuthStore()
@@ -63,8 +64,9 @@ async function submitChangePassword() {
     passwordError.value = 'New password is required'
     return
   }
-  if (newPassword.value.length < 6) {
-    passwordError.value = 'New password must be at least 6 characters'
+  const policyError = passwordPolicyError(newPassword.value)
+  if (policyError) {
+    passwordError.value = policyError
     return
   }
   if (newPassword.value !== confirmPassword.value) {
@@ -161,7 +163,10 @@ onUnmounted(() => {
           role="menu"
           class="absolute right-0 top-full z-50 mt-1.5 w-44 overflow-hidden surface-overlay py-1"
         >
+          <!-- Only an account that signs in with a password has one to change:
+               SSO-only accounts (no local password) never see this item. -->
           <button
+            v-if="auth.passwordLogin"
             type="button"
             role="menuitem"
             class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:bg-muted/40"
@@ -217,8 +222,9 @@ onUnmounted(() => {
               type="password"
               autocomplete="new-password"
               class="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30"
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
             />
+            <p class="type-meta mt-1">{{ PASSWORD_POLICY_HINT }}</p>
           </div>
           <div>
             <label class="type-label block mb-1.5">
