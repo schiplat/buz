@@ -82,6 +82,28 @@ environment variables when the flag is set. Linux deployments are
 semantically identical either way. HTTP clients are also reused
 instead of rebuilt per request (`4a4b1fe`).
 
+### Fake-process pid files: poll for a parseable pid, not for existence
+
+Tests that start a fake process and read its pid from a file it writes
+(`docker_test`, `ssh_fanout_e2e_test`) must retry the **read+parse**, not
+just `Path::exists()`. A shell redirect (`echo $$ > file`) creates the file
+before writing it, and a daemonizing process (sshd) may write the file well
+after its parent exits — both windows show an empty or partial file. Under
+a fully parallel `cargo test --all` the window is wide enough to hit: this
+surfaced as `dropping_pull_future_kills_child` panicking on
+`ParseIntError { kind: Empty }` (fixed 2026-12-06). Use a deadline-bounded
+loop that breaks only on a successful parse.
+
+### Dashboard `ws` advisory — patched in the lockfile (2026-12-06)
+
+GHSA-37g9-w4hg-h9qr (automatic pong responses are unbounded → memory
+exhaustion) affects `ws >=8.0.0 <8.23.0`. In the dashboard it arrives only
+through `jsdom@26.1.0 → ws ^8.18.0`, i.e. **dev-only, vitest environment**;
+`npm audit --omit=dev` was already clean, so this never gated a release.
+`package-lock.json` now pins `ws` 8.23.1 and full `npm audit` is 0. Same
+edit refreshed the lockfile header `version`, which had drifted to `3.0.0`
+while `package.json` was on the 2.x line.
+
 ## Deferred designs (roadmap, by priority)
 
 ### 0a. Kernel retirement — **done (2.1.2, lease fix in 2.1.3)**
@@ -94,15 +116,21 @@ signed-URL attachment, and the clock-skew guards are removed. YAML
 scan-deprecated` reports pre-upgrade usage; DB columns stay (inert,
 retained for legacy data). Legacy secret kinds normalize to `generic`.
 
-### 0b. settings_test parallel flake (pre-existing, observed 2026-11-06)
+### 0b. settings_test parallel flake — closed (2026-12-06)
 
 `settings_test::update_persists_applies_and_reset_falls_back` failed
 once inside a full `cargo test --all` run ("override must reach the
 resolver") while passing consistently in isolation. `policy_from_settings()`
-reads process-global state that parallel test binaries in other suites
-may reset — a test-isolation defect, not a product bug. Not caused by
-the kernel-retirement work (plugin/settings code untouched). Fix candidate: make the
-resolver policy per-app-state instead of process-global.
+reads process-global state that parallel tests may reset — a
+test-isolation defect, not a product bug.
+
+Closed by a binary-local `tokio::sync::Mutex` (`settings_test.rs:17`
+`SETTINGS_GLOBAL`) that serialises every test in that file; the flake has
+not recurred and repeated full runs are green. Residual exposure: another
+binary calling `apply_runtime_overrides` concurrently could still clobber
+the slot — accepted, since the settings API is the only production writer
+and the process-global is a deliberate hot-swap channel
+(see `services/plugin_resolver.rs`).
 
 ### 0. Test-suite speed — measured, closed (2026-11-05)
 
@@ -119,6 +147,10 @@ recompile. Follow-ups decided:
   slow binaries were paying the proxy probe above, not long polls.
 - Repo split (manager/runner) **not needed**: its motivation was test
   time, which the harness + measurements above resolved.
+
+Current shape (2026-12-06): **166 binaries, 1132 tests**, all green in a
+single `cargo test --all --no-fail-fast` run — the baseline above is kept
+for the decision record, not as a current figure.
 
 ### 1. Scheduler starvation control — **done (2.0.3)**
 
@@ -147,40 +179,34 @@ option is per-pipeline restriction within an authorized team
 (`pipeline_resource_grants`, checked after `ensure_team_may_use` at
 trigger). Deliberately not scheduled — revisit on demand.
 
-### 3b. Secrets declaration — GHA-alignment split (2026-11-06)
+### 3b. Secrets declaration — GHA-alignment split — **closed (2026-12-06)**
 
-Findings from migrating a production deploy pipeline (a private
-companion product) to plugin steps (`buz/config-fetch` / `buz/docker-login` / `buz/docker-logout`):
+Original findings from migrating a production deploy pipeline to plugin
+steps (`buz/config-fetch` / `buz/docker-login` / `buz/docker-logout`).
+All three are now settled:
 
-1. `collect_effective_secret_names` scans top-level/step `secrets:`
-   lists, `env:` and `notify` references — **not `uses:` steps' `with:`
-   maps**. Until the collector covers `with:`, uses-based pipelines must
-   declare those secrets in the top-level `secrets:` list (their only
-   bind/validate path), and the "which pipelines use secret X" audit
-   misses with:-only references. Fix candidate: scan `with:` values
-   (small; blocked only on landing in the same tree as the in-flight
-   shared/pipeline_yaml work).
-2. Even after 1, the top-level list stays **required** for pipelines
-   with `config.render`: render references live in external template
-   files (env.example inside the config bundle) that no YAML scan can
-   see, so the declaration is the static injection allowlist for
-   external templates — a deliberate difference from GHA (which has no
-   external-template secret resolution and fails silently on typos;
-   buz's `on_missing: fail` fails loudly per reference instead).
-3. Roadmap (plugin-first, 2.x era): extract render into a
-   `buz/env-render` plugin with explicit `with:` secret mapping —
-   references become scannable, and only then the `render_env_secrets`
-   side-channel and the `config:` core block get retired. **No major
-   version is planned** (product decision 2026-11-06): all changes
-   belong to the 2.x line; core cleanup starts only after the plugin
-   ships and existing pipelines migrate. Template-contract route: keep the
-   `${secrets.X}` syntax (plugin performs the substitution from the
-   mapping) — switching templates to INPUT-style placeholders would
-   invalidate every published config bundle on OSS and break
-   re-deploy/rollback of historical tags. Requires a digest-pinned
-   envtools image (oss-tools precedent) so the dotenv parsing rigor
-   (strict key validation, dedup, warn-mode annotations, backup
-   rotation) is not reimplemented in shell.
+1. **`with:` scanning — done.** `collect_effective_secret_names`
+   (`shared/src/pipeline_yaml.rs`) covers the `step.with` branch through
+   `collect_secrets_names`, so save-time validation, claim-time binding
+   and the "which pipelines use secret X" audit all see uses-based
+   references. Locked by
+   `collect_effective_secret_names_from_uses_with_inputs`.
+2. **Top-level list requirement — moot.** It existed because
+   `config.render` read references out of external template files that no
+   YAML scan can see. With render now a plugin step, the references are
+   mapped at the call site (`env: <prefix><NAME>: ${secrets.NAME}`) and
+   the plugin declares nothing outside its own step env.
+3. **Render extraction — shipped.** `buz/env-render` (buz-plugins, now
+   1.1.1) replaces the kernel `config.render` block: same fail/warn/blank
+   policies, output mode and backup rotation, dual engine (shell in the
+   job workspace, `ssh` into an absolute directory per target host),
+   POSIX sh with no GNU tool dependency. The `${secrets.X}` template
+   syntax was kept, so published config bundles stay valid for
+   re-deploy/rollback of historical tags. On the core side
+   `render_env_secrets` no longer exists; `Step.config` survives only as a
+   capture field feeding `reject_removed_config_block`'s migration error
+   ("use the `buz/env-render` plugin step"), and `buz-manager
+   scan-deprecated` lists affected pipelines.
 
 ### 4. Pre-provisioned `BUZ_RUNNER_ID` — **done (2.1.0)**
 

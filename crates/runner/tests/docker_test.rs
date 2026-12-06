@@ -387,22 +387,28 @@ async fn dropping_pull_future_kills_child() {
         )
         .await
     });
-    // Wait for the fake docker's pid file. The timeout bounds only a broken
-    // fake (the loop exits as soon as the file appears); it must tolerate
-    // process-spawn latency under a fully parallel `cargo test --all` run,
-    // where 1s was observed to elapse on loaded machines.
-    tokio::time::timeout(Duration::from_secs(10), async {
-        while !pid_file.exists() {
+    // Wait for the fake docker's pid file to appear *and parse*. The shell
+    // creates the file with `>` before `echo` writes into it, so an
+    // exists()-then-read race can observe an empty file under load — retry
+    // the read/parse rather than only the existence check. The deadline
+    // bounds only a broken fake; it must tolerate process-spawn latency
+    // under a fully parallel `cargo test --all` run, where 1s was observed
+    // to elapse on loaded machines.
+    let pid: u32 = {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Ok(text) = std::fs::read_to_string(&pid_file) {
+                if let Ok(pid) = text.trim().parse::<u32>() {
+                    break pid;
+                }
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "fake docker process should start and write a parseable pid file"
+            );
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
-    })
-    .await
-    .expect("fake docker process should start");
-    let pid: u32 = std::fs::read_to_string(&pid_file)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
+    };
     pull.abort();
     let _ = pull.await;
     tokio::time::sleep(Duration::from_millis(50)).await;
