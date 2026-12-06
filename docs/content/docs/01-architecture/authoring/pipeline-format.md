@@ -24,8 +24,6 @@ Validate enables `deny_unknown_fields` on **every** nesting level of the pipelin
 | `on` / triggers / inputs | `TriggerYaml`, `ManualTriggerYaml`, `InputDef`, … |
 | `concurrency` | `ConcurrencyYaml` (aliases via `#[serde(alias)]`; do not rely on untagged to swallow errors) |
 | `steps[]` | `StepYaml` |
-| `steps[].config` | `ConfigBlock` |
-| `config.render` | `ConfigRenderEntry` (`ConfigRender` uses custom deserialize) |
 
 Rules:
 
@@ -664,7 +662,6 @@ Every registered key on `StepYaml` (`crates/shared/src/pipeline_yaml.rs`). Unkno
 | [`image`](#image) | if docker | docker | Container image |
 | [`volumes`](#volumes) | | docker | Extra `host:container` binds |
 | [`privileged`](#privileged) | | docker | `--privileged` (DinD opt-in) |
-| [`config`](#config) | | shell / local / ssh | Nested OSS deliver / render block |
 | [`host`](#host--host_labels-ssh) / [`host_labels`](#host--host_labels-ssh) | ≥1 for ssh | ssh | Named hosts ∪ label matches |
 | [`hosts_strategy`](#hosts_strategy-ssh) | | ssh | Multi-host fan-out: `chain` (default) \| `parallel` |
 | [`work_dir`](#work_dir) / `dir` | | all | Working directory (`work_dir` aliases `dir`) |
@@ -675,7 +672,10 @@ Every registered key on `StepYaml` (`crates/shared/src/pipeline_yaml.rs`). Unkno
 | [`env`](#env-1) | | all | Step env map (`KEY: ${secrets.X}`) |
 | [`secrets`](#secrets-1) | | all | Optional step secret allowlist (no auto-inject) |
 
-**Rejected legacy flat keys** (use nested [`config`](#config) instead): `config_source`, `config_path`, `config_dir`, `env_render`.
+**Removed legacy keys** (rejected at save with a migration error): the nested
+`config:` block, plus the flat `config_source` / `config_path` / `config_dir` /
+`env_render`. Use `buz/config-fetch` and `buz/env-render@1.1.1` — see
+[Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
 
 ### Step Fields
 
@@ -721,7 +721,7 @@ Selects the execution engine. Defaults to `shell` (runner's own shell). When set
 | `ssh` | **SSH** — connects to remote host(s) via SSH (requires `host` and/or `host_labels`) |
 | `docker` | **Docker** — runs `run:` inside a container on the runner. Requires `image`. See [Docker Engine](/docs/01-architecture/execution/docker-engine/). |
 
-On a `uses:` step, `engine:` overrides the template's default engine — allowed only within the engines the template declares via `engines:` (checked at save time, "解析即锁定"). Note that with `ssh` the step's `work_dir`, `config.render` outputs and `run:` all execute on the target host, not the Runner.
+On a `uses:` step, `engine:` overrides the template's default engine — allowed only within the engines the template declares via `engines:` (checked at save time, "解析即锁定"). Note that with `ssh` the step's `work_dir` and `run:` execute on the target host, not the Runner.
 
 | | |
 |---|---|
@@ -797,46 +797,20 @@ Registry auth is no longer a step field (removed in the 2.x retirement) — use 
 
 ---
 
-#### `config`
+#### `config` — **removed in v2.1.4**
 
-Nested **config block** for OSS delivery and/or declarative render (shell / local / ssh;
-render not allowed on docker). Prefer **two steps**: deliver, then render-only.
+The nested `config:` block (`source` / `key_path` / `dest` / `render`) no longer
+exists: `ConfigBlock` and `ConfigRenderEntry` are gone from the schema, and any
+pipeline still carrying a `config:` key fails to save with a migration error.
 
-```yaml
-# OSS deliver — unpack only (deprecated → buz/config-fetch)
-config:
-  source: OSS_CONFIG          # Secret kind = Aliyun OSS auth; deprecated → buz/config-fetch
-  key_path: config_tpl/app/$tag
-  dest: /opt/app              # → $BUZ_CONFIG_DIR
-
-# Render-only — templates already at dest
-config:
-  dest: /opt/app
-  render:
-    - template: env.example
-      output: .env
-      mode: "0600"
-      on_missing: fail
-      backup_keep: 3     # optional — timestamped .env.bak.<ts> backups to keep (0 disables)
-```
-
-`template` / `output` are **relative to `dest`**. Same root + subdirs → one step;
-unrelated roots → separate render-only steps (see
-[Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/)).
-
-Render is a **full rebuild** (the template is the sole source of truth), so keys
-removed from the template are dropped. `backup_keep` (default `3`) keeps the
-newest timestamped backups of the prior output for rollback.
-
-Flat `config_source` / `config_path` / `config_dir` / `env_render` are **rejected**.
-Full rules, DB columns, and engines: [Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
-Render engine details: [Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
-
-| | |
+| Was | Use instead |
 |---|---|
-| YAML | nested `config:` |
-| Form | Config (mode: None / OSS deliver / Render only / Deliver+render) |
-| Runtime | `$BUZ_CONFIG_DIR`, `$BUZ_ENV_CHANGED`, `$BUZ_ENV_CHANGED_KEYS` |
+| `config.source` / `config.key_path` (OSS delivery) | `buz/config-fetch` plugin step |
+| `config.dest` + `config.render[]` (env render) | `buz/env-render@1.1.1` plugin step |
+| `$BUZ_CONFIG_DIR`, `$BUZ_ENV_CHANGED*` | not injected — the plugin renders in place |
+
+Full migration walkthrough:
+[Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
 
 ---
 
@@ -1060,7 +1034,7 @@ Authoring is YAML-only ([YAML-First](./yaml-first-authoring.md)). On Validate / 
 | `concurrency` | concurrency_* columns | Object or legacy string |
 | `env` / `variables` / `secrets` | env rows + `var_ids` / `pipeline_secrets` | Unknown names rejected at Validate |
 | `notify` | job-end notify channels | Expressions resolved at send time |
-| `steps[]` | `tasks` rows | Nested `config:` → config_* columns |
+| `steps[]` | `tasks` rows | The removed `config:` block's `config_*` columns stay inert for legacy rows |
 | `steps[].engine` | `exec_type` | `shell`/`local`/`ssh`/`docker` only |
 | `steps[].image` / `volumes` / `privileged` | `tasks.image` / `volumes` / `privileged` | Docker engine |
 | `steps[].host` / `host_labels` / `hosts_strategy` | `tasks.*` | SSH; strategy default `chain` |

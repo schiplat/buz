@@ -254,7 +254,7 @@ For every user (member or admin), the trigger dialog offers **Verbose mode**: th
 | `POST /pipelines/{id}/trigger` | No admin check — `verbose` is honored for any caller; audit event records `verbose` |
 | `jobs.verbose_logs` | Persisted on the job (DB column, default `0`); distinct from `debug_unredact` |
 | Runner dispatch | `poll` returns `verbose` on the task payload |
-| Runner logs | Per step: `==> STAGE prepare / exec` markers, `==> STEP CONFIG` (exec type, timeout, fail strategy, work dir, image, `config_dest`/`config_render`, ssh hosts as `user@host:port` — **never credentials**), `==> SSH [user@host:port]` + remote `workspace` after login, `==> STEP RESULT` (duration + exit code, including prepare-stage failures) |
+| Runner logs | Per step: `==> STAGE prepare / exec` markers, `==> STEP CONFIG` (exec type, timeout, fail strategy, work dir, image, ssh hosts as `user@host:port` — **never credentials**; legacy rows may also carry `config_dest`/`config_render`, which are inert since v2.1.4), `==> SSH [user@host:port]` + remote `workspace` after login, `==> STEP RESULT` (duration + exit code, including prepare-stage failures) |
 
 ### What verbose adds
 
@@ -267,13 +267,14 @@ For every user (member or admin), the trigger dialog offers **Verbose mode**: th
 
 Job Detail and `GET /jobs/{id}/logs` render chunks with `ORDER BY step_order, chunk_index` (see `job_logs`). Live WebSocket delivery follows upload time, but after the job finishes the UI reloads from the DB — so **`chunk_index` must match the intended on-screen sequence**, not merely “whatever was free in the meta region.”
 
-Each step owns a window `step_idx * 10_000` (`step_log_base` in `crates/runner/src/client/poll.rs`). Offsets inside that window:
+Each step owns a window `step_idx * 10_000` (`step_log_base` in `crates/runner/src/client/poll/step_log.rs`). Offsets inside that window:
 
 | Offset | Banner | When |
 |-------:|--------|------|
 | 0 | `==> STAGE prepare` | Verbose |
 | 1 | `==> STEP CONFIG` | Verbose (before prepare work) |
-| 2 | `==> CONFIG PREP` | Verbose **or** Debug, when `config_auth` is present |
+| 2 | `==> CONFIG PREP` | Verbose (reserved offset; no producer since v2.1.4) |
+| 3 | `==> SSH […]` | SSH engine, after login |
 | 4 | `==> STAGE exec` | Verbose |
 | 5 | `==> RUN […]` | Always (command echo) |
 | 6… | Streamed stdout/stderr | Always |
@@ -314,7 +315,7 @@ Constants and ordering tests live in `poll.rs` / `poll_tests.rs` (`verbose_chunk
 
 ## Debug Mode (admin-only unredacted logs)
 
-For troubleshooting, a **platform admin** can trigger a pipeline with **Debug mode** enabled: secret values are **not redacted** in the job logs (`==> RUN` env lines and streamed output). For steps with nested `config:` OSS deliver, Debug also prints the full signed URL in `==> CONFIG PREP` (even when Verbose is off) — that is often the only visible difference when prepare fails before any RUN echo. Pair with Verbose for stage markers. This is a deliberate, high-risk escape hatch. Non-admins cannot enable Debug (UI hidden + API rejected).
+For troubleshooting, a **platform admin** can trigger a pipeline with **Debug mode** enabled: secret values are **not redacted** in the job logs (`==> RUN` env lines and streamed output). Pair with Verbose to see the stage markers. This is a deliberate, high-risk escape hatch. Non-admins cannot enable Debug (UI hidden + API rejected).
 
 ### How it works
 

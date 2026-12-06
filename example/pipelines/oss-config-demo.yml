@@ -66,7 +66,7 @@ steps:
   # the call site's env: mapping (masked channel). The plugin renders into
   # the workspace-relative dest_dir on the shell engine.
   - name: Render env
-    uses: buz/env-render@1.1.0
+    uses: buz/env-render@1.1.1
     env:
       BUZV_POSTGRES_PASSWORD: ${secrets.POSTGRES_PASSWORD}
       BUZV_SMTP_PASSWORD: ${secrets.SMTP_PASSWORD}

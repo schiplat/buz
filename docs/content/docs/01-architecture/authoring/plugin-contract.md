@@ -66,8 +66,6 @@ set):
 
 | `BUZ_GIT_SHA` / `BUZ_GIT_BRANCH` | Normalized from `GIT_SHA` / `GIT_BRANCH` inputs on webhook triggers |
 
-| `BUZ_ENV_CHANGED`, `BUZ_ENV_CHANGED_KEYS` | Render results, when the step declares a `config.render` |
-
 ## Secrets
 
 - Secret values referenced as `${secrets.NAME}` are injected as environment

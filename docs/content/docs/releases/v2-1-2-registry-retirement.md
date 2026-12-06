@@ -18,6 +18,12 @@ upgrade (unknown fields are rejected). Everything else about your
 pipelines is unchanged; the `config:` block itself remains, now
 render-only.
 
+> **Later change:** that remaining render-only `config:` block was removed
+> in **v2.1.4** — `ConfigBlock` / `ConfigRenderEntry` no longer exist, any
+> `config:` key fails to save, and `$BUZ_CONFIG_DIR` / `$BUZ_ENV_CHANGED`
+> are not injected. Use `buz/env-render@1.1.1`. See
+> [Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
+
 ## Step 1 — scan before upgrading
 
 Run the read-only scan against the **old** binary (any 2.x release) or
@@ -65,17 +71,24 @@ steps:                            steps:
     config:                           with:
       source: OSS_CONFIG                url: ${secrets.CONFIG_BUNDLE_URL}
       key_path: config_tpl/app/v1       dest: config
-      dest: /opt/app                  - name: deploy
-      render: [...]                     engine: shell
-    run: ...                            config:
-                                          dest: config        # render-only
-                                          render: [...]       # unchanged
-                                        run: ...
+      dest: /opt/app                  - name: Render env
+      render: [...]                     uses: buz/env-render@1.1.1
+    run: ...                            env:
+                                          BUZV_APP_SECRET: ${secrets.APP_SECRET}
+                                        with:
+                                          dest_dir: config
+                                          template: app.env.example
+                                          output: app.env
+                                          on_missing: fail
 ```
 
-The `render` entries, `$BUZ_CONFIG_DIR`, and `$BUZ_ENV_CHANGED`
-semantics are unchanged. For `engine: ssh` targets that must pull
-directly, use `buz/oss-download` (masked AK/SK, `engines: [docker, ssh]`).
+> **Superseded:** the render-only half above was itself removed in **v2.1.4**
+> — the whole nested `config:` block is rejected now, and
+> `$BUZ_CONFIG_DIR` / `$BUZ_ENV_CHANGED` are no longer injected. See
+> [Migrating from the kernel `config:` block](/docs/01-architecture/authoring/migration-config-block/).
+
+For `engine: ssh` targets that must pull directly, use `buz/oss-download`
+(masked AK/SK, `engines: [docker, ssh]`).
 
 ## Step 3 — migrate secrets
 

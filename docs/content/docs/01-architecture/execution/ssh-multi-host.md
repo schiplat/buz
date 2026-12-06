@@ -146,4 +146,4 @@ Align tone with existing `==> LOGIN [registry…]` / `==> RUN [ssh]` markers. Ve
 5. ~~SSH login banner: target + workspace; no secrets.~~
 6. ~~Verbose step-config host listing from resolved `host` payloads.~~
 
-Primary code: `crates/runner/src/engine/ssh.rs`, `crates/runner/src/client/poll.rs`, `crates/runner/src/client/config_source.rs`, `crates/shared/src/pipeline_yaml.rs`.
+Primary code: `crates/runner/src/engine/ssh.rs`, `crates/runner/src/client/poll/mod.rs`, `crates/shared/src/pipeline_yaml.rs`.

@@ -76,20 +76,26 @@ Scope: **one step**. `engine:` selects the executor; engine-specific keys are re
 | **Call site** (kept through expansion) | `name`, `env`, `timeout`, `continue-on-error`, `secrets`, `host*`, `dir`, `volumes`, `privileged` | this step only |
 | **`with`** | → `INPUT_<UPPER_SNAKE>` step env; validated against declared inputs | this step only |
 
-## 3. `config` block — one step's app-config files
+## 3. App-config files — `buz/config-fetch` + `buz/env-render`
 
-Scope: **the run block of this step**. Files already under `dest` (placed by any prior step — `buz/config-fetch`, `git clone`, a build artifact) are rendered in place before `run`.
+Scope: **the steps that run the plugins**. There is no longer a step-level
+`config:` block (removed in v2.1.4). A fetch step places files in the
+workspace; a render step (`buz/env-render@1.1.1`) rewrites env files in place.
 
-| Key | Declared in | Takes effect on | Notes |
+| What | Declared in | Takes effect on | Notes |
 |---|---|---|---|
-| `config.dest` | step YAML → `config` | `$BUZ_CONFIG_DIR` for this step | workspace-relative |
-| `config.render[].template` / `output` | step YAML → `config` | output defaults to `<template>.rendered` | refs resolve `${secrets.X}` / `${vars.X}`; rendered values force-redacted |
-| `config.render[].mode` | step YAML → `config` | output file mode (`0600` default) | |
-| `config.render[].on_missing` | step YAML → `config` | `fail` (default) / `warn` | |
-| `config.render[].backup_keep` | step YAML → `config` | timestamped `.bak.<ts>` copies (default 3) | |
-| `config.render[].on_change` / `services` | step YAML → `config` | **parsed, not enforced** — validation warning | known limitation |
+| `dest` | `buz/config-fetch` `with:` | unpack target in the workspace | relative to the step's working dir |
+| `dest_dir` / `template` / `output` | `buz/env-render` `with:` | rendered file path | `template`/`output` are relative to `dest_dir` |
+| `values_prefix` | `buz/env-render` `with:` | which env vars carry values | default `BUZV_`; template keeps `${secrets.X}` |
+| `mode` | `buz/env-render` `with:` | output file mode | `0600` default |
+| `on_missing` | `buz/env-render` `with:` | missing-reference policy | `fail` (default) / `warn` / `blank` |
+| `backup_keep` | `buz/env-render` `with:` | rotated backups (`output.bak.1` = newest) | default 3, `0` disables |
 
-Rules: valid on `shell` / `local` / `ssh` only (invalid on `engine: docker`); exactly one `dest` per `config` block.
+Rules: render maps secrets through the call site's `env:` (masked channel); the
+plugin's `with:` never carries raw secret values. Both plugins run on the
+engines their spec declares (`shell` in the job workspace, `ssh` into an
+absolute directory per target host). Migration:
+[Migrating from the kernel `config:` block](./migration-config-block.md).
 
 ## 4. Runtime environment — `BUZ_*` / `INPUT_*`
 
@@ -98,7 +104,6 @@ Scope: **injected per step**, read-only for the author. Declared by the Runner (
 | Var | Injected when | Visible in | Status |
 |---|---|---|---|
 | `BUZ_JOB_URL` + job metadata | every step | all engines; notify deep links | current |
-| `BUZ_CONFIG_DIR` | `config` block present | the step's config root | current |
 | `DOCKER_CONFIG` | Runner-injected (`per_job` isolation) | job-scoped Docker CLI config dir — do not set manually | current |
 | `INPUT_*` | `with:` values and manual-trigger inputs | masked when the template input declares `masking: true` | current |
 
@@ -150,25 +155,26 @@ steps:
       docker build -t "registry.example.com/app:${INPUT_IMAGE_TAG}" .
       docker push "registry.example.com/app:${INPUT_IMAGE_TAG}"
 
-  # ── Scope 2.4 + 3: delivery (template) then render (config block) ──
+  # ── Scope 2.4 + 3: delivery (template) then render (env-render) ────
   - name: Fetch config bundle
-    uses: buz/config-fetch@1.0.0
+    uses: buz/config-fetch@1.1.0
     with:
       url: ${secrets.CONFIG_BUNDLE_URL}   # presigned OSS / S3 / MinIO / R2 URL
       dest: config
 
-  - name: Deploy
-    engine: shell
-    config:                       # Scope 3: render-only, files already at dest
-      dest: config
-      render:
-        - template: app.env.example
-          output: app.env
-          mode: "0600"
-          on_missing: fail
+  - name: Render env
+    uses: buz/env-render@1.1.1
+    env:
+      BUZV_APP_SECRET: ${secrets.APP_SECRET}
+    with:
+      dest_dir: config
+      template: app.env.example
+      output: app.env
+      mode: "0600"
+      on_missing: fail
     run: |
       set -a
-      . "$BUZ_CONFIG_DIR/app.env" # Scope 4: runtime env injected by the Runner
+      . config/app.env          # Scope 4: rendered by the previous line's step
       set +a
       ./deploy.sh
 
@@ -180,12 +186,17 @@ steps:
     run: docker compose up -d
 ```
 
-What crosses scopes here: `${secrets.*}` are pipeline-scope references resolved at claim time; `INPUT_IMAGE_TAG` is a manual-trigger input (scope 1) surfaced as step env (scope 4); the login step's credentials live in the Runner's job-scoped `DOCKER_CONFIG` (a Runner-machine setting — see [Config File Scopes](/docs/03-operations/config-file-scopes/)) and are consumed by the later shell step; `BUZ_CONFIG_DIR` (scope 4) points at the `config.dest` (scope 3) populated by the fetch step.
+What crosses scopes here: `${secrets.*}` are pipeline-scope references resolved at claim time; `INPUT_IMAGE_TAG` is a manual-trigger input (scope 1) surfaced as step env (scope 4); the login step's credentials live in the Runner's job-scoped `DOCKER_CONFIG` (a Runner-machine setting — see [Config File Scopes](/docs/03-operations/config-file-scopes/)) and are consumed by the later shell step; the render step (scope 3) maps `APP_SECRET` through its own `env:` and writes `config/app.env`, which the deploy step sources from the workspace.
 
 ## Deprecations at a glance
 
 | Item | Scope today | Replacement | Plan |
 |---|---|---|---|
+| `registry_secret` step field, `BUZ_REGISTRY_*` ssh env | removed (v3) | `buz/docker-login` / `buz/docker-logout` plugin steps | done |
+| `config.source` / `config.key_path` (OSS delivery) | removed (v3) | `buz/config-fetch` plugin step | done |
+| Nested `config:` block (`dest` / `render[]`), `$BUZ_CONFIG_DIR`, `$BUZ_ENV_CHANGED*` | removed (v2.1.4) | `buz/env-render@1.1.1` plugin step | done |
+| `registry` / `aliyun_oss_auth` secret kinds | stored rows behave as `generic` | plain `generic` secrets | done |
 
-
-Registry auth (step `registry_secret` and the `BUZ_REGISTRY_*` ssh env) was **removed in v3** — use the `buz/docker-login` plugin template (Runner host) / an inline `engine: ssh` login step (target hosts).
+Registry auth (step `registry_secret` and the `BUZ_REGISTRY_*` ssh env) was
+**removed in v3** — use the `buz/docker-login` plugin template (Runner host) or
+an inline `engine: ssh` login step (target hosts).

@@ -29,9 +29,9 @@ Related deep-dives:
 1. **Allowlist / reference ≠ inject.** Listing a name (or referencing `${secrets.NAME}`) does **not** put `$NAME` into the process environment by itself.
 2. **Map before use.** Put values into the environment with `env:`. Registry auth and config delivery both use plugin templates (`buz/docker-login`, `buz/config-fetch`) instead of purpose slots — the kernel purpose slots were removed in the 2.x retirement.
 3. **Scripts use shell vars.** After `env: GIT_SSH_KEY: ${secrets.GIT_SSH_KEY}`, `run` uses `$GIT_SSH_KEY`. Do not write `${secrets.…}` inside `run` — the engine does not expand secrets inside scripts.
-4. **Render templates get their values via `buz/env-render`'s `values` map.** One `NAME=${secrets.NAME}` line per referenced secret in `with:` — the kernel `config.render` block still works for existing pipelines, but the plugin is the recommended path.
+4. **Render templates get their values through `buz/env-render`.** Map each `${secrets.NAME}` the template references with `env: <values_prefix><NAME>: ${secrets.NAME}` on the plugin step; the plugin reads its own environment. The kernel `config.render` block was **removed** in v2.1.4 — pipelines still carrying `config:` fail to save with a migration error. See [Migrating from the kernel `config:` block](./migration-config-block.md).
 5. **Secrets with Share with team enabled** are auto-**allowlisted** for expression resolution; they are still not auto-injected as env vars.
-6. **Top-level `secrets:` is optional** for references the validator can see — step `env:` maps and `uses:` steps' `with:` inputs are collected automatically (GHA-style). It remains **required** when a `config.render` template references secrets: those references live inside external template files no YAML scan can see, so the declaration is the injection allowlist for external templates.
+6. **Top-level `secrets:` is optional** for references the validator can see — step `env:` maps and `uses:` steps' `with:` inputs are collected automatically (GHA-style). Use it as an optional overview; it is not required for secrets mapped through `env:`.
 
 ---
 
@@ -105,10 +105,12 @@ Platform Variables bound via `variables:` **are** injected as `$NAME` into every
 |----------|----------------|-------------|-------|
 | `env:` values (pipeline / step) | ✅ | ✅ | Expanded at job claim → process env |
 | `notify[].webhook` | ✅ | — | Resolved by Manager at send time (not claim) |
-| `config.render` template files | ✅ | ✅ | Runner Strict mode; missing → fail |
 | **`run:` scripts** | ❌ | ❌ | **Not expanded** — use `$KEY` / `$INPUT_*` |
 
-The kernel purpose slots (`registry_secret`, `config.source`) were removed in the 2.x retirement — use `env:` mappings; registry login/config delivery are plugin templates (`buz/docker-login`, `buz/config-fetch`).
+The kernel purpose slots (`registry_secret`, `config.source`) and the whole
+`config:` block were removed in the 2.x retirement — use `env:` mappings;
+registry login is `buz/docker-login`, config delivery is `buz/config-fetch`,
+and template rendering is `buz/env-render`.
 
 ### C. Shell / process consumption (`run:` and engines)
 
@@ -118,8 +120,7 @@ The kernel purpose slots (`registry_secret`, `config.source`) were removed in th
 | `$VAR_NAME` | Platform `variables:` binding | No — appears in logs |
 | `$INPUT_VERSION` | Trigger input `version` | Optional (`masking: true`) |
 | `$INPUT_GIT_*` | Git webhook adapter | See [Git Webhook Triggers](./git-webhook-triggers.md) |
-| `$BUZ_CONFIG_DIR` | Engine after `config.dest` | No |
-| `$BUZ_ENV_CHANGED` / `$BUZ_ENV_CHANGED_KEYS` | After `config.render` | No |
+| `$BUZ_*` job metadata | Runner-injected per step | See the env var table in [Plugin Contract](./plugin-contract.md) |
 
 ### D. Special field: `host:` / `host_labels:`
 
@@ -174,21 +175,27 @@ steps:
 ```yaml
 steps:
   - name: Render env
-    uses: buz/env-render@1.0.0
+    uses: buz/env-render@1.1.1
     engine: ssh
     host: $deploy_host
+    env:
+      BUZV_POSTGRES_PASSWORD: ${secrets.POSTGRES_PASSWORD}
     with:
       dest_dir: /opt/app
       template: env.example   # file uses ${secrets.POSTGRES_PASSWORD}
       output: .env
       mode: "0600"
       on_missing: fail
-      values: |
-        POSTGRES_PASSWORD=${secrets.POSTGRES_PASSWORD}
+      # values_prefix: BUZV_   # default
 ```
 
-The legacy kernel `config.render` block behaves the same for existing
-pipelines — see [Migrating from the kernel `config:` block](./migration-config-block.md).
+The template keeps `${secrets.NAME}` placeholders; the plugin substitutes them
+from the environment variables named `<values_prefix><NAME>`. Pin `@1.1.1` —
+`1.0.0` takes an unusable `values:` map and `1.1.0` requires bash 4 and never
+fires `on_missing`; both are deprecated in the registry index.
+
+The kernel `config.render` block was **removed** in v2.1.4 — see
+[Migrating from the kernel `config:` block](./migration-config-block.md).
 
 ### 3) Platform Variables (auto env)
 
@@ -235,7 +242,7 @@ steps:
 | Put secret `X` into `$X` for scripts | `env: X: ${secrets.X}` |
 | Log in to a private registry | `buz/docker-login` plugin template (`registry` / `username` / `password` via `${secrets.X}`) |
 | Fetch OSS config bundle | `buz/config-fetch` plugin step (`url` input = `${secrets.CONFIG_BUNDLE_URL}` presigned) |
-| Put secret into a generated `.env` | `buz/env-render` template line `${secrets.X}` + `values:` map |
+| Put secret into a generated `.env` | `buz/env-render` step: map `env: <prefix><NAME>: ${secrets.X}` + template line `${secrets.X}` |
 | Bind a platform Variable | `variables: [NAME]` → use `$NAME` in `run` |
 | Use Variable in a template | `${vars.NAME}` |
 | Pass trigger `version` into script | `$INPUT_VERSION` |
