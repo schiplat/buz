@@ -187,7 +187,7 @@ Verified against the source tree 2026-10-28. Paths are line-anchored so later ph
 
 **Test migration inventory (Resolved decision 1)**
 
-Current repo conventions: `crates/shared/tests/` already holds 13 public-API integration tests; runner and manager keep 71 `#[path]` sibling test modules (manager groups many under `src/api/tests/`, `src/services/tests/`) plus ~13 true inline blocks. Migration implications verified:
+Current repo conventions (as of the 2026-10-28 decision): `crates/shared/tests/` already holds 13 public-API integration tests; runner and manager keep 71 `#[path]` sibling test modules (manager groups many under `src/api/tests/`, `src/services/tests/`) plus ~13 true inline blocks. *(2026-12-13 update: the manager's `src/api/tests/` group has since moved to top-level integration tests under `crates/manager/tests/`; `src/services/tests/` remains.)* Migration implications verified:
 
 - Tier-relevant files migrate cleanly or with minimal exposure: `shared/src/protocol/execution_capabilities_tests.rs` (pub types only), `runner/src/config_tests.rs`, `runner/src/policy_tests.rs`, `runner/src/sysinfo_tests.rs`, `runner/src/client/sandbox_tests.rs` (touches **private wire types** `Request`/`Response` — needs a narrow `pub(crate)`→`pub` wire-type exposure or a test-support constructor), manager `src/api/tests/runner_*.rs`.
 - Full-repo migration (all 71 `#[path]` modules + inline blocks) mechanically widens the public API of all three crates wherever tests touch private items — an encapsulation cost that conflicts with binding requirement 3 if done carelessly.

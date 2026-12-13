@@ -189,8 +189,8 @@ Additional guarantees:
   operator cancel records the operator identity.
 
 These semantics are locked by regression tests in
-`crates/manager/src/api/tests/approval_race_tests.rs` and
-`cancel_in_progress_tests.rs`.
+`crates/manager/tests/approval_race_test.rs` and
+`cancel_in_progress_test.rs`.
 
 ## UI
 

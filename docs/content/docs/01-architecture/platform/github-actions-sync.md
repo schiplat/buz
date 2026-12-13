@@ -501,7 +501,7 @@ a small **status chip**:
   mapping; push orchestration with a mock HTTP server.
 - Integration: simulate GitHub API responses (public key, repo lists, PUT/PATCH
   success + failure) and assert repo-fetch upsert behavior and bind state
-  transitions (implemented in `crates/manager/src/api/tests/github_sync_tests.rs`
+  transitions (implemented in `crates/manager/tests/github_sync_test.rs`
   with a local mock GitHub HTTP server).
 - Frontend: vitest for the bind dialog state machine; manual e2e against a
   real throwaway repo.

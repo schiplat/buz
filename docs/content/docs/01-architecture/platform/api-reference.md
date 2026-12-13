@@ -510,6 +510,7 @@ Job `snapshot.environment` records the selected slug when set.
 | POST | `/api/v1/jobs/:id/cancel` | JWT (`pending` / `running` / `queued` / `waiting_approval`) |
 | POST | `/api/v1/jobs/:id/approve` | JWT ≥ env `min_approve_role` (optional `{ comment }`) |
 | POST | `/api/v1/jobs/:id/reject` | JWT ≥ env `min_approve_role` (optional `{ comment }`) |
+| POST | `/api/v1/jobs/:id/rerun` | JWT — replays a terminal job from its frozen snapshot (same `run_number`, `run_attempt + 1`; the re-runner must pass the approval gate again) |
 | POST | `/api/v1/jobs/:id/claim` | Runner Token |
 | PATCH | `/api/v1/jobs/:id/status` | Runner Token |
 
@@ -602,6 +603,7 @@ Shared **Default** lives in `platform_vars.value`. Per-run overlays: [Environmen
 | GET | `/api/v1/environments` | JWT |
 | POST | `/api/v1/environments` | PlatformAdmin (optional protection fields) |
 | GET | `/api/v1/environments/:id` | JWT |
+| GET | `/api/v1/environments/:id/deployments` | JWT (team-scoped like the jobs list — `current` = newest success, `latest` = newest attempt, bounded history) |
 | PUT | `/api/v1/environments/:id` | PlatformAdmin (optional protection fields) |
 | DELETE | `/api/v1/environments/:id` | PlatformAdmin |
 | GET | `/api/v1/environments/:id/overrides` | JWT |

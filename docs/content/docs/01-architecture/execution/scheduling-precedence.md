@@ -73,7 +73,7 @@ of three decisions:
   profile, profile not offered, profile larger than the host budget, stale
   config). Always skipped, by every strategy.
 
-Each of these writes `dispatch_reason` on the job, visible on Job Detail.
+Each of these writes `dispatch_reason` on the job — shown in the jobs list's "Why" column (pending/queued rows) and on Job Detail.
 
 `claim_strategy` and starvation aging only change behavior when a job can wait
 for **resource slots**. With only the default profile (one slot each) and

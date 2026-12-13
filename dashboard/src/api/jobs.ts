@@ -25,7 +25,7 @@ export interface Job {
   trigger_user_id?: string | null
   /** GHA-style per-pipeline build number (1-based, allocated at trigger). */
   run_number?: number
-  /** Re-run counter; always 1 until job re-run exists. */
+  /** Re-run counter; increments on each frozen-snapshot replay. */
   run_attempt?: number
   /** Append-only approval trail (approve/reject/cancel/timeout). */
   approvals?: JobApprovalRecord[]

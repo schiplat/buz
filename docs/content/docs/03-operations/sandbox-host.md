@@ -10,7 +10,10 @@ tiers; a Runner without it runs `host`-mode jobs exactly as before.
 
 There is **no installer**. This page is the install procedure: pick the tiers
 you need, install their prerequisites, enroll the host, then verify with
-`buz-sandboxd --doctor`. Tiers are independent — install one now, add another
+`buz-sandboxd --doctor`. The Manager's Sandbox hosts page follows the same
+order as its Setup tabs (1 Tiers & sizes → 2 Enroll hosts → 3 Publish →
+4 Verify); the Fleet policy tab is separate — none of it is required to get a
+first host running, since Buz runs fully without sandboxd. Tiers are independent — install one now, add another
 later without reinstalling sandboxd.
 
 Architecture and trust model: [Sandbox Isolation Tiers](/docs/01-architecture/execution/sandbox-isolation-tiers/).

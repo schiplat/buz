@@ -1288,7 +1288,8 @@ async fn apply_legacy_baseline(pool: &SqlitePool, _jwt_secret: &str) -> anyhow::
     // GHA-style per-pipeline build numbers. `pipelines.run_counter` is the
     // allocation cursor (atomic UPDATE … RETURNING at trigger time);
     // `jobs.run_number` is the immutable number a job consumed; `run_attempt`
-    // is 1 until a job re-run feature exists. Legacy jobs are backfilled by
+    // increments on each re-run (`POST /jobs/{id}/rerun` replays the frozen
+    // snapshot under the same run_number). Legacy jobs are backfilled by
     // created_at order below so counters continue from history.
     add_column_if_missing(pool, "pipelines", "run_counter INTEGER NOT NULL DEFAULT 0").await;
     add_column_if_missing(pool, "jobs", "run_number INTEGER NOT NULL DEFAULT 0").await;

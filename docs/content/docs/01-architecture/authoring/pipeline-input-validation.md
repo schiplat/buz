@@ -168,6 +168,6 @@ on:
 
 - `crates/shared/tests/input_validation_test.rs` — unit tests for every constraint kind, aggregation, and definition errors.
 - `crates/shared/tests/pipeline_yaml_test.rs` — YAML lint warning tests for missing / inconsistent `type` declarations (plus existing parse coverage).
-- `crates/manager/src/api/tests/input_validation_trigger_tests.rs` — API tests: valid inputs pass, missing-required / pattern / choice / host / number / boolean violations return 422, no job is created on failure, defaults are merged, and the webhook path enforces the same rules.
+- `crates/manager/tests/input_validation_trigger_test.rs` — API tests: valid inputs pass, missing-required / pattern / choice / host / number / boolean violations return 422, no job is created on failure, defaults are merged, and the webhook path enforces the same rules.
 - `dashboard/src/utils/__tests__/pipelineInputs.test.ts` + `error.test.ts` — form normalization and field-error parsing.
 - `dashboard/src/utils/__tests__/pipelineYamlLint.test.ts` — warning positioning: field-scoped warnings land on the input key, global warnings stay at the top.

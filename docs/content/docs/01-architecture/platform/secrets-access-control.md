@@ -146,9 +146,9 @@ Claim payload (Manager → Runner):
 
 "Which values / keys are sensitive" is decided in **one** place (`shared::log_masking`), so adding a new sensitive field can't be missed:
 
-- **Manager (producer)** pushes every sensitive value into the step payload's `log_mask_values` (`SecretClass::ConfigUrl` for the signed OSS URL, …). Adding a new sensitive field = registering it here; the Runner needs no changes.
+- **Manager (producer)** pushes every sensitive value into the step payload's `log_mask_values`. Adding a new sensitive field = registering it here; the Runner needs no changes.
 - **Runner (consumer)** builds a per-step `SecretCatalog` from `secrets` keys + `masking_input_keys` + step `secrets:` + `log_mask_values`, then calls the shared `mask_secrets` primitive. `==> RUN` echo masks by key (`catalog.is_secret_key`); streamed output is masked by value.
-- **`SecretClass`** is the category registry (`Secret` / `MaskingInput` / `ConfigUrl` / `SshKey`) — extend it and the producer registration when introducing a new secret kind.
+- **`SecretClass`** is the category registry (`Secret` / `MaskingInput` / `SshKey`) — extend it and the producer registration when introducing a new secret kind.
 ---
 
 ## Resource Binding Map

@@ -148,7 +148,7 @@ recompile. Follow-ups decided:
 - Repo split (manager/runner) **not needed**: its motivation was test
   time, which the harness + measurements above resolved.
 
-Current shape (2026-12-06): **166 binaries, 1132 tests**, all green in a
+Current shape (2026-12-13): **172 binaries, 1160 tests**, all green in a
 single `cargo test --all --no-fail-fast` run — the baseline above is kept
 for the decision record, not as a current figure.
 
