@@ -735,10 +735,13 @@ Platform-admin only. See [Admin Audit Logs](/docs/01-architecture/platform/admin
 | Method | Path | Auth |
 |--------|------|------|
 | GET | `/api/v1/audit-logs` | JWT + PlatformAdmin |
+| GET | `/api/v1/audit-logs/export` | JWT + PlatformAdmin |
 
 Query: `page`, `page_size` (1–100), `action`, `actor` (username substring), `resource_type`, `q` (search), `from`, `to` (created_at bounds).
 
 Response `data`: `{ items, total, page, page_size }`. Items include summary fields plus redacted `before` / `after` / `meta` JSON.
+
+The export endpoint takes the same filters without paging and answers `text/csv` (max 2000 newest rows per request). It records an `audit.export` row naming the filters and row count.
 
 **Tiered visibility**: super admins see every record; regular platform admins only see records where they are the actor (`actor_user_id` matches their own id).
 

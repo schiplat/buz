@@ -66,8 +66,18 @@ Central helper `crates/manager/src/audit.rs` recursively masks keys such as `pas
 
 ```
 GET /api/v1/audit-logs?page=&page_size=&action=&actor=&resource_type=&q=&from=&to=
+GET /api/v1/audit-logs/export?action=&actor=&resource_type=&q=&from=&to=
 ```
 
-Requires **PlatformAdmin**. Response: `{ items, total, page, page_size }`. Each item includes redacted `before` / `after` JSON for the detail drawer.
+Both require **PlatformAdmin**. The list answers `{ items, total, page, page_size }`
+with redacted `before` / `after` JSON for the detail drawer.
+
+The export answers `text/csv` (`Content-Disposition: attachment`) with the same
+filters and the same visibility tier — a regular platform admin exports only
+their own actions. One request is capped at the **2000 newest matching rows**;
+narrow `from` / `to` to reach further back. Fields a spreadsheet would evaluate
+as a formula (a leading `=`, `+`, `-`, `@`) are prefixed with an apostrophe.
+The export is audited as `audit.export`, recording the filters and the row
+count, so reading the trail in bulk is itself on the trail.
 
 See also [API Reference](/docs/01-architecture/platform/api-reference/) and [Database Schema](/docs/02-development/database-schema/).

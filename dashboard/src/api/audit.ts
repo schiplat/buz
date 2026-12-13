@@ -39,4 +39,22 @@ export const auditApi = {
     const resp = await apiClient.get('/audit-logs', { params })
     return resp.data as AuditLogListResult
   },
+
+  /**
+   * Download the filtered audit trail as CSV.
+   *
+   * The server caps one export (2000 newest rows) and audits the export
+   * itself. It answers `text/csv` directly rather than the JSON envelope, so
+   * this asks for a blob and skips the unwrapping interceptor.
+   */
+  async exportCsv(
+    params: Omit<AuditLogListParams, 'page' | 'page_size'> = {},
+  ): Promise<Blob> {
+    const resp = await apiClient.get('/audit-logs/export', {
+      params: { ...params, format: 'csv' },
+      responseType: 'blob',
+      timeout: 60_000,
+    })
+    return resp.data as Blob
+  },
 }

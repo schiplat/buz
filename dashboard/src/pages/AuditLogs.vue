@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ScrollText, X } from '@lucide/vue'
+import { ScrollText, X, Download } from '@lucide/vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
@@ -27,6 +27,7 @@ const filterTo = ref('')
 
 const drawerOpen = ref(false)
 const active = ref<AuditLogItem | null>(null)
+const exporting = ref(false)
 
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value) || 1))
 const rangeLabel = computed(() => {
@@ -134,6 +135,37 @@ watch(
   },
 )
 
+/**
+ * Export the currently filtered trail as CSV. The server caps the range (2000
+ * newest rows) and records the export in the audit log itself.
+ */
+async function exportCsv() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const blob = await auditApi.exportCsv({
+      action: filterAction.value || undefined,
+      actor: filterActor.value.trim() || undefined,
+      resource_type: filterResourceType.value || undefined,
+      q: searchQuery.value.trim() || undefined,
+      from: toSqliteDateBound(filterFrom.value),
+      to: toSqliteDateBound(filterTo.value),
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `audit-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    console.error(e)
+  } finally {
+    exporting.value = false
+  }
+}
+
 function formatTime(raw?: string | null): string {
   if (!raw) return '—'
   return raw.slice(0, 19).replace('T', ' ')
@@ -154,7 +186,19 @@ onMounted(load)
     <PageHeader
       title="Audit logs"
       :description="auth.isSuperAdmin ? 'Super-admin view of all operation audit records. Sensitive fields are redacted.' : 'Platform-admin view of your own operation audit records. Sensitive fields are redacted.'"
-    />
+    >
+      <template #actions>
+        <UiButton
+          variant="ghost"
+          size="sm"
+          :disabled="exporting"
+          @click="exportCsv"
+        >
+          <Download class="h-3.5 w-3.5" />
+          {{ exporting ? 'Exporting…' : 'Export CSV' }}
+        </UiButton>
+      </template>
+    </PageHeader>
 
     <div v-if="loading && items.length === 0" class="surface-card p-8 text-center type-meta">
       Loading…

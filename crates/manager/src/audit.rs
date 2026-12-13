@@ -33,6 +33,11 @@ use crate::rbac::AuthUser;
 /// both rely on it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    // audit
+    /// A platform admin exported audit rows. Audited so a bulk read of the
+    /// trail is itself on the trail.
+    AuditExport,
+
     // auth
     AuthChangePassword,
     AuthLogin,
@@ -176,6 +181,7 @@ pub enum Action {
 impl Action {
     pub fn as_str(self) -> &'static str {
         match self {
+            Action::AuditExport => "audit.export",
             Action::AuthChangePassword => "auth.change_password",
             Action::AuthLogin => "auth.login",
             Action::AuthOidcLogin => "auth.oidc_login",

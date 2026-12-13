@@ -29,6 +29,32 @@ pub async fn search(
     pool: &DbPool,
     filter: &AuditLogFilter,
 ) -> Result<(Vec<serde_json::Value>, i64), AppError> {
+    let (where_sql, mut binds) = build_where(filter);
+    let where_sql = where_sql.unwrap_or_default();
+
+    let count_sql = format!("SELECT COUNT(*) FROM audit_logs {where_sql}");
+    let total = exec::fetch_scalar_i64(pool, &count_sql, &binds).await?;
+
+    let list_sql = format!(
+        "SELECT id, created_at, actor_user_id, actor_username, action,
+                resource_type, resource_id, resource_name, team_id,
+                before_json, after_json, meta_json, ip
+         FROM audit_logs {where_sql}
+         ORDER BY created_at DESC
+         LIMIT ? OFFSET ?"
+    );
+    binds.push(SqlValue::Int(i64::from(filter.limit)));
+    binds.push(SqlValue::Int(i64::from(filter.offset)));
+    let rows = exec::fetch_all(pool, &list_sql, &binds).await?;
+
+    let items: Vec<serde_json::Value> = rows.into_iter().map(audit_row_json).collect();
+
+    Ok((items, total))
+}
+
+/// Build the `WHERE …` fragment and its binds from a filter. One builder for
+/// list and export so the two surfaces cannot drift apart.
+fn build_where(filter: &AuditLogFilter) -> (Option<String>, Vec<SqlValue>) {
     let mut where_parts: Vec<String> = Vec::new();
     let mut binds: Vec<SqlValue> = Vec::new();
 
@@ -98,13 +124,25 @@ pub async fn search(
     }
 
     let where_sql = if where_parts.is_empty() {
-        String::new()
+        None
     } else {
-        format!("WHERE {}", where_parts.join(" AND "))
+        Some(format!("WHERE {}", where_parts.join(" AND ")))
     };
 
-    let count_sql = format!("SELECT COUNT(*) FROM audit_logs {where_sql}");
-    let total = exec::fetch_scalar_i64(pool, &count_sql, &binds).await?;
+    (where_sql, binds)
+}
+
+/// Every row matching the filter, newest first, capped at `limit`.
+///
+/// Backs the CSV export: same WHERE builder as [`search`], so an exported
+/// range can never disagree with what the table shows for those filters.
+pub async fn export_rows(
+    pool: &DbPool,
+    filter: &AuditLogFilter,
+    limit: u32,
+) -> Result<Vec<serde_json::Value>, AppError> {
+    let (where_sql, mut binds) = build_where(filter);
+    let where_sql = where_sql.unwrap_or_default();
 
     let list_sql = format!(
         "SELECT id, created_at, actor_user_id, actor_username, action,
@@ -112,15 +150,12 @@ pub async fn search(
                 before_json, after_json, meta_json, ip
          FROM audit_logs {where_sql}
          ORDER BY created_at DESC
-         LIMIT ? OFFSET ?"
+         LIMIT ?"
     );
-    binds.push(SqlValue::Int(i64::from(filter.limit)));
-    binds.push(SqlValue::Int(i64::from(filter.offset)));
+    binds.push(SqlValue::Int(i64::from(limit)));
     let rows = exec::fetch_all(pool, &list_sql, &binds).await?;
 
-    let items: Vec<serde_json::Value> = rows.into_iter().map(audit_row_json).collect();
-
-    Ok((items, total))
+    Ok(rows.into_iter().map(audit_row_json).collect())
 }
 
 /// Newest rows whose action is one of `actions`, newest first, plus the total

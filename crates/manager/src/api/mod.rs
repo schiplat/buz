@@ -300,6 +300,7 @@ pub fn router(state: AppState) -> Router {
         )
         // Audit logs (platform admin; super admin sees all, others only their own)
         .route("/audit-logs", get(audit_logs::list))
+        .route("/audit-logs/export", get(audit_logs::export))
         // GitHub Actions sync (platform admin; secret binds use SecretManage)
         .route(
             "/github-sync/connections",
