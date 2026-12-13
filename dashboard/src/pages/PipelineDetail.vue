@@ -1327,12 +1327,12 @@ async function handleTrigger() {
       <div v-if="showTriggerDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showTriggerDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6 max-h-[90vh] overflow-y-auto">
-          <h2 class="text-[15px] font-semibold tracking-tight">Trigger Pipeline</h2>
-          <p v-if="hasInputDefs" class="mt-1.5 text-[12px] text-muted-foreground leading-relaxed">
+          <h2 class="text-base font-semibold tracking-tight">Trigger Pipeline</h2>
+          <p v-if="hasInputDefs" class="mt-1.5 text-xs text-muted-foreground leading-relaxed">
             Keys available as <code class="mono-chip text-[11px]">$INPUT_&lt;KEY&gt;</code> in step commands.
             Masked fields are redacted in logs.
           </p>
-          <p v-else class="mt-1.5 text-[12px] text-muted-foreground leading-relaxed">
+          <p v-else class="mt-1.5 text-xs text-muted-foreground leading-relaxed">
             No declared parameters. Optionally enable Verbose/Debug, then Run.
           </p>
 
@@ -1341,7 +1341,7 @@ async function handleTrigger() {
             role="alert"
             class="mt-4 rounded-xl bg-destructive/10 px-3 py-2.5 text-destructive"
           >
-            <p class="text-[13px] font-semibold tracking-tight">{{ triggerError.title }}</p>
+            <p class="text-sm font-semibold tracking-tight">{{ triggerError.title }}</p>
             <p v-if="triggerError.summary" class="mt-1 text-[11px] font-mono text-destructive/80 truncate" :title="triggerError.summary">
               {{ triggerError.summary }}
             </p>
@@ -1349,7 +1349,7 @@ async function handleTrigger() {
               <li
                 v-for="(item, i) in triggerError.items"
                 :key="i"
-                class="text-[12px] leading-relaxed"
+                class="text-xs leading-relaxed"
               >
                 <code
                   v-if="item.field"
@@ -1369,16 +1369,16 @@ async function handleTrigger() {
               :class="errorFields.has(pair.key) ? 'bg-destructive/10' : ''"
             >
               <div class="mb-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="text-[13px] font-mono font-medium text-foreground">{{ pair.key }}</span>
-                <span v-if="pair.required" class="text-destructive text-[12px] leading-none" title="required">*</span>
+                <span class="text-sm font-mono font-medium text-foreground">{{ pair.key }}</span>
+                <span v-if="pair.required" class="text-destructive text-xs leading-none" title="required">*</span>
                 <span v-else class="text-[11px] text-muted-foreground/70">(optional)</span>
                 <span
                   v-if="pair.masking"
-                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-info"
+                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info"
                 >masking</span>
                 <span
                   v-if="pair.type"
-                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[10px] font-medium text-info"
+                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info"
                 >{{ pair.type }}</span>
               </div>
 
@@ -1420,7 +1420,7 @@ async function handleTrigger() {
                 :autocomplete="pair.masking ? 'new-password' : 'off'"
               />
             </div>
-            <p v-if="errorFields.size > 0" class="text-[12px] text-destructive">
+            <p v-if="errorFields.size > 0" class="text-xs text-destructive">
               {{ errorFields.size }} invalid field(s) — fix them and trigger again.
             </p>
           </div>
@@ -1429,7 +1429,7 @@ async function handleTrigger() {
           <div v-else class="mt-5">
             <button
               type="button"
-              class="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               :disabled="triggering"
               @click="toggleAdhocParams"
             >
@@ -1466,7 +1466,7 @@ async function handleTrigger() {
               </div>
               <button
                 type="button"
-                class="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
+                class="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
                 :disabled="triggering"
                 @click="addInputPair"
               >
@@ -1476,7 +1476,7 @@ async function handleTrigger() {
           </div>
 
           <div class="mt-5">
-            <label class="mb-1.5 block text-[12px] font-medium">Environment <span class="text-destructive">*</span></label>
+            <label class="type-field-label mb-1.5 block">Environment <span class="text-destructive">*</span></label>
             <select
               v-model="triggerEnvironment"
               class="field-select w-full"
@@ -1506,7 +1506,7 @@ async function handleTrigger() {
           </div>
 
           <div class="mt-5 space-y-2.5">
-            <label class="flex cursor-pointer items-center gap-2 text-[12px]">
+            <label class="flex cursor-pointer items-center gap-2 text-xs">
               <input v-model="triggerVerbose" type="checkbox" :disabled="triggering" />
               <span class="font-medium">Verbose — more log detail</span>
               <span
@@ -1519,7 +1519,7 @@ async function handleTrigger() {
             </label>
             <label
               v-if="auth.isPlatformAdmin"
-              class="flex cursor-pointer items-center gap-2 text-[12px]"
+              class="flex cursor-pointer items-center gap-2 text-xs"
             >
               <input v-model="triggerDebug" type="checkbox" :disabled="triggering" />
               <span class="font-medium text-warning">Debug — show secrets (24h)</span>
@@ -1550,19 +1550,19 @@ async function handleTrigger() {
       <div class="flex gap-0 flex-1 min-h-0 bg-muted/40 rounded-2xl overflow-hidden">
         <!-- ====== Left Sidebar ====== -->
         <div class="scrollbar-sidebar w-[18rem] shrink-0 flex flex-col overflow-y-auto p-4" @click="handleSidebarClick">
-          <div class="px-3 pb-1.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/60">
+          <div class="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
             Views
           </div>
           <div class="space-y-0.5">
             <button
-              class="w-full text-left px-3 py-2 rounded-lg text-[13px] transition-colors"
+              class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors"
               :class="activeTab === 'stage' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'"
               @click="navigateTab('stage')"
             >
               Stage View
             </button>
             <button
-              class="w-full text-left px-3 py-2 rounded-lg text-[13px] transition-colors flex items-center justify-between"
+              class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between"
               :class="activeTab === 'history' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'"
               @click="navigateTab('history')"
             >
@@ -1570,14 +1570,14 @@ async function handleTrigger() {
               <span v-if="jobs.length > 0" class="text-xs tabular-nums">{{ jobs.length }}</span>
             </button>
             <button
-              class="w-full text-left px-3 py-2 rounded-lg text-[13px] transition-colors"
+              class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors"
               :class="activeTab === 'definition' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'"
               @click="navigateTab('definition')"
             >
               Definition
             </button>
             <button
-              class="w-full text-left px-3 py-2 rounded-lg text-[13px] transition-colors flex items-center justify-between"
+              class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between"
               :class="activeTab === 'trigger-events' ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'"
               @click="navigateTab('trigger-events')"
             >
@@ -1586,7 +1586,7 @@ async function handleTrigger() {
             </button>
           </div>
           <div class="mt-3 border-t border-border/40 px-3 pt-3">
-            <div class="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground/70">
+            <div class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground/70">
               <FileCode2 class="h-3 w-3 shrink-0" />
               <span class="truncate">{{ defHeaderFile || 'no YAML file' }}</span>
               <template v-if="hasYamlSource">
@@ -1603,7 +1603,7 @@ async function handleTrigger() {
           <div class="mt-6 pt-5 border-t border-border/40 px-3">
             <!-- Section heading + summary strip -->
             <div class="flex items-center justify-between mb-3">
-              <div class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Recent Builds</div>
+              <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Recent Builds</div>
               <div v-if="jobs.length > 0" class="flex items-center gap-2 text-xs tabular-nums">
                 <span class="flex items-center gap-1 text-success font-medium"><span class="w-1.5 h-1.5 rounded-full bg-success" />{{ successCount }}</span>
                 <span class="flex items-center gap-1 text-destructive font-medium"><span class="w-1.5 h-1.5 rounded-full bg-destructive" />{{ failedCount }}</span>
@@ -1618,7 +1618,7 @@ async function handleTrigger() {
             <template v-else>
               <div v-for="group in timelineBuilds" :key="group.label" class="mb-4 last:mb-0">
                 <!-- Date header -->
-                <div class="text-xs font-medium text-muted-foreground/70 uppercase tracking-wider mb-1.5 pl-0.5">{{ group.label }}</div>
+                <div class="text-[11px] font-medium text-muted-foreground/80 uppercase tracking-wider mb-1.5 pl-0.5">{{ group.label }}</div>
 
                 <!-- Entries -->
                 <div class="space-y-0.5">
@@ -1667,12 +1667,12 @@ async function handleTrigger() {
                         <!-- Compact Verbose / Debug — square letter -->
                         <span
                           v-if="j.verbose_logs"
-                          class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-xs border text-[9px] font-mono leading-none lowercase text-info"
+                          class="inline-flex h-4 w-4 items-center justify-center rounded-xs border text-xs font-mono leading-none lowercase text-info"
                           title="Verbose mode: extra per-step detail in logs; secrets stay redacted."
                         >v</span>
                         <span
                           v-if="j.debug_unredact"
-                          class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-xs border text-[9px] font-mono leading-none lowercase text-warning"
+                          class="inline-flex h-4 w-4 items-center justify-center rounded-xs border text-xs font-mono leading-none lowercase text-warning"
                           title="Debug mode: logs are unredacted, platform-admin-only, and purged after 24h."
                         >d</span>
 
@@ -1719,12 +1719,12 @@ async function handleTrigger() {
                         <span
                           v-for="l in j.snapshot.runner_labels.slice(0, 2)"
                           :key="l"
-                          class="mono-chip text-[10px] text-muted-foreground/60 max-w-28 truncate"
+                          class="mono-chip text-xs text-muted-foreground/60 max-w-28 truncate"
                           :title="l"
                         >{{ l }}</span>
                         <span
                           v-if="j.snapshot.runner_labels.length > 2"
-                          class="text-[10px] text-muted-foreground/45 shrink-0 select-none"
+                          class="text-xs text-muted-foreground/45 shrink-0 select-none"
                           :title="j.snapshot.runner_labels.slice(2).join(', ')"
                         >…</span>
                       </div>
@@ -1813,7 +1813,7 @@ async function handleTrigger() {
                 class="mt-4 surface-card overflow-hidden"
               >
                 <div class="flex items-center gap-3 px-4 py-3 border-b border-border/40">
-                  <span class="text-[10px] font-mono tabular-nums text-muted-foreground bg-muted rounded-md px-1.5 py-0.5">
+                  <span class="text-xs font-mono tabular-nums text-muted-foreground bg-muted rounded-md px-1.5 py-0.5">
                     {{ String(stageFocusStep + 1).padStart(2, '0') }}
                   </span>
                   <div class="min-w-0 flex-1">
@@ -2007,11 +2007,11 @@ async function handleTrigger() {
                     <FileCode2 class="h-4 w-4" />
                   </span>
                   <div class="min-w-0">
-                    <div class="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/70">
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
                       Pipeline definition
                     </div>
-                    <h2 class="mt-0.5 text-[17px] font-semibold tracking-tight">Definition</h2>
-                    <p class="mt-0.5 truncate text-[10.5px] text-muted-foreground" :title="defHeaderSub">
+                    <h2 class="mt-0.5 text-base font-semibold tracking-tight">Definition</h2>
+                    <p class="mt-0.5 truncate text-xs text-muted-foreground" :title="defHeaderSub">
                       {{ defHeaderSub }}
                     </p>
                     <p
@@ -2033,7 +2033,7 @@ async function handleTrigger() {
                     <button
                       type="button"
                       :aria-pressed="defView === 'overview'"
-                      class="rounded-md px-2.5 py-1 text-[10.5px] font-medium transition-colors"
+                      class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
                       :class="defView === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
                       @click="defView = 'overview'"
                     >
@@ -2042,7 +2042,7 @@ async function handleTrigger() {
                     <button
                       type="button"
                       :aria-pressed="defView === 'source'"
-                      class="rounded-md px-2.5 py-1 text-[10.5px] font-medium transition-colors"
+                      class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
                       :class="defView === 'source' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
                       @click="defView = 'source'"
                     >
@@ -2064,11 +2064,11 @@ async function handleTrigger() {
                         <Zap class="h-3.5 w-3.5" />
                       </span>
                       <div class="min-w-0">
-                        <div class="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/70">Trigger</div>
-                        <div class="mt-0.5 text-[11.5px] text-foreground/80">{{ triggerSummary }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/80">Trigger</div>
+                        <div class="mt-0.5 text-xs text-foreground/80">{{ triggerSummary }}</div>
                         <div
                           v-if="triggerDetail"
-                          class="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground"
+                          class="mt-0.5 truncate font-mono text-xs text-muted-foreground"
                           :title="triggerDetail"
                         >{{ triggerDetail }}</div>
                       </div>
@@ -2078,8 +2078,8 @@ async function handleTrigger() {
                         <Server class="h-3.5 w-3.5" />
                       </span>
                       <div class="min-w-0">
-                        <div class="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/70">Runner</div>
-                        <div class="mt-0.5 break-words font-mono text-[10.5px] text-foreground/80">{{ runnerSummary }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/80">Runner</div>
+                        <div class="mt-0.5 break-words font-mono text-xs text-foreground/80">{{ runnerSummary }}</div>
                       </div>
                     </div>
                     <div class="flex items-start gap-2.5 px-4 py-3.5">
@@ -2087,14 +2087,14 @@ async function handleTrigger() {
                         <Layers class="h-3.5 w-3.5" />
                       </span>
                       <div class="min-w-0">
-                        <div class="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/70">Environments</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/80">Environments</div>
                         <div
-                          class="mt-0.5 break-words text-[11.5px]"
+                          class="mt-0.5 break-words text-xs"
                           :class="(definitionView.environments || []).length ? 'text-foreground/80' : 'text-destructive'"
                         >{{ environmentsSummary }}</div>
                         <div
                           v-if="!(definitionView.environments || []).length"
-                          class="mt-0.5 text-[9px] leading-snug text-destructive"
+                          class="mt-0.5 text-xs leading-snug text-destructive"
                         >
                           A run needs one declared environment.
                         </div>
@@ -2105,9 +2105,9 @@ async function handleTrigger() {
                         <List class="h-3.5 w-3.5" />
                       </span>
                       <div class="min-w-0">
-                        <div class="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/70">Steps</div>
-                        <div class="mt-0.5 text-[11.5px] text-foreground/80">
-                          <strong class="text-[15px] font-semibold text-foreground">{{ definitionTasks.length }}</strong>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground/80">Steps</div>
+                        <div class="mt-0.5 text-xs text-foreground/80">
+                          <strong class="text-base font-semibold text-foreground">{{ definitionTasks.length }}</strong>
                           <span class="ml-1 text-muted-foreground">{{ pluginStepCount }} plugin · {{ definitionTasks.length - pluginStepCount }} inline</span>
                         </div>
                       </div>
@@ -2121,17 +2121,17 @@ async function handleTrigger() {
                           <Sliders class="h-3.5 w-3.5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                          <span class="block text-[11.5px] font-medium text-foreground">Interface</span>
-                          <span class="block truncate text-[10px] text-muted-foreground">{{ interfaceSummary }}</span>
+                          <span class="block text-xs font-medium text-foreground">Interface</span>
+                          <span class="block truncate text-xs text-muted-foreground">{{ interfaceSummary }}</span>
                         </span>
                         <ChevronRight class="def-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       </summary>
                       <div class="border-t border-border/40 bg-muted/40 px-4 py-3">
                         <div v-if="interfaceHasAny" class="space-y-4">
                           <div v-if="(definitionView.input_defs || []).length" class="min-w-0">
-                            <div class="mb-1.5 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">
+                            <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
                               <span>Parameters</span>
-                              <span class="font-mono text-[9px] font-normal">{{ definitionView.input_defs.length }}</span>
+                              <span class="font-mono text-xs font-normal">{{ definitionView.input_defs.length }}</span>
                             </div>
                             <div class="overflow-hidden rounded-lg border border-border/40">
                               <div
@@ -2143,7 +2143,7 @@ async function handleTrigger() {
                                   <div class="break-all font-mono text-[11px] leading-snug text-foreground/85">{{ inp.name }}</div>
                                   <div
                                     v-if="inp.description"
-                                    class="mt-0.5 text-[10px] leading-relaxed text-muted-foreground"
+                                    class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
                                   >
                                     {{ inp.description }}
                                   </div>
@@ -2156,12 +2156,12 @@ async function handleTrigger() {
                                   >{{ inp.type }}</span>
                                   <span
                                     v-if="inp.pattern"
-                                    class="break-all whitespace-normal rounded-lg bg-info/10 text-info px-1 py-0.5 font-mono text-[9px] leading-snug text-cyan-600"
+                                    class="break-all whitespace-normal rounded-lg bg-info/10 text-info px-1 py-0.5 font-mono text-xs leading-snug text-cyan-600"
                                     :title="`Regex — validated at trigger: /${inp.pattern}/`"
                                   >/{{ inp.pattern }}/</span>
                                   <span
                                     v-if="inp.options?.length"
-                                    class="break-all whitespace-normal rounded-lg bg-success/10 text-success px-1 py-0.5 font-mono text-[9px] leading-snug text-success"
+                                    class="break-all whitespace-normal rounded-lg bg-success/10 text-success px-1 py-0.5 font-mono text-xs leading-snug text-success"
                                     :title="inp.options.join(', ')"
                                   >{{ inp.options.join(', ') }}</span>
                                   <span
@@ -2170,12 +2170,12 @@ async function handleTrigger() {
                                     title="Redacted in logs, audit, and job snapshots"
                                   >masking</span>
                                   <span
-                                    class="rounded-sm border px-1 py-0.5 text-[9px]"
+                                    class="rounded-sm border px-1 py-0.5 text-xs"
                                     :class="inp.required ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground'"
                                   >{{ inp.required ? 'required' : 'optional' }}</span>
                                   <span
                                     v-if="inp.default"
-                                    class="break-all font-mono text-[9px] text-muted-foreground"
+                                    class="break-all font-mono text-xs text-muted-foreground"
                                   >
                                     {{ inp.masking ? '= ***' : `= ${inp.default}` }}
                                   </span>
@@ -2189,40 +2189,40 @@ async function handleTrigger() {
                             class="grid grid-cols-1 gap-4 lg:grid-cols-3"
                           >
                             <div v-if="(definitionView.variableNames || []).length" class="min-w-0">
-                              <div class="mb-1.5 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">
+                              <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
                                 <span>Variables</span>
-                                <span class="font-mono text-[9px] font-normal">{{ definitionView.variableNames.length }}</span>
+                                <span class="font-mono text-xs font-normal">{{ definitionView.variableNames.length }}</span>
                               </div>
                               <div class="flex flex-wrap gap-1">
                                 <code
                                   v-for="name in definitionView.variableNames"
                                   :key="name"
-                                  class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-tight text-foreground/75"
+                                  class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs leading-tight text-foreground/75"
                                 >{{ name }}</code>
                               </div>
                             </div>
                             <div v-if="(definitionView.secretNames || []).length" class="min-w-0">
-                              <div class="mb-1.5 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">
+                              <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
                                 <span>Secrets</span>
-                                <span class="font-mono text-[9px] font-normal">{{ definitionView.secretNames.length }}</span>
+                                <span class="font-mono text-xs font-normal">{{ definitionView.secretNames.length }}</span>
                               </div>
                               <div class="flex flex-wrap gap-1">
                                 <code
                                   v-for="name in definitionView.secretNames"
                                   :key="name"
-                                  class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-tight text-foreground/75"
+                                  class="inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs leading-tight text-foreground/75"
                                 >{{ name }}</code>
                               </div>
                             </div>
                             <div v-if="(definitionView.envEntries || []).length" class="min-w-0">
-                              <div class="mb-1.5 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">
+                              <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
                                 <span>Pipeline env</span>
-                                <span class="font-mono text-[9px] font-normal">{{ definitionView.envEntries.length }}</span>
+                                <span class="font-mono text-xs font-normal">{{ definitionView.envEntries.length }}</span>
                               </div>
                               <div
                                 v-for="entry in definitionView.envEntries"
                                 :key="entry.name"
-                                class="break-all py-0.5 font-mono text-[10px] leading-relaxed"
+                                class="break-all py-0.5 font-mono text-xs leading-relaxed"
                               >
                                 <span class="text-muted-foreground/70">{{ entry.name }}</span>
                                 <span class="text-muted-foreground/40"> = </span>
@@ -2241,17 +2241,17 @@ async function handleTrigger() {
                           <Zap class="h-3.5 w-3.5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                          <span class="block text-[11.5px] font-medium text-foreground">Execution</span>
-                          <span class="block truncate text-[10px] text-muted-foreground">{{ executionSummary }}</span>
+                          <span class="block text-xs font-medium text-foreground">Execution</span>
+                          <span class="block truncate text-xs text-muted-foreground">{{ executionSummary }}</span>
                         </span>
                         <ChevronRight class="def-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       </summary>
                       <div class="border-t border-border/40 bg-muted/40 px-4 py-3">
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
-                            <div class="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Concurrency</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">Concurrency</div>
                             <div v-if="pipelineConcurrency?.configured" class="mt-1 flex flex-wrap items-center gap-1.5">
-                              <code class="mono-chip text-[10px]">{{ pipelineConcurrency.group }}</code>
+                              <code class="mono-chip text-xs">{{ pipelineConcurrency.group }}</code>
                               <span
                                 class="rounded-lg px-1.5 py-0.5 text-[11px] font-medium"
                                 :class="{
@@ -2260,31 +2260,31 @@ async function handleTrigger() {
                                   'bg-success/10 text-success': pipelineConcurrency.mode === 'discard-old',
                                 }"
                               >{{ pipelineConcurrency.mode }}</span>
-                              <span v-if="pipelineConcurrency.mode === 'queue'" class="font-mono text-[10px] text-muted-foreground">
+                              <span v-if="pipelineConcurrency.mode === 'queue'" class="font-mono text-xs text-muted-foreground">
                                 max {{ pipelineConcurrency.maxQueue }} · {{ formatConcurrencyTimeout(pipelineConcurrency.queueTimeoutSec) }}
                               </span>
                             </div>
-                            <span v-else class="mt-1 inline-flex rounded-sm border border-border/40 bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span v-else class="mt-1 inline-flex rounded-sm border border-border/40 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                               not configured
                             </span>
-                            <p class="mt-1 text-[10px] leading-relaxed text-muted-foreground">
+                            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
                               {{ pipelineConcurrencyHint(!!pipelineConcurrency?.configured, pipelineConcurrency?.mode ?? null) }}
                             </p>
                           </div>
                           <div>
-                            <div class="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Job timeout</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">Job timeout</div>
                             <div class="mt-1 font-mono text-xs text-foreground/80">{{ formatConcurrencyTimeout(definitionView.timeout_seconds) }}</div>
                           </div>
                           <div>
-                            <div class="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Notify</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">Notify</div>
                             <template v-if="pipelineNotify.length">
-                              <div v-for="(channel, i) in pipelineNotify" :key="i" class="mt-1 text-[10px] text-foreground/80">
+                              <div v-for="(channel, i) in pipelineNotify" :key="i" class="mt-1 text-xs text-foreground/80">
                                 <span class="font-mono">{{ channel.type }}</span>
                                 <span class="text-muted-foreground"> · {{ (channel.on && channel.on.length ? channel.on : ['success', 'failure']).join(', ') }}</span>
-                                <div class="truncate font-mono text-[9.5px] text-muted-foreground" :title="channel.webhook">{{ channel.webhook }}</div>
+                                <div class="truncate font-mono text-xs text-muted-foreground" :title="channel.webhook">{{ channel.webhook }}</div>
                               </div>
                             </template>
-                            <span v-else class="mt-1 inline-flex rounded-sm border border-border/40 bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span v-else class="mt-1 inline-flex rounded-sm border border-border/40 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                               not configured
                             </span>
                           </div>
@@ -2297,12 +2297,12 @@ async function handleTrigger() {
                 <section aria-label="Steps">
                   <div class="mb-2.5 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                      <h3 class="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Steps</h3>
-                      <span class="rounded-lg bg-muted px-1.5 font-mono text-[9.5px] text-muted-foreground">{{ definitionTasks.length }}</span>
+                      <h3 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Steps</h3>
+                      <span class="rounded-lg bg-muted px-1.5 font-mono text-xs text-muted-foreground">{{ definitionTasks.length }}</span>
                     </div>
                     <div class="flex items-center gap-3">
-                      <button type="button" class="text-[10.5px] text-muted-foreground transition-colors hover:text-foreground" @click="expandAllDefSteps">Expand all</button>
-                      <button type="button" class="text-[10.5px] text-muted-foreground transition-colors hover:text-foreground" @click="collapseAllDefSteps">Collapse all</button>
+                      <button type="button" class="text-xs text-muted-foreground transition-colors hover:text-foreground" @click="expandAllDefSteps">Expand all</button>
+                      <button type="button" class="text-xs text-muted-foreground transition-colors hover:text-foreground" @click="collapseAllDefSteps">Collapse all</button>
                     </div>
                   </div>
 
@@ -2323,12 +2323,12 @@ async function handleTrigger() {
                         @click="toggleDefStep(idx)"
                       >
                         <span
-                          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[9.5px]"
+                          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-xs"
                           :class="isDefStepOpen(idx) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'"
                         >{{ String(idx + 1).padStart(2, '0') }}</span>
                         <span class="min-w-0 flex-1">
-                          <span class="block truncate text-[13.5px] font-semibold tracking-tight text-foreground">{{ step.name || 'unnamed' }}</span>
-                          <span class="mt-0.5 flex items-center gap-1 font-mono text-[9.5px] text-muted-foreground">
+                          <span class="block truncate text-sm font-semibold tracking-tight text-foreground">{{ step.name || 'unnamed' }}</span>
+                          <span class="mt-0.5 flex items-center gap-1 font-mono text-xs text-muted-foreground">
                             <Package v-if="stepIsPlugin(step)" class="h-2.5 w-2.5 shrink-0" />
                             <Terminal v-else-if="step.exec_type === 'shell'" class="h-2.5 w-2.5 shrink-0" />
                             <Server v-else-if="step.exec_type === 'ssh'" class="h-2.5 w-2.5 shrink-0" />
@@ -2339,7 +2339,7 @@ async function handleTrigger() {
                             <span v-if="step.fail_strategy === 'continue'" class="text-warning">· continue-on-error</span>
                           </span>
                         </span>
-                        <span class="shrink-0 font-mono text-[9.5px] text-muted-foreground">{{ stepMetaLabel(step) }}</span>
+                        <span class="shrink-0 font-mono text-xs text-muted-foreground">{{ stepMetaLabel(step) }}</span>
                         <ChevronRight
                           class="def-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground"
                           :class="{ 'rotate-90': isDefStepOpen(idx) }"
@@ -2348,13 +2348,13 @@ async function handleTrigger() {
 
                       <p
                         v-if="!isDefStepOpen(idx) && stepPreview(step)"
-                        class="mt-1.5 truncate pl-[34px] font-mono text-[10.5px] text-muted-foreground"
+                        class="mt-1.5 truncate pl-[34px] font-mono text-xs text-muted-foreground"
                         :title="stepPreview(step)"
                       >{{ stepPreview(step) }}</p>
 
                       <div
                         v-if="step.capabilities?.length"
-                        class="ml-[34px] mt-2 flex items-start gap-1.5 notice-danger px-2.5 py-1.5 text-[10px] leading-relaxed text-destructive"
+                        class="ml-[34px] mt-2 flex items-start gap-1.5 notice-danger px-2.5 py-1.5 text-xs leading-relaxed text-destructive"
                       >
                         <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
                         <span>
@@ -2364,7 +2364,7 @@ async function handleTrigger() {
                       </div>
                       <div
                         v-if="step.privileged"
-                        class="ml-[34px] mt-2 flex items-start gap-1.5 notice-danger px-2.5 py-1.5 text-[10px] leading-relaxed text-destructive"
+                        class="ml-[34px] mt-2 flex items-start gap-1.5 notice-danger px-2.5 py-1.5 text-xs leading-relaxed text-destructive"
                       >
                         <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
                         <span>Privileged container requested — high privilege.</span>
@@ -2373,76 +2373,76 @@ async function handleTrigger() {
                       <div v-if="isDefStepOpen(idx)" class="ml-[34px] mt-2.5 surface-inset p-3">
                         <dl class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
                           <div class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Engine</dt>
-                            <dd class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ step.exec_type }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Engine</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-foreground/80">{{ step.exec_type }}</dd>
                           </div>
                           <div v-if="step.timeout_seconds > 0" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Timeout</dt>
-                            <dd class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatConcurrencyTimeout(step.timeout_seconds) }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Timeout</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatConcurrencyTimeout(step.timeout_seconds) }}</dd>
                           </div>
                           <div v-if="step.retry_count > 0" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Retry</dt>
-                            <dd class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ step.retry_count }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Retry</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-foreground/80">{{ step.retry_count }}</dd>
                           </div>
                           <div v-if="step.work_dir" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Work dir</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ step.work_dir }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Work dir</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ step.work_dir }}</dd>
                           </div>
                           <div v-if="sshHostDisplay(step)" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Host</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ sshHostDisplay(step) }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Host</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ sshHostDisplay(step) }}</dd>
                           </div>
                           <div v-if="step.host_labels" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Host labels</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ step.host_labels }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Host labels</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ step.host_labels }}</dd>
                           </div>
                           <div v-if="step.hosts_strategy" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Strategy</dt>
-                            <dd class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ step.hosts_strategy }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Strategy</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-foreground/80">{{ step.hosts_strategy }}</dd>
                           </div>
                           <div v-if="step.hosts_max_parallel != null" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Parallel width</dt>
-                            <dd class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ step.hosts_max_parallel }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Parallel width</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-foreground/80">{{ step.hosts_max_parallel }}</dd>
                           </div>
                           <div v-if="step.image" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Image</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ step.image }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Image</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ step.image }}</dd>
                           </div>
                           <div v-if="step.volumes" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Volumes</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ Array.isArray(step.volumes) ? step.volumes.join(', ') : step.volumes }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Volumes</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ Array.isArray(step.volumes) ? step.volumes.join(', ') : step.volumes }}</dd>
                           </div>
                           <div v-if="step.config_dest" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">config.dest</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ step.config_dest }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">config.dest</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ step.config_dest }}</dd>
                           </div>
                           <div v-if="formatConfigRenderSummary(step.config_render)" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">config.render</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ formatConfigRenderSummary(step.config_render) }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">config.render</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ formatConfigRenderSummary(step.config_render) }}</dd>
                           </div>
                           <div v-if="step.step_secrets" class="min-w-0">
-                            <dt class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Step secrets</dt>
-                            <dd class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ step.step_secrets }}</dd>
+                            <dt class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Step secrets</dt>
+                            <dd class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ step.step_secrets }}</dd>
                           </div>
                         </dl>
 
                         <div v-if="stepEnvEntries(step).length" class="mt-3">
-                          <div class="mb-1 text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Step env</div>
+                          <div class="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Step env</div>
                           <div class="surface-inset">
                             <div
                               v-for="entry in stepEnvEntries(step)"
                               :key="entry.name"
                               class="grid grid-cols-[minmax(5rem,9rem)_1fr] gap-3 border-t border-border/40 px-2.5 py-1 first:border-t-0"
                             >
-                              <span class="truncate font-mono text-[10px] text-muted-foreground/70" :title="entry.name">{{ entry.name }}</span>
-                              <span class="break-all font-mono text-[10px] text-foreground/80">{{ entry.value }}</span>
+                              <span class="truncate font-mono text-xs text-muted-foreground/70" :title="entry.name">{{ entry.name }}</span>
+                              <span class="break-all font-mono text-xs text-foreground/80">{{ entry.value }}</span>
                             </div>
                           </div>
                         </div>
 
                         <div
                           v-if="step.marketplace"
-                          class="mt-3 surface-inset px-2.5 py-2 font-mono text-[9.5px] leading-relaxed text-muted-foreground/80"
+                          class="mt-3 surface-inset px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground/80"
                         >
                           <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span class="font-semibold text-foreground/70">{{ step.marketplace.uses_ref }}</span>
@@ -2453,7 +2453,7 @@ async function handleTrigger() {
                           <div v-if="step.marketplace.source" class="break-all">source: {{ step.marketplace.source }}</div>
                           <div v-if="step.marketplace.requires_buz" class="text-muted-foreground/60">Requires Buz {{ step.marketplace.requires_buz }}</div>
                           <div v-if="step.marketplace.inputs?.length" class="mt-1 space-y-0.5">
-                            <div class="text-[8.5px] uppercase tracking-wide text-muted-foreground/60">Declared plugin inputs</div>
+                            <div class="text-[11px] uppercase tracking-wide text-muted-foreground/80">Declared plugin inputs</div>
                             <div v-for="input in step.marketplace.inputs" :key="input.name || input['name']" class="break-all">
                               {{ input['name'] }}<span v-if="input['required'] === true || input['required'] === 'true'"> (required)</span><span v-if="input['description']"> — {{ input['description'] }}</span>
                             </div>
@@ -2461,7 +2461,7 @@ async function handleTrigger() {
                         </div>
                         <div
                           v-else-if="step.uses"
-                          class="mt-3 surface-inset px-2.5 py-2 font-mono text-[9.5px] text-muted-foreground/80"
+                          class="mt-3 surface-inset px-2.5 py-2 font-mono text-xs text-muted-foreground/80"
                         >
                           <div class="font-semibold text-foreground/70">{{ step.uses }}</div>
                           <div v-for="(value, key) in (step.plugin_inputs || {})" :key="String(key)" class="mt-0.5 break-all">
@@ -2471,14 +2471,14 @@ async function handleTrigger() {
 
                         <div
                           v-if="step.command_template"
-                          class="mt-3 whitespace-pre-wrap break-words surface-inset px-2.5 py-2 font-mono text-[10px] leading-relaxed text-foreground/80"
+                          class="mt-3 whitespace-pre-wrap break-words surface-inset px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground/80"
                         >{{ step.command_template }}</div>
                       </div>
                     </article>
                   </div>
                 </section>
 
-                <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-border/40 pt-2.5 text-[9.5px] text-muted-foreground/70">
+                <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-border/40 pt-2.5 text-xs text-muted-foreground/70">
                   <span>{{ defAuthorityLabel }}</span>
                   <span>team {{ teamLabel(definitionView.team_id) }}</span>
                   <span class="font-mono">id {{ definitionView.id?.slice(-8) }}</span>
@@ -2487,10 +2487,10 @@ async function handleTrigger() {
 
               <template v-else>
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 text-[12.5px] font-semibold">
+                  <div class="flex items-center gap-2 text-sm font-semibold">
                     <FileCode2 class="h-4 w-4 text-muted-foreground" />
                     <span class="font-mono">{{ defHeaderFile || 'YAML' }}</span>
-                    <span class="inline-flex items-center gap-1 rounded-lg bg-muted px-1.5 py-0.5 text-[9px] font-normal text-muted-foreground">
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
                       <Lock class="h-2.5 w-2.5" />
                       read-only
                     </span>
@@ -2501,19 +2501,19 @@ async function handleTrigger() {
                     {{ defSourceCopied ? 'Copied' : 'Copy' }}
                   </UiButton>
                 </div>
-                <p class="mb-2 text-[10.5px] text-muted-foreground">
+                <p class="mb-2 text-xs text-muted-foreground">
                   Read-only view of {{ defHeaderFile || 'the YAML file' }} · {{ definitionTasks.length }} steps
                 </p>
                 <div v-if="defYamlSource" class="grid grid-cols-1 gap-3 lg:grid-cols-[11rem_minmax(0,1fr)]">
                   <nav class="surface-card p-1.5 lg:max-h-[32rem] lg:overflow-y-auto" aria-label="YAML outline">
-                    <div class="px-1.5 pb-1 text-[8.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/60">
+                    <div class="px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
                       Outline
                     </div>
                     <button
                       v-for="item in sourceOutline"
                       :key="item.key"
                       type="button"
-                      class="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left font-mono text-[10.5px] transition-colors"
+                      class="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left font-mono text-xs transition-colors"
                       :class="[
                         activeSourceOutline === item.key
                           ? 'bg-muted text-foreground'
@@ -2523,7 +2523,7 @@ async function handleTrigger() {
                       @click="jumpToSourceLine(item)"
                     >
                       <span class="truncate">{{ item.label }}</span>
-                      <span class="shrink-0 text-[9px] text-muted-foreground/50">{{ item.line }}</span>
+                      <span class="shrink-0 text-xs text-muted-foreground/50">{{ item.line }}</span>
                     </button>
                   </nav>
                   <div class="h-[32rem] overflow-hidden surface-card">
@@ -2560,7 +2560,7 @@ async function handleTrigger() {
               >
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                   <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span class="mono-chip text-xs font-semibold uppercase">{{ hook.provider }}</span>
+                    <span class="mono-chip text-[11px] font-semibold uppercase">{{ hook.provider }}</span>
                     <span v-if="hook.label" class="text-sm font-medium truncate">{{ hook.label }}</span>
                     <span v-if="hook.branch_filter" class="text-xs font-mono text-muted-foreground">{{ hook.branch_filter }}</span>
                     <span v-else class="text-xs text-muted-foreground/60">all branches</span>
@@ -2590,21 +2590,21 @@ async function handleTrigger() {
               </div>
 
               <div class="rounded-lg border border-dashed border-border/40 p-3 space-y-3">
-                <div class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Add webhook</div>
+                <div class="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Add webhook</div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Label</label>
+                    <label class="text-[11px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Label</label>
                     <input v-model="newHookLabel" type="text" placeholder="e.g. github-main" class="w-full rounded-lg border border-border bg-input px-2.5 py-1.5 text-sm outline-hidden" />
                   </div>
                   <div>
-                    <label class="text-[10px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Provider</label>
+                    <label class="text-[11px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Provider</label>
                     <select v-model="newHookProvider" class="field-select-sm w-full">
                       <option value="gitee">Gitee</option>
                       <option value="github">GitHub</option>
                     </select>
                   </div>
                   <div>
-                    <label class="text-[10px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Branch filter</label>
+                    <label class="text-[11px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Branch filter</label>
                     <input v-model="newHookBranchFilter" type="text" placeholder="optional" class="w-full rounded-lg border border-border bg-input px-2.5 py-1.5 text-sm font-mono outline-hidden" />
                     <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <input v-model="newHookOnPullRequest" type="checkbox" class="rounded-sm border-border" />
@@ -2612,7 +2612,7 @@ async function handleTrigger() {
                     </label>
                   </div>
                   <div>
-                    <label class="text-[10px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Environment</label>
+                    <label class="text-[11px] uppercase text-muted-foreground tracking-wider mb-0.5 block">Environment</label>
             <select
               v-model="newHookEnvironment"
               class="field-select-sm w-full"
@@ -2668,7 +2668,7 @@ async function handleTrigger() {
                 No trigger events yet. Manual builds, webhooks, cron, and Git pushes appear here.
               </div>
               <div v-else class="overflow-x-auto">
-                <table class="w-full text-[13px]">
+                <table class="w-full text-sm">
                   <thead>
                     <tr class="border-b border-border/40 bg-muted/40 text-[11px] uppercase text-muted-foreground">
                       <th class="text-left px-4 py-2.5 font-medium">Time</th>
@@ -2697,7 +2697,7 @@ async function handleTrigger() {
                       </td>
                       <td class="px-4 py-2.5 text-xs max-w-[220px]">
                         <div class="truncate" :title="ev.commit_message">{{ ev.commit_message || '—' }}</div>
-                        <div v-if="ev.sender" class="text-[10px] text-muted-foreground">{{ ev.sender }}</div>
+                        <div v-if="ev.sender" class="text-xs text-muted-foreground">{{ ev.sender }}</div>
                       </td>
                       <td class="px-4 py-2.5 text-xs whitespace-nowrap">
                         <span :class="decisionClass(ev.decision)" class="font-medium">{{ ev.decision }}</span>

@@ -38,7 +38,7 @@ function errorDetail(err: unknown): string {
     v-if="error"
     class="flex min-h-[50vh] flex-col items-center justify-center rounded-xl bg-destructive/10 px-6 py-10 text-center text-sm"
   >
-    <span aria-hidden="true" class="text-3xl">🛠️</span>
+    <span aria-hidden="true" class="text-3xl">🛠️</span><!-- type-scale:ok decorative glyph, not text -->
     <p class="mt-3 font-medium text-destructive">This page failed to render.</p>
     <p class="mt-1 max-w-md text-muted-foreground">
       The rest of Buz still works — the sidebar and other pages are unaffected.

@@ -313,7 +313,7 @@ watch(
       />
       <div class="relative z-10 w-full max-w-xl mx-4 surface-modal flex flex-col max-h-[min(85vh,calc(100vh-4rem))]">
         <div class="shrink-0 px-6 pt-6 pb-4 space-y-2">
-          <h3 class="text-[15px] font-semibold flex items-center gap-2">
+          <h3 class="text-base font-semibold flex items-center gap-2">
             <GitPullRequestArrow class="h-4 w-4 text-muted-foreground" />
             GitHub Sync — <span class="font-mono">{{ resourceName }}</span>
           </h3>
@@ -359,9 +359,9 @@ watch(
               "
             >
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-mono text-[13px] font-semibold">{{ b.owner }}/{{ b.repo }}</span>
+                <span class="font-mono text-sm font-semibold">{{ b.owner }}/{{ b.repo }}</span>
                 <span
-                  class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium"
+                  class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-medium"
                   :class="
                     b.last_status === 'ok'
                       ? 'bg-success/10 text-success dark:text-success '
@@ -384,11 +384,11 @@ watch(
                   v-if="pushProgress?.currentId === b.id && pushProgress.done < pushProgress.total"
                   class="h-3 w-3 animate-spin text-primary"
                 />
-                <span class="text-[10px] text-muted-foreground ml-auto">{{ b.connection_name }}</span>
+                <span class="text-xs text-muted-foreground ml-auto">{{ b.connection_name }}</span>
               </div>
 
               <div v-if="overrideDraft[b.id]" class="mt-2 space-y-1.5">
-                <p class="text-[10px] font-medium text-muted-foreground">Value</p>
+                <p class="text-xs font-medium text-muted-foreground">Value</p>
                 <div class="flex flex-wrap items-center gap-3 text-[11px]">
                   <label class="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -471,7 +471,7 @@ watch(
               >
                 <input v-model="selectedRepoIds" type="checkbox" :value="r.id" class="accent-primary shrink-0" />
                 <span class="font-mono">{{ r.owner }}/{{ r.repo }}</span>
-                <span class="ml-auto text-[10px] text-muted-foreground truncate">{{ r.connection_name }}</span>
+                <span class="ml-auto text-xs text-muted-foreground truncate">{{ r.connection_name }}</span>
               </label>
               <p v-if="filteredAvailableRepos.length === 0" class="px-3 py-2 text-[11px] text-muted-foreground">
                 No unbound repos — register repos in Infrastructure → GitHub Sync first.
@@ -481,7 +481,7 @@ watch(
               <span
                 v-for="id in selectedRepoIds"
                 :key="id"
-                class="inline-flex items-center gap-1 rounded-lg bg-primary/10 text-primary px-1.5 py-0.5 font-mono text-[10px]"
+                class="inline-flex items-center gap-1 rounded-lg bg-primary/10 text-primary px-1.5 py-0.5 font-mono text-xs"
               >
                 {{ repoLabel(id) }}
                 <button
@@ -517,7 +517,7 @@ watch(
             <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': pushing }" />
             {{ pushing ? pushLabel : 'Push All' }}
           </UiButton>
-          <span v-if="hasFailed && !pushing" class="text-[10px] text-destructive">
+          <span v-if="hasFailed && !pushing" class="text-xs text-destructive">
             Some pushes failed — check the connection / repo and retry.
           </span>
           <UiButton variant="ghost" size="sm" class="ml-auto" :disabled="pushing" @click="close">Close</UiButton>

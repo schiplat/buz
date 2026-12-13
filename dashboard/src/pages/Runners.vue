@@ -695,12 +695,12 @@ const eventBadge = (t: string) => {
             <option value="frozen">Frozen</option>
             <option value="active">Active</option>
           </select>
-          <span v-if="filteredRunners.length !== runners.length" class="text-[10px] text-muted-foreground ml-auto">
+          <span v-if="filteredRunners.length !== runners.length" class="text-xs text-muted-foreground ml-auto">
             {{ filteredRunners.length }} of {{ runners.length }}
           </span>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-5 py-2.5">
@@ -746,7 +746,7 @@ const eventBadge = (t: string) => {
                   <div class="inline-flex items-center gap-1.5 max-w-full">
                     <button
                       type="button"
-                      class="font-mono text-[12px] font-medium leading-snug text-primary hover:underline truncate max-w-full"
+                      class="font-mono text-xs font-medium leading-snug text-primary hover:underline truncate max-w-full"
                       :title="`Open ${r.name}`"
                       @click="openDetail(r)"
                     >{{ r.name }}</button>
@@ -759,12 +759,12 @@ const eventBadge = (t: string) => {
                       <Check v-if="copiedNameId === r.id" class="h-3 w-3 text-success" />
                       <Copy v-else class="h-3 w-3" />
                     </button>
-                    <span v-if="r.is_frozen" class="text-[10px] text-info font-normal">(frozen)</span>
+                    <span v-if="r.is_frozen" class="text-xs text-info font-normal">(frozen)</span>
                   </div>
                 </td>
                 <td class="px-5 py-3 text-xs">
                   <span v-if="r.team_id" class="text-foreground">{{ teams.find((team) => team.id === r.team_id)?.name || 'Bound team' }}</span>
-                  <span v-else class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning dark:text-warning">Shared</span>
+                  <span v-else class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning dark:text-warning">Shared</span>
                 </td>
                 <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ r.system_info?.hostname || '—' }}</td>
                 <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ r.system_info?.ip_addresses?.[0] || '—' }}</td>
@@ -856,8 +856,8 @@ const eventBadge = (t: string) => {
               <template v-if="hasInfo(activeRunner)">
                 <div class="rounded-xl border border-border/40 bg-background px-3.5 py-3.5">
                   <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Platform</div>
-                  <div class="text-[15px] font-semibold tracking-tight leading-snug mt-2">{{ activeRunner.system_info!.os }}</div>
-                  <div class="font-mono text-[11.5px] text-muted-foreground mt-1">{{ activeRunner.system_info!.hostname }}</div>
+                  <div class="text-base font-semibold tracking-tight leading-snug mt-2">{{ activeRunner.system_info!.os }}</div>
+                  <div class="font-mono text-xs text-muted-foreground mt-1">{{ activeRunner.system_info!.hostname }}</div>
                   <div class="border-t border-border/40 my-3"></div>
                   <dl class="grid grid-cols-2 gap-x-5 gap-y-3">
                     <div>
@@ -908,32 +908,32 @@ const eventBadge = (t: string) => {
                     <div>
                       <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">CPU</div>
                       <div class="text-lg font-semibold tabular-nums mt-1" :class="toneTextClass[cpuTone]">
-                        {{ cpuUsage.toFixed(1) }}<span class="text-[11.5px] font-normal text-muted-foreground">%</span>
+                        {{ cpuUsage.toFixed(1) }}<span class="text-xs font-normal text-muted-foreground">%</span>
                       </div>
                       <div class="h-1 rounded-full bg-muted mt-1.5 overflow-hidden">
                         <div class="h-1 rounded-full transition-all" :class="toneBarClass[cpuTone]" :style="{ width: cpuUsage + '%' }"></div>
                       </div>
-                      <div class="text-[10.5px] text-muted-foreground font-mono mt-1.5">{{ activeRunner.system_info!.cpu_cores }} cores</div>
+                      <div class="text-xs text-muted-foreground font-mono mt-1.5">{{ activeRunner.system_info!.cpu_cores }} cores</div>
                     </div>
                     <div>
                       <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Memory</div>
                       <div class="text-lg font-semibold tabular-nums mt-1" :class="toneTextClass[memTone]">
-                        {{ memUsage.toFixed(1) }}<span class="text-[11.5px] font-normal text-muted-foreground">%</span>
+                        {{ memUsage.toFixed(1) }}<span class="text-xs font-normal text-muted-foreground">%</span>
                       </div>
                       <div class="h-1 rounded-full bg-muted mt-1.5 overflow-hidden">
                         <div class="h-1 rounded-full transition-all" :class="toneBarClass[memTone]" :style="{ width: memUsage + '%' }"></div>
                       </div>
-                      <div class="text-[10.5px] text-muted-foreground font-mono mt-1.5">{{ memLine }}</div>
+                      <div class="text-xs text-muted-foreground font-mono mt-1.5">{{ memLine }}</div>
                     </div>
                     <div>
                       <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Disk</div>
                       <div class="text-lg font-semibold tabular-nums mt-1" :class="toneTextClass[diskTone]">
-                        {{ diskUsage.toFixed(1) }}<span class="text-[11.5px] font-normal text-muted-foreground">%</span>
+                        {{ diskUsage.toFixed(1) }}<span class="text-xs font-normal text-muted-foreground">%</span>
                       </div>
                       <div class="h-1 rounded-full bg-muted mt-1.5 overflow-hidden">
                         <div class="h-1 rounded-full transition-all" :class="toneBarClass[diskTone]" :style="{ width: diskUsage + '%' }"></div>
                       </div>
-                      <div class="text-[10.5px] text-muted-foreground font-mono mt-1.5">{{ diskLine }}</div>
+                      <div class="text-xs text-muted-foreground font-mono mt-1.5">{{ diskLine }}</div>
                     </div>
                   </div>
                 </div>
@@ -949,21 +949,21 @@ const eventBadge = (t: string) => {
             <div v-show="detailTab === 'policy'" class="surface-inset px-3.5 py-3 space-y-3">
               <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Runner Policy</div>
               <div>
-                <label class="text-xs text-muted-foreground block mb-1">Team scope</label>
+                <label class="type-field-label block mb-1">Team scope</label>
                 <select v-model="editTeamId" class="field-select-sm w-full">
                   <option value="shared">Shared — all teams</option>
                   <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }} ({{ team.slug }})</option>
                 </select>
-                <p v-if="editTeamId === 'shared'" class="mt-1 text-[10px] text-warning dark:text-warning">
+                <p v-if="editTeamId === 'shared'" class="mt-1 text-xs text-warning dark:text-warning">
                   Shared dispatch crosses teams; use only for mutually trusted workloads.
                 </p>
-                <p v-else class="mt-1 text-[10px] text-muted-foreground">
+                <p v-else class="mt-1 text-xs text-muted-foreground">
                   Only this team’s jobs are dispatched here. This does not isolate jobs sharing the Runner OS user.
                 </p>
               </div>
               <div class="rounded-xl border border-border bg-background/70 p-3 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Sandbox environment checks</div>
+                  <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Sandbox environment checks</div>
                   <div class="flex shrink-0 items-center gap-2">
                     <UiButton
                       size="sm"
@@ -1001,12 +1001,12 @@ const eventBadge = (t: string) => {
                   <!-- step 2: heartbeat pickup, only between request and fresh results -->
                   <div
                     v-if="reprobePhase !== 'done'"
-                    class="ml-3 flex items-center gap-2.5 border-l border-dashed border-border pl-3 text-[10.5px] text-muted-foreground"
+                    class="ml-3 flex items-center gap-2.5 border-l border-dashed border-border pl-3 text-xs text-muted-foreground"
                   >
                     <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="activeRunner?.status !== 'online' ? 'bg-muted-foreground/40' : 'bg-success'" />
                     <span class="min-w-0 flex-1">{{ reprobeStep2Text }}</span>
                   </div>
-                  <p v-if="reprobeTimedOut" class="ml-3 flex items-start gap-1.5 pl-3 text-[10px] text-warning">
+                  <p v-if="reprobeTimedOut" class="ml-3 flex items-start gap-1.5 pl-3 text-xs text-warning">
                     <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
                     <span>Taking longer than expected — check the Runner's log (probes run create → exec → remove per tier), or request again.</span>
                   </p>
@@ -1026,32 +1026,32 @@ const eventBadge = (t: string) => {
                 </div>
               </div>
               <div>
-                <label class="text-xs text-muted-foreground block mb-1">Job execution mode</label>
+                <label class="type-field-label block mb-1">Job execution mode</label>
                 <select v-model="editExecutionMode" class="field-select-sm w-full">
                   <option value="host">L0 Host — no per-job isolation (free, default)</option>
                   <option value="container" :disabled="!containerSupport.supported">L1 Container — hardened, shares host kernel (free)</option>
                   <option value="sandbox" :disabled="!sandboxSupport.supported">L2 Sandbox — userspace kernel, no KVM needed (low cost)</option>
                   <option value="vm" :disabled="!vmSupport.supported">L3 VM — hardware boundary, needs Linux + KVM (highest cost)</option>
                 </select>
-                <p v-if="!canSelectMode(editExecutionMode)" class="mt-1 text-[10px] text-warning dark:text-warning">
+                <p v-if="!canSelectMode(editExecutionMode)" class="mt-1 text-xs text-warning dark:text-warning">
                   {{ modeBlockReason(editExecutionMode) }}
                 </p>
-                <p class="mt-1 text-[10px] text-muted-foreground">
+                <p class="mt-1 text-xs text-muted-foreground">
                   Sandboxed modes support local shell steps only; SSH, per-step Docker and host-side config prep fail closed. The Runner probes each tier automatically — you choose the default tier here; the system never picks one for you.
                 </p>
               </div>
               <div>
-                <label class="text-xs text-muted-foreground block mb-1">Labels</label>
+                <label class="type-field-label block mb-1">Labels</label>
                 <input
                   v-model="editLabels"
                   type="text"
                   placeholder="linux-x64, prod"
                   class="w-full rounded-lg border border-border bg-input px-2.5 py-1.5 text-sm outline-hidden focus:border-ring/40 focus:ring-2 focus:ring-ring/15"
                 />
-                <p class="text-[10px] text-muted-foreground mt-1">Comma-separated. Used when matching pipeline <code class="font-mono">runner.labels</code>.</p>
+                <p class="text-xs text-muted-foreground mt-1">Comma-separated. Used when matching pipeline <code class="font-mono">runner.labels</code>.</p>
               </div>
               <div class="flex items-center gap-2">
-                <label class="text-xs text-muted-foreground w-28 shrink-0">Max jobs</label>
+                <label class="type-field-label w-28 shrink-0">Max jobs</label>
                 <input
                   v-model.number="editMaxConcurrent"
                   type="number"
@@ -1065,8 +1065,8 @@ const eventBadge = (t: string) => {
               </div>
               <div v-if="activeRunner.host_id || activeRunner.sandbox_instance_id" class="text-[11px] text-muted-foreground">
                 Execution host
-                <code class="font-mono text-[10px]">{{ activeRunner.host_id || '—' }}</code> · sandboxd
-                <code class="font-mono text-[10px]">{{ activeRunner.sandbox_instance_id || '—' }}</code>
+                <code class="font-mono text-xs">{{ activeRunner.host_id || '—' }}</code> · sandboxd
+                <code class="font-mono text-xs">{{ activeRunner.sandbox_instance_id || '—' }}</code>
                 · claim order <span class="font-medium">{{ activeRunner.claim_strategy === 'fifo' ? 'fifo' : 'backfill' }}</span>
               </div>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
@@ -1074,15 +1074,15 @@ const eventBadge = (t: string) => {
                 <span>
                   <span class="font-medium">Clean workspace after each job</span>
                   <span class="block text-muted-foreground mt-0.5 leading-relaxed">
-                    Deletes the runner job directory (<code class="font-mono text-[10px]">workspace/&#123;job_id&#125;</code>).
+                    Deletes the runner job directory (<code class="font-mono text-xs">workspace/&#123;job_id&#125;</code>).
                     Does <span class="font-medium text-foreground">not</span> control Docker containers —
-                    <code class="font-mono text-[10px]">uses: docker</code> steps already use <code class="font-mono text-[10px]">--rm</code>
+                    <code class="font-mono text-xs">uses: docker</code> steps already use <code class="font-mono text-xs">--rm</code>
                     and remove the container when the step ends.
                   </span>
                 </span>
               </label>
               <div class="pt-1 border-t border-border/40 space-y-2">
-                <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Engines</div>
+                <div class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Engines</div>
                 <div class="grid grid-cols-2 gap-2">
                   <label class="flex items-center gap-2 text-xs cursor-pointer">
                     <input v-model="editShellEnabled" type="checkbox" class="rounded-sm border-border" /> Shell
@@ -1095,15 +1095,15 @@ const eventBadge = (t: string) => {
                     <span>
                       Docker
                       <span class="block text-muted-foreground mt-0.5 leading-relaxed">
-                        Allow <code class="font-mono text-[10px]">uses: docker</code>. Each step runs
-                        <code class="font-mono text-[10px]">docker run --rm</code> — the container is removed automatically after the step.
+                        Allow <code class="font-mono text-xs">uses: docker</code>. Each step runs
+                        <code class="font-mono text-xs">docker run --rm</code> — the container is removed automatically after the step.
                       </span>
                     </span>
                   </label>
                 </div>
               </div>
               <div class="flex items-center gap-2">
-                <label class="text-xs text-muted-foreground w-28 shrink-0">SSH host key</label>
+                <label class="type-field-label w-28 shrink-0">SSH host key</label>
                 <select
                   v-model="editSshHostKeyPolicy"
                   class="field-select-sm flex-1"
@@ -1113,7 +1113,7 @@ const eventBadge = (t: string) => {
                 </select>
               </div>
               <div class="flex items-center gap-2">
-                <label class="text-xs text-muted-foreground w-28 shrink-0">Claim order</label>
+                <label class="type-field-label w-28 shrink-0">Claim order</label>
                 <div class="flex-1">
                   <select
                     v-model="editClaimStrategy"
@@ -1122,7 +1122,7 @@ const eventBadge = (t: string) => {
                     <option value="backfill">backfill (skip jobs that do not fit)</option>
                     <option value="fifo">fifo (strict order within eligible set)</option>
                   </select>
-                  <p class="mt-1 text-[10px] text-muted-foreground leading-relaxed">
+                  <p class="mt-1 text-xs text-muted-foreground leading-relaxed">
                     Advanced — only matters when jobs wait for resource slots. With just the default
                     profile (one slot per job) both orders behave the same.
                   </p>
@@ -1132,7 +1132,7 @@ const eventBadge = (t: string) => {
                 <input v-model="editNetnsIsolation" type="checkbox" class="rounded-sm border-border mt-0.5" />
                 <span>
                   Network namespace isolation (Linux)
-                  <span class="block text-[10px] text-muted-foreground leading-relaxed mt-0.5">
+                  <span class="block text-xs text-muted-foreground leading-relaxed mt-0.5">
                     Runs each shell step in a loopback-only network namespace — no DNS, no egress.
                     <strong class="text-destructive">Off by default</strong>: network-needing builds
                     fail by design. Requires root or CAP_SYS_ADMIN; ignored on non-Linux runners
@@ -1148,7 +1148,7 @@ const eventBadge = (t: string) => {
                   @click="savePolicy"
                 >{{ savingPolicy ? 'Saving…' : 'Save Policy' }}</UiButton>
               </div>
-              <p class="text-[10px] text-muted-foreground">Label changes apply immediately for job matching. Engine / concurrency changes apply on the next runner heartbeat (~30s).</p>
+              <p class="text-xs text-muted-foreground">Label changes apply immediately for job matching. Engine / concurrency changes apply on the next runner heartbeat (~30s).</p>
             </div>
 
             <!-- Network tab: interfaces with bound IPs + MAC -->
@@ -1156,7 +1156,7 @@ const eventBadge = (t: string) => {
               <div v-if="hasInfo(activeRunner)" class="rounded-xl border border-border/40 bg-background px-3.5 py-3.5">
                 <div class="flex items-center justify-between">
                   <span class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Interfaces</span>
-                  <span v-if="allIfaces.length" class="text-[10px] text-muted-foreground/70">
+                  <span v-if="allIfaces.length" class="text-xs text-muted-foreground/70">
                     {{ physicalIfaces.length }} physical · {{ loopbackIfaces.length }} loopback · {{ bridgeIfaces.length }} bridge · {{ tunnelIfaces.length }} vpn · {{ virtualIfaces.length }} virtual
                   </span>
                 </div>
@@ -1168,23 +1168,23 @@ const eventBadge = (t: string) => {
                   class="py-2.5 border-b border-border/40 last:border-b-0"
                 >
                   <div class="flex items-center gap-2">
-                    <span class="text-[13px] font-semibold">{{ nic.name }}</span>
+                    <span class="text-sm font-semibold">{{ nic.name }}</span>
                     <span
                       v-if="primaryIp && nic.ips.includes(primaryIp)"
-                      class="inline-flex items-center rounded-lg bg-info/10 px-1.5 py-0.5 text-[10px] font-medium text-info dark:text-info"
+                      class="inline-flex items-center rounded-lg bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info dark:text-info"
                       title="Primary address — same subnet as the Manager"
                     >to Manager</span>
                   </div>
                   <div v-if="!nic.ips.length" class="text-xs text-muted-foreground mt-1">No addresses</div>
                   <div v-for="ip in nic.ips" :key="ip" class="flex items-center justify-between gap-2 mt-1.5">
-                    <span class="font-mono text-[12.5px]">{{ ip }}</span>
+                    <span class="font-mono text-xs">{{ ip }}</span>
                     <button type="button" class="text-muted-foreground/60 hover:text-foreground transition-colors" :title="`Copy ${ip}`" @click="copyNetValue(ip)">
                       <Check v-if="copiedNetValue === ip" class="h-3 w-3 text-success" />
                       <Copy v-else class="h-3 w-3" />
                     </button>
                   </div>
                   <div v-if="nic.mac" class="flex items-center justify-between gap-2 mt-2">
-                    <span class="text-[11px] text-muted-foreground">MAC <span class="font-mono text-[11.5px]">{{ nic.mac }}</span></span>
+                    <span class="text-[11px] text-muted-foreground">MAC <span class="font-mono text-xs">{{ nic.mac }}</span></span>
                     <button type="button" class="text-muted-foreground/60 hover:text-foreground transition-colors" title="Copy MAC" @click="copyNetValue(nic.mac)">
                       <Check v-if="copiedNetValue === nic.mac" class="h-3 w-3 text-success" />
                       <Copy v-else class="h-3 w-3" />
@@ -1200,7 +1200,7 @@ const eventBadge = (t: string) => {
                   <div v-for="fold in ifaceFolds" :key="fold.key" class="py-1">
                     <button
                       type="button"
-                      class="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground hover:text-foreground transition-colors py-2"
+                      class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-2"
                       @click="toggleIfaceFold(fold.key)"
                     >
                       <ChevronRight class="h-3 w-3 transition-transform" :class="openFolds[fold.key] ? 'rotate-90' : ''" />
@@ -1235,18 +1235,18 @@ const eventBadge = (t: string) => {
                   class="rounded-lg border border-border/40 bg-background px-3.5 py-2.5 flex items-start gap-3"
                 >
                   <span
-                    class="inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide mt-0.5 shrink-0"
+                    class="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide mt-0.5 shrink-0"
                     :class="eventBadge(ev.event_type)"
                   >{{ ev.event_type }}</span>
                   <div class="min-w-0 flex-1">
                     <p class="text-xs text-foreground leading-snug">{{ ev.message }}</p>
-                    <p class="text-[10px] text-muted-foreground mt-1 font-mono">{{ formatLocalDateTime(ev.created_at) }}</p>
+                    <p class="text-xs text-muted-foreground mt-1 font-mono">{{ formatLocalDateTime(ev.created_at) }}</p>
                   </div>
                 </div>
                 <!-- Pagination -->
                 <div v-if="eventsTotalPages > 1" class="flex items-center justify-center gap-1 pt-2 pb-1">
                   <button
-                    class="px-2 py-1 rounded-sm text-[10px] transition-colors"
+                    class="px-2 py-1 rounded-sm text-xs transition-colors"
                     :class="eventsPage === 1 ? 'text-muted-foreground/40 cursor-default' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'"
                     :disabled="eventsPage === 1"
                     @click="eventsGo(eventsPage - 1)"
@@ -1254,12 +1254,12 @@ const eventBadge = (t: string) => {
                   <button
                     v-for="p in Math.min(eventsTotalPages, 5)"
                     :key="'ep-'+p"
-                    class="w-6 h-6 rounded-sm text-[10px] tabular-nums transition-colors"
+                    class="w-6 h-6 rounded-sm text-xs tabular-nums transition-colors"
                     :class="p === eventsPage ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'"
                     @click="eventsGo(p)"
                   >{{ p }}</button>
                   <button
-                    class="px-2 py-1 rounded-sm text-[10px] transition-colors"
+                    class="px-2 py-1 rounded-sm text-xs transition-colors"
                     :class="eventsPage === eventsTotalPages ? 'text-muted-foreground/40 cursor-default' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'"
                     :disabled="eventsPage === eventsTotalPages"
                     @click="eventsGo(eventsPage + 1)"
@@ -1312,11 +1312,11 @@ const eventBadge = (t: string) => {
           <template v-if="!createdToken">
             <div class="space-y-4">
               <div>
-                <label class="type-label block mb-1.5">Name <span class="text-destructive">*</span></label>
+                <label class="type-field-label block mb-1.5">Name <span class="text-destructive">*</span></label>
                 <input v-model="newName" type="text" placeholder="e.g. prod-runner-01" class="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-hidden transition-colors focus:border-ring/40 focus:ring-2 focus:ring-ring/15" @keyup.enter="handleCreate" />
               </div>
               <div>
-                <label class="type-label block mb-1.5">Team / isolation scope <span class="text-destructive">*</span></label>
+                <label class="type-field-label block mb-1.5">Team / isolation scope <span class="text-destructive">*</span></label>
                 <select v-model="newTeamId" class="field-select w-full">
                   <option disabled value="">Choose a team or Shared</option>
                   <option value="shared">Shared — jobs from all teams</option>
@@ -1330,7 +1330,7 @@ const eventBadge = (t: string) => {
                 </p>
               </div>
               <div>
-                <label class="type-label block mb-1.5">Job execution mode</label>
+                <label class="type-field-label block mb-1.5">Job execution mode</label>
                 <select v-model="newExecutionMode" disabled class="field-select w-full">
                   <option value="host">Host (initial mode)</option>
                 </select>
@@ -1339,12 +1339,12 @@ const eventBadge = (t: string) => {
                 </p>
               </div>
               <div>
-                <label class="type-label block mb-1.5">Labels</label>
+                <label class="type-field-label block mb-1.5">Labels</label>
                 <input v-model="newLabels" type="text" placeholder="linux-x64, prod" class="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-hidden transition-colors focus:border-ring/40 focus:ring-2 focus:ring-ring/15" @keyup.enter="handleCreate" />
                 <p class="text-[11px] text-muted-foreground mt-1">Configured in UI only (not in runner.toml). Match pipeline runner.labels.</p>
               </div>
               <div>
-                <label class="type-label block mb-1.5">Max concurrent jobs</label>
+                <label class="type-field-label block mb-1.5">Max concurrent jobs</label>
                 <input
                   v-model.number="newMaxConcurrent"
                   type="number"
@@ -1362,8 +1362,8 @@ const eventBadge = (t: string) => {
                     <span class="font-medium">Clean workspace after each job</span>
                     <span class="block text-muted-foreground mt-0.5 leading-relaxed">
                       Wipes the job workspace directory. Docker containers from
-                      <code class="font-mono text-[10px]">uses: docker</code> already use
-                      <code class="font-mono text-[10px]">--rm</code> and are removed after each step.
+                      <code class="font-mono text-xs">uses: docker</code> already use
+                      <code class="font-mono text-xs">--rm</code> and are removed after each step.
                     </span>
                   </span>
                 </label>
@@ -1379,13 +1379,13 @@ const eventBadge = (t: string) => {
                     <span>
                       Docker
                       <span class="block text-muted-foreground mt-0.5">
-                        <code class="font-mono text-[10px]">docker run --rm</code> — container removed when the step ends.
+                        <code class="font-mono text-xs">docker run --rm</code> — container removed when the step ends.
                       </span>
                     </span>
                   </label>
                 </div>
                 <div>
-                  <label class="type-label block mb-1.5 mt-1">SSH host key policy</label>
+                  <label class="type-field-label block mb-1.5 mt-1">SSH host key policy</label>
                   <select
                     v-model="newSshHostKeyPolicy"
                     class="field-select w-full"

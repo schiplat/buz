@@ -588,7 +588,7 @@ defineExpose({ openCreate, openEdit, close })
               type="button"
               :class="
                 cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
+                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
                   dialogTab === 'editor'
                     ? 'bg-background text-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
@@ -605,7 +605,7 @@ defineExpose({ openCreate, openEdit, close })
                 type="button"
                 :class="
                   cn(
-                    'relative z-20 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
+                    'relative z-20 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
                     dialogTab === 'reference'
                       ? 'bg-background text-foreground'
                       : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
@@ -633,7 +633,7 @@ defineExpose({ openCreate, openEdit, close })
                   aria-hidden="true"
                 />
                 <div class="surface-overlay px-3.5 py-3">
-                  <p class="text-[13px] font-medium text-foreground leading-snug">
+                  <p class="text-sm font-medium text-foreground leading-snug">
                     Start with Quick YAML Reference
                   </p>
                   <p class="mt-1 text-xs text-muted-foreground leading-relaxed">
@@ -663,7 +663,7 @@ defineExpose({ openCreate, openEdit, close })
             :href="marketplaceHref"
             target="_blank"
             rel="noopener noreferrer"
-            class="shrink-0 px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            class="shrink-0 px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Plugin Marketplace
           </a>
@@ -673,7 +673,7 @@ defineExpose({ openCreate, openEdit, close })
         <div class="flex flex-col min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6">
           <div v-show="dialogTab === 'editor'" class="flex flex-col min-h-0">
           <div class="shrink-0 mb-3 space-y-1.5">
-            <label class="type-label block">
+            <label class="type-field-label block">
               Filename <span class="text-destructive">*</span>
             </label>
             <input
@@ -718,7 +718,7 @@ defineExpose({ openCreate, openEdit, close })
             </p>
           </div>
 
-          <label class="type-label block mb-1.5 shrink-0">Pipeline YAML <span class="text-destructive">*</span></label>
+          <label class="type-field-label block mb-1.5 shrink-0">Pipeline YAML <span class="text-destructive">*</span></label>
           <div
             ref="editorShellRef"
             class="relative w-full h-[min(50vh,28rem)] min-h-64 shrink-0 rounded-xl border border-border bg-input overflow-hidden transition-colors focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/15 mb-3"
@@ -1163,7 +1163,7 @@ steps:
               <span
                 :class="
                   cn(
-                    'mt-0.5 shrink-0 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ring-1 ring-inset',
+                    'mt-0.5 shrink-0 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ring-1 ring-inset',
                     severityBadgeClass('error'),
                   )
                 "
@@ -1194,7 +1194,7 @@ steps:
               <span
                 :class="
                   cn(
-                    'mt-0.5 shrink-0 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ring-1 ring-inset',
+                    'mt-0.5 shrink-0 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ring-1 ring-inset',
                     severityBadgeClass('warning'),
                   )
                 "

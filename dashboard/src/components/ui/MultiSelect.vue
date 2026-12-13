@@ -143,7 +143,7 @@ onUnmounted(() => document.removeEventListener('click', onBodyClick))
           </div>
         </div>
 
-        <div class="border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground">
+        <div class="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
           {{ selectedItems.length }} selected
         </div>
       </div>

@@ -85,7 +85,7 @@ onUnmounted(() => {
       <h1 class="text-lg font-semibold tracking-tight">Waiting for access</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         You're signed in as
-        <span class="font-mono text-[13px] text-foreground">{{ auth.username }}</span>,
+        <span class="font-mono text-sm text-foreground">{{ auth.username }}</span>,
         but your account isn't in a team yet.
       </p>
       <p class="mt-2 text-sm text-muted-foreground">

@@ -74,12 +74,12 @@ const idleRing = computed(() => {
           <MinusCircle v-else-if="data.status === 'cancelled'" class="h-4 w-4 text-muted-foreground" />
           <span
             v-else
-            class="inline-flex items-center justify-center h-4 w-4 rounded-lg bg-muted text-[10px] font-bold text-muted-foreground tabular-nums leading-none"
+            class="inline-flex items-center justify-center h-4 w-4 rounded-lg bg-muted text-xs font-bold text-muted-foreground tabular-nums leading-none"
           >{{ String(data.stepIndex + 1).padStart(2, '0') }}</span>
         </div>
         <div class="min-w-0 flex-1 overflow-hidden">
           <div class="text-sm font-semibold text-foreground leading-snug truncate">{{ data.name }}</div>
-          <span class="text-[10px] text-muted-foreground/70 uppercase tracking-wider mt-0.5 block truncate">{{ data.execType }}</span>
+          <span class="text-[11px] text-muted-foreground/80 uppercase tracking-wider mt-0.5 block truncate">{{ data.execType }}</span>
         </div>
       </div>
 

@@ -15,7 +15,7 @@ function goBack() {
 
 <template>
   <div class="flex min-h-[60vh] flex-col items-center justify-center text-center">
-    <p class="text-6xl font-semibold tracking-tight text-muted-foreground/40">404</p>
+    <p class="text-6xl font-semibold tracking-tight text-muted-foreground/40">404</p><!-- type-scale:ok display numeral, not text -->
     <h1 class="mt-4 text-xl font-semibold">Page not found</h1>
     <p class="mt-2 max-w-md text-sm text-muted-foreground">
       The page you are looking for does not exist or has moved.

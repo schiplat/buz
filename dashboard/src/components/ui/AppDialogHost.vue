@@ -87,11 +87,11 @@ function onCancel() {
         class="surface-modal relative z-10 w-full max-w-md mx-4 p-6"
         @click.stop
       >
-        <h3 class="text-[15px] font-semibold mb-2">{{ dialog.title }}</h3>
+        <h3 class="text-base font-semibold mb-2">{{ dialog.title }}</h3>
         <p class="text-sm text-muted-foreground whitespace-pre-wrap">{{ dialog.message }}</p>
 
         <div v-if="dialog.kind === 'prompt'" class="mt-4">
-          <label class="block text-[12px] font-medium mb-1">
+          <label class="type-field-label block mb-1">
             {{ dialog.label }}
             <span v-if="dialog.required" class="text-destructive">*</span>
           </label>

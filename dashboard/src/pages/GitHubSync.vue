@@ -380,7 +380,7 @@ onMounted(loadAll)
           <p class="text-sm">No connections yet</p>
         </div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-5 py-2.5">
@@ -407,7 +407,7 @@ onMounted(loadAll)
               <tr v-for="c in connPageItems" :key="c.id" class="hover:bg-muted/40 transition-colors">
                 <td class="px-5 py-3">
                   <span
-                    class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                     :title="c.name"
                   >{{ c.name }}</span>
                 </td>
@@ -420,11 +420,11 @@ onMounted(loadAll)
                   <template v-if="connAutoFetch(c).badge != null">
                     <span class="inline-flex items-center rounded-lg bg-info/10 px-1.5 py-0.5 text-[11px] font-medium text-info dark:text-info">{{ connAutoFetch(c).badge }}</span>
                     <span
-                      class="text-[10px] ml-1"
+                      class="text-xs ml-1"
                       :class="connAutoFetch(c).warn ? 'text-warning dark:text-warning' : 'text-muted-foreground'"
                     >{{ connAutoFetch(c).detail }}</span>
                   </template>
-                  <span v-else class="text-[10px] text-muted-foreground/60">Off</span>
+                  <span v-else class="text-xs text-muted-foreground/60">Off</span>
                 </td>
                 <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatLocalDateTime(c.updated_at) }}</td>
                 <td class="px-5 py-3 text-right whitespace-nowrap">
@@ -471,7 +471,7 @@ onMounted(loadAll)
           </p>
         </div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-5 py-2.5">
@@ -497,7 +497,7 @@ onMounted(loadAll)
                     :href="r.url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium leading-snug text-foreground/90 hover:text-primary transition-colors break-all"
+                    class="inline-flex items-center gap-1.5 font-mono text-xs font-medium leading-snug text-foreground/90 hover:text-primary transition-colors break-all"
                     :title="`Open ${r.owner}/${r.repo} on GitHub`"
                   >
                     {{ r.owner }}/{{ r.repo }}
@@ -510,7 +510,7 @@ onMounted(loadAll)
                       v-for="b in r.binds"
                       :key="b.id"
                       :title="repoBindTitle(b)"
-                      class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-mono text-[10px] font-medium"
+                      class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-mono text-xs font-medium"
                       :class="repoBindChipClass(b)"
                     >
                       <span class="font-sans font-semibold opacity-70">{{ b.kind === 'secret' ? 'S' : 'V' }}</span>
@@ -546,10 +546,10 @@ onMounted(loadAll)
       <div v-if="showConnDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showConnDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">{{ editingConn ? 'Edit Connection' : 'New Connection' }}</h3>
+          <h3 class="text-base font-semibold mb-5">{{ editingConn ? 'Edit Connection' : 'New Connection' }}</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input
                 v-model="connName"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
@@ -557,16 +557,16 @@ onMounted(loadAll)
               />
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">API Base URL</label>
+              <label class="type-field-label block mb-1">API Base URL</label>
               <input
                 v-model="connBaseUrl"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
                 placeholder="https://api.github.com"
               />
-              <p class="text-[10px] text-muted-foreground mt-1">Defaults to api.github.com; change for GitHub Enterprise.</p>
+              <p class="text-xs text-muted-foreground mt-1">Defaults to api.github.com; change for GitHub Enterprise.</p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">
+              <label class="type-field-label block mb-1">
                 Token <span class="text-destructive">*</span>
                 <span v-if="editingConn" class="text-muted-foreground font-normal ml-1">(leave empty to keep current)</span>
               </label>
@@ -577,25 +577,25 @@ onMounted(loadAll)
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
                 placeholder="ghp_… or github_pat_…"
               />
-              <p class="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+              <p class="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Needs repo access + <strong>Actions</strong> read/write (fine-grained) or
-                <code class="mono-chip text-[10px]">repo</code> scope. Encrypted at rest, never returned.
+                <code class="mono-chip text-xs">repo</code> scope. Encrypted at rest, never returned.
               </p>
             </div>
             <div class="surface-inset p-3 space-y-3">
               <p class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Auto-fetch (optional)</p>
               <div>
-                <label class="block text-[12px] font-medium text-foreground mb-1">Fetch Owners</label>
+                <label class="type-field-label block mb-1">Fetch Owners</label>
                 <textarea
                   v-model="connFetchOwners"
                   rows="2"
                   class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30 resize-none"
                   placeholder="org1, org2 — comma or newline separated"
                 />
-                <p class="text-[10px] text-muted-foreground mt-1">Owners pulled on the interval below; leave empty to disable. Auto-fetch only runs when both an interval and at least one owner are set.</p>
+                <p class="text-xs text-muted-foreground mt-1">Owners pulled on the interval below; leave empty to disable. Auto-fetch only runs when both an interval and at least one owner are set.</p>
               </div>
               <div>
-                <label class="block text-[12px] font-medium text-foreground mb-1">Fetch Interval (minutes)</label>
+                <label class="type-field-label block mb-1">Fetch Interval (minutes)</label>
                 <input
                   v-model="connFetchIntervalInput"
                   type="number"
@@ -603,7 +603,7 @@ onMounted(loadAll)
                   class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
                   placeholder="e.g. 30"
                 />
-                <p class="text-[10px] text-muted-foreground mt-1">Poll GitHub every N minutes; empty disables auto-fetch. Requires at least one Fetch Owner to take effect.</p>
+                <p class="text-xs text-muted-foreground mt-1">Poll GitHub every N minutes; empty disables auto-fetch. Requires at least one Fetch Owner to take effect.</p>
               </div>
             </div>
           </div>
@@ -620,10 +620,10 @@ onMounted(loadAll)
       <div v-if="showRepoDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showRepoDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">{{ editingRepo ? 'Edit Repo' : 'Register Repo' }}</h3>
+          <h3 class="text-base font-semibold mb-5">{{ editingRepo ? 'Edit Repo' : 'Register Repo' }}</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Connection <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Connection <span class="text-destructive">*</span></label>
               <select
                 v-model="repoConnId"
                 :disabled="!!editingRepo"
@@ -632,10 +632,10 @@ onMounted(loadAll)
                 <option disabled value="">Select a connection…</option>
                 <option v-for="c in connections" :key="c.id" :value="c.id">{{ c.name }}</option>
               </select>
-              <p v-if="connections.length === 0" class="text-[10px] text-destructive mt-1">Create a connection first.</p>
+              <p v-if="connections.length === 0" class="text-xs text-destructive mt-1">Create a connection first.</p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Owner <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Owner <span class="text-destructive">*</span></label>
               <input
                 v-model="repoOwner"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
@@ -643,7 +643,7 @@ onMounted(loadAll)
               />
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Repo <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Repo <span class="text-destructive">*</span></label>
               <input
                 v-model="repoName"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
@@ -664,10 +664,10 @@ onMounted(loadAll)
       <div v-if="showFetchDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showFetchDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">Fetch Repositories</h3>
+          <h3 class="text-base font-semibold mb-5">Fetch Repositories</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Connection <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Connection <span class="text-destructive">*</span></label>
               <select
                 v-model="fetchConnId"
                 class="field-select w-full"
@@ -676,13 +676,13 @@ onMounted(loadAll)
               </select>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Owner (org or user) <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Owner (org or user) <span class="text-destructive">*</span></label>
               <input
                 v-model="fetchOwner"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
                 placeholder="my-org"
               />
-              <p class="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+              <p class="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Imports repos the token can see (org first, user fallback). Existing repos are kept.
               </p>
             </div>
@@ -706,10 +706,10 @@ onMounted(loadAll)
       <div v-if="showTestDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showTestDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">Test Connection</h3>
+          <h3 class="text-base font-semibold mb-5">Test Connection</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Connection <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Connection <span class="text-destructive">*</span></label>
               <select
                 v-model="testConnId"
                 class="field-select w-full"
@@ -718,16 +718,16 @@ onMounted(loadAll)
               </select>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Owner</label>
+              <label class="type-field-label block mb-1">Owner</label>
               <input
                 v-model="testOwner"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
                 placeholder="my-org"
               />
-              <p class="text-[10px] text-muted-foreground mt-1">Optional — leave empty to just validate the token.</p>
+              <p class="text-xs text-muted-foreground mt-1">Optional — leave empty to just validate the token.</p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Repo</label>
+              <label class="type-field-label block mb-1">Repo</label>
               <input
                 v-model="testRepo"
                 class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"

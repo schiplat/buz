@@ -210,7 +210,7 @@ onMounted(load)
           v-model="searchQuery"
           type="text"
           placeholder="Search resource, action, actor…"
-          class="w-full max-w-56 rounded-xl border border-border bg-background px-3 py-1.5 text-[13px] outline-hidden transition-colors focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
+          class="w-full max-w-56 rounded-xl border border-border bg-background px-3 py-1.5 text-sm outline-hidden transition-colors focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         <select
           v-model="filterAction"
@@ -230,18 +230,18 @@ onMounted(load)
           v-model="filterActor"
           type="text"
           placeholder="Actor…"
-          class="w-36 rounded-xl border border-border bg-background px-3 py-1.5 text-[13px] outline-hidden transition-colors focus-visible:border-foreground/35"
+          class="w-36 rounded-xl border border-border bg-background px-3 py-1.5 text-sm outline-hidden transition-colors focus-visible:border-foreground/35"
         />
         <input
           v-model="filterFrom"
           type="datetime-local"
-          class="rounded-xl border border-border bg-background px-3 py-1.5 text-[13px] outline-hidden transition-colors focus-visible:border-foreground/35"
+          class="rounded-xl border border-border bg-background px-3 py-1.5 text-sm outline-hidden transition-colors focus-visible:border-foreground/35"
           title="From"
         />
         <input
           v-model="filterTo"
           type="datetime-local"
-          class="rounded-xl border border-border bg-background px-3 py-1.5 text-[13px] outline-hidden transition-colors focus-visible:border-foreground/35"
+          class="rounded-xl border border-border bg-background px-3 py-1.5 text-sm outline-hidden transition-colors focus-visible:border-foreground/35"
           title="To"
         />
       </div>
@@ -275,11 +275,11 @@ onMounted(load)
                   {{ formatTime(row.created_at) }}
                 </td>
                 <td class="whitespace-nowrap">
-                  <span class="font-mono text-[12px] font-medium leading-snug text-foreground/90">{{ row.actor_username || '—' }}</span>
+                  <span class="font-mono text-xs font-medium leading-snug text-foreground/90">{{ row.actor_username || '—' }}</span>
                 </td>
                 <td>
                   <div
-                    class="text-[13px] leading-snug"
+                    class="text-sm leading-snug"
                     :title="row.action"
                   >
                     <template v-for="a in [splitAction(row.action)]" :key="`${row.id}-action`">
@@ -289,7 +289,7 @@ onMounted(load)
                 </td>
                 <td>
                   <div
-                    class="font-mono text-[12px] font-medium leading-snug text-foreground/90 truncate max-w-[18rem]"
+                    class="font-mono text-xs font-medium leading-snug text-foreground/90 truncate max-w-[18rem]"
                     :title="row.resource_name || row.resource_id || undefined"
                   >
                     {{ row.resource_name || row.resource_id || '—' }}
@@ -354,28 +354,28 @@ onMounted(load)
           <div v-if="active" class="px-6 py-5 space-y-5">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <div class="type-label mb-1">Resource</div>
+                <div class="type-field-label mb-1">Resource</div>
                 <div class="text-sm font-medium">{{ active.resource_name || '—' }}</div>
                 <div class="type-meta mt-0.5 break-all">
                   {{ active.resource_type || '—' }}<template v-if="active.resource_id"> · {{ active.resource_id }}</template>
                 </div>
               </div>
               <div>
-                <div class="type-label mb-1">Team</div>
+                <div class="type-field-label mb-1">Team</div>
                 <div class="text-sm break-all">{{ active.team_id || '—' }}</div>
               </div>
             </div>
 
             <div>
-              <div class="type-label mb-2">Before</div>
+              <div class="type-field-label mb-2">Before</div>
               <pre class="surface-inset p-3 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">{{ formatAuditJson(active.before) }}</pre>
             </div>
             <div>
-              <div class="type-label mb-2">After</div>
+              <div class="type-field-label mb-2">After</div>
               <pre class="surface-inset p-3 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">{{ formatAuditJson(active.after) }}</pre>
             </div>
             <div v-if="active.meta != null">
-              <div class="type-label mb-2">Meta</div>
+              <div class="type-field-label mb-2">Meta</div>
               <pre class="surface-inset p-3 text-xs font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap break-all">{{ formatAuditJson(active.meta) }}</pre>
             </div>
           </div>

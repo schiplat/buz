@@ -1432,7 +1432,7 @@ async function rotateToken(host: SandboxHost) {
   <div class="space-y-4">
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <p class="type-meta max-w-3xl">
-        Enrolled buz-sandboxd instances, one per <code class="mono-chip text-[10px]">host_id/instance_id</code>. Click a host to manage its config document (which resource profiles it offers) and its per-host access whitelist. Enrolling issues the one-time token sandboxd needs to fetch its document from this Manager.
+        Enrolled buz-sandboxd instances, one per <code class="mono-chip text-xs">host_id/instance_id</code>. Click a host to manage its config document (which resource profiles it offers) and its per-host access whitelist. Enrolling issues the one-time token sandboxd needs to fetch its document from this Manager.
       </p>
       <div class="flex items-center gap-2">
         <UiButton size="sm" variant="ghost" :loading="loading" @click="load">
@@ -1452,7 +1452,7 @@ async function rotateToken(host: SandboxHost) {
             class="flex items-center gap-2 disabled:opacity-60"
             @click="toggleApprovals"
           >
-            <span class="text-[11.5px] font-medium">Require approvals</span>
+            <span class="text-xs font-medium">Require approvals</span>
             <span
               class="relative inline-block h-4 w-7 rounded-lg transition-colors"
               :class="approvalsRequired ? 'bg-success' : 'bg-muted-foreground/30'"
@@ -1483,17 +1483,17 @@ async function rotateToken(host: SandboxHost) {
     <div>
       <div class="flex items-end justify-between gap-3">
         <div>
-          <h2 class="text-[13px] font-semibold tracking-tight">Fleet policy · Profile grants</h2>
-          <p class="mt-0.5 text-[10.5px] text-muted-foreground">
+          <h2 class="text-sm font-semibold tracking-tight">Fleet policy · Profile grants</h2>
+          <p class="mt-0.5 text-xs text-muted-foreground">
             Which teams may request each non-default profile, fleet-wide — <code class="mono">default</code> is implicit for every team.
           </p>
         </div>
-        <span class="pb-0.5 text-[10px] tabular-nums text-muted-foreground">{{ grants.length }} grants · {{ grantTeamRows.length }} teams</span>
+        <span class="pb-0.5 text-xs tabular-nums text-muted-foreground">{{ grants.length }} grants · {{ grantTeamRows.length }} teams</span>
       </div>
       <div class="mt-2 surface-card overflow-hidden">
         <div class="data-table-scroll">
           <div class="min-w-[560px]">
-            <div class="grid grid-cols-[190px_minmax(0,1fr)_120px] gap-2 border-b border-border/40 px-5 py-2 text-[9.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
+            <div class="grid grid-cols-[190px_minmax(0,1fr)_120px] gap-2 border-b border-border/40 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
               <span>Team</span>
               <span>Granted profiles</span>
               <span></span>
@@ -1503,11 +1503,11 @@ async function rotateToken(host: SandboxHost) {
                 <div class="grid grid-cols-[190px_minmax(0,1fr)_120px] items-center gap-2">
                   <div class="flex min-w-0 items-center gap-2">
                     <span
-                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-lg text-[10px] font-medium"
+                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-lg text-xs font-medium"
                       :style="{ background: teamTint(team.id) + '22', color: teamTint(team.id) }"
                       aria-hidden="true"
                     >{{ team.name.charAt(0).toUpperCase() }}</span>
-                    <span class="truncate text-[12.5px] font-medium">{{ team.name }}</span>
+                    <span class="truncate text-sm font-medium">{{ team.name }}</span>
                   </div>
                   <div
                     class="flex min-w-0 items-center gap-1.5"
@@ -1533,7 +1533,7 @@ async function rotateToken(host: SandboxHost) {
                     <button
                       v-if="teamGrants(team.id).length > CHIP_PREVIEW"
                       type="button"
-                      class="shrink-0 rounded-lg border border-dashed border-border px-2.5 py-0.5 text-[10.5px] text-muted-foreground transition-colors hover:border-muted-foreground/60 hover:text-foreground"
+                      class="shrink-0 rounded-lg border border-dashed border-border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:border-muted-foreground/60 hover:text-foreground"
                       :title="expandedGrantTeams.has(team.id) ? 'Collapse' : 'Show all profiles'"
                       @click="toggleGrantsExpanded(team.id)"
                     >{{ expandedGrantTeams.has(team.id) ? 'less' : `+${teamGrants(team.id).length - CHIP_PREVIEW} more` }}</button>
@@ -1571,7 +1571,7 @@ async function rotateToken(host: SandboxHost) {
                         class="w-full rounded-xl border border-border bg-background py-1 pl-7 pr-2 text-[11px] outline-hidden focus-visible:border-foreground/35"
                       />
                     </div>
-                    <span class="text-[10px] text-muted-foreground">pick any number — one action grants all</span>
+                    <span class="text-xs text-muted-foreground">pick any number — one action grants all</span>
                   </div>
                   <div v-if="grantPanelChoices.length" class="max-h-52 space-y-px overflow-y-auto">
                     <label
@@ -1588,16 +1588,16 @@ async function rotateToken(host: SandboxHost) {
                         :aria-label="`Grant ${name} to ${team.name}`"
                         @change="togglePanelPending(name)"
                       />
-                      <span class="min-w-0 flex-1 truncate font-mono text-[11.5px] font-medium">{{ name }}</span>
+                      <span class="min-w-0 flex-1 truncate font-mono text-xs font-medium">{{ name }}</span>
                       <span
                         v-if="isTeamGranted(team.id, name)"
-                        class="shrink-0 rounded bg-muted px-1 py-px text-[9px] text-muted-foreground"
+                        class="shrink-0 rounded bg-muted px-1 py-px text-xs text-muted-foreground"
                       >granted</span>
                       <span class="flex shrink-0 flex-wrap gap-0.5">
                         <span
                           v-for="h in offeredByFor(name)"
                           :key="h"
-                          class="rounded-lg bg-success/10 px-1.5 py-px font-mono text-[9.5px] leading-snug text-success dark:text-success"
+                          class="rounded-lg bg-success/10 px-1.5 py-px font-mono text-xs leading-snug text-success dark:text-success"
                         >{{ h }}</span>
                       </span>
                     </label>
@@ -1610,7 +1610,7 @@ async function rotateToken(host: SandboxHost) {
                       :disabled="!grantPanelPending.size"
                       @click="applyPanelGrants"
                     >Grant{{ grantPanelPending.size ? ` (${grantPanelPending.size})` : '' }}</UiButton>
-                    <p v-if="grantError" class="text-[10px] text-destructive">{{ grantError }}</p>
+                    <p v-if="grantError" class="text-xs text-destructive">{{ grantError }}</p>
                   </div>
                 </div>
               </div>
@@ -1627,7 +1627,7 @@ async function rotateToken(host: SandboxHost) {
                   <option value="" disabled>Pick a team…</option>
                   <option v-for="t in unboundTeams" :key="t.id" :value="t.id">{{ t.name }}</option>
                 </select>
-                <span v-if="!unboundTeams.length" class="text-[10.5px] text-muted-foreground/60">every team already holds bindings</span>
+                <span v-if="!unboundTeams.length" class="text-xs text-muted-foreground/60">every team already holds bindings</span>
               </div>
             </div>
           </div>
@@ -1643,32 +1643,32 @@ async function rotateToken(host: SandboxHost) {
         <div class="inline-flex rounded-lg bg-muted p-0.5">
           <button
             type="button"
-            class="rounded-md px-3 py-1 text-[11.5px] font-medium"
+            class="rounded-md px-3 py-1 text-xs font-medium"
             :class="approvalsTab === 'pending' ? 'bg-muted text-foreground' : 'text-muted-foreground'"
             @click="approvalsTab = 'pending'"
-          >Pending <span class="mono text-[10px]">{{ changes.length }}</span></button>
+          >Pending <span class="mono text-xs">{{ changes.length }}</span></button>
           <button
             type="button"
-            class="rounded-md px-3 py-1 text-[11.5px] font-medium"
+            class="rounded-md px-3 py-1 text-xs font-medium"
             :class="approvalsTab === 'history' ? 'bg-muted text-foreground' : 'text-muted-foreground'"
             @click="switchHistory"
-          >History <span class="mono text-[10px]">{{ historyTotal }}</span></button>
+          >History <span class="mono text-xs">{{ historyTotal }}</span></button>
         </div>
       </div>
 
       <p v-if="grantsPendingHint" class="notice-warning px-3 py-2 text-[11px] text-warning dark:text-warning">{{ grantsPendingHint }}</p>
 
       <div class="space-y-0.5">
-        <p v-if="approvalsTab === 'pending' && !changes.length" class="rounded-lg px-2 py-3 text-[11.5px] text-muted-foreground">Queue is clear — new grant/revoke requests will appear here for approval</p>
-        <p v-if="approvalsTab === 'history' && !historyRows.length" class="rounded-lg px-2 py-3 text-[11.5px] text-muted-foreground">No decided records yet</p>
+        <p v-if="approvalsTab === 'pending' && !changes.length" class="rounded-lg px-2 py-3 text-xs text-muted-foreground">Queue is clear — new grant/revoke requests will appear here for approval</p>
+        <p v-if="approvalsTab === 'history' && !historyRows.length" class="rounded-lg px-2 py-3 text-xs text-muted-foreground">No decided records yet</p>
 
         <div
           v-for="(change, i) in approvalsTab === 'pending' ? changes : []"
           :key="'p-' + change.id"
-          class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-muted/40 text-[11.5px]"
+          class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-muted/40 text-xs"
         >
           <span
-            class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-medium"
+            class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-lg font-mono text-xs font-medium"
             :class="change.instance_id === 'grant' ? 'bg-success/10 text-success dark:text-success' : 'bg-destructive/10 text-destructive dark:text-destructive'"
           >{{ i + 1 }}</span>
           <div class="min-w-0 flex-1">
@@ -1696,9 +1696,9 @@ async function rotateToken(host: SandboxHost) {
         <div
           v-for="h in approvalsTab === 'history' ? historyRows : []"
           :key="'h-' + h.id"
-          class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[11.5px]"
+          class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs"
         >
-          <span class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-[10px] text-muted-foreground">·</span>
+          <span class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-xs text-muted-foreground">·</span>
           <div class="min-w-0 flex-1">
             <span v-if="h.host_id === 'resource-grants'" class="inline-flex items-center gap-1.5 flex-wrap">
               <span class="font-medium" :class="changeGrantInfo(h).granted ? 'text-success dark:text-success' : 'text-destructive dark:text-destructive'">{{ h.instance_id === 'grant' ? 'Grant' : 'Revoke' }}</span>
@@ -1712,7 +1712,7 @@ async function rotateToken(host: SandboxHost) {
             </span>
             <span v-if="h.decision_comment" class="text-muted-foreground">“{{ h.decision_comment }}”</span>
           </div>
-          <span class="inline-flex shrink-0 items-center rounded px-1.5 text-[10px] font-medium uppercase tracking-wide" :class="h.status === 'approved' ? 'bg-success/10 text-success dark:text-success' : 'bg-destructive/10 text-destructive dark:text-destructive'">{{ h.status }}</span>
+          <span class="inline-flex shrink-0 items-center rounded px-1.5 text-[11px] font-medium uppercase tracking-wide" :class="h.status === 'approved' ? 'bg-success/10 text-success dark:text-success' : 'bg-destructive/10 text-destructive dark:text-destructive'">{{ h.status }}</span>
           <span class="shrink-0 text-muted-foreground">by {{ h.requested_by }} · decided by {{ h.approved_by || '—' }} · {{ formatDateTime(h.decided_at || h.created_at) }}</span>
         </div>
 
@@ -1742,7 +1742,7 @@ async function rotateToken(host: SandboxHost) {
             <span class="h-px flex-1 bg-border/50"></span>
             <UiButton size="sm" @click="openEnroll"><Plus class="h-4 w-4" /> Enroll host</UiButton>
           </div>
-          <p class="mt-0.5 text-[10.5px] text-muted-foreground">buz-sandboxd instances by host — each offers the platform catalog unless overridden.</p>
+          <p class="mt-0.5 text-xs text-muted-foreground">buz-sandboxd instances by host — each offers the platform catalog unless overridden.</p>
         </div>
         <div v-if="loading" class="surface-card p-8 text-center type-meta">Loading…</div>
         <div v-else-if="hosts.length === 0" class="surface-card p-16 text-center text-muted-foreground">
@@ -1828,7 +1828,7 @@ async function rotateToken(host: SandboxHost) {
             </h3>
             <div class="flex items-center gap-2 shrink-0">
               <span
-                class="inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium uppercase tracking-wide"
+                class="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide"
                 :class="detailHost.pushed ? 'bg-success/10 text-success dark:text-success' : 'bg-warning/10 text-warning'"
                 :title="detailHost.pushed
                   ? `Applied version ${detailHost.applied_version}${detailHost.applied_at ? ` on ${formatDateTime(detailHost.applied_at)}` : ''}`
@@ -1847,7 +1847,7 @@ async function rotateToken(host: SandboxHost) {
           </div>
           <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span
-              class="inline-flex items-baseline gap-1.5 rounded-lg px-2 py-0.5 text-[10.5px] tabular-nums"
+              class="inline-flex items-baseline gap-1.5 rounded-lg px-2 py-0.5 text-xs tabular-nums"
               :class="detailHost.pushed ? 'bg-muted/40' : 'bg-warning/10 text-warning'"
               :title="detailHost.pushed
                 ? `Applied version ${detailHost.applied_version}${detailHost.applied_at ? ` on ${formatDateTime(detailHost.applied_at)}` : ''}`
@@ -1857,7 +1857,7 @@ async function rotateToken(host: SandboxHost) {
               <span class="font-medium">v{{ detailHost.applied_version }} / v{{ detailHost.desired_version }}</span>
             </span>
             <span
-              class="inline-flex items-baseline gap-1.5 rounded-lg bg-muted/40 px-2 py-0.5 text-[10.5px] tabular-nums"
+              class="inline-flex items-baseline gap-1.5 rounded-lg bg-muted/40 px-2 py-0.5 text-xs tabular-nums"
               :title="detailHost.last_fetch_at ? `Last config fetch ${formatDateTime(detailHost.last_fetch_at)}` : 'sandboxd has never fetched config from this Manager'"
             >
               <span class="text-muted-foreground">last fetch</span>
@@ -1869,10 +1869,10 @@ async function rotateToken(host: SandboxHost) {
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <!-- ── capacity: the host's slot budget ── -->
           <section class="space-y-2">
-            <h4 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Capacity</h4>
+            <h4 class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Capacity</h4>
             <div class="rounded-xl border border-border/40 p-3">
               <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <span class="text-[12px] font-medium">Slot budget</span>
+                <span class="text-xs font-medium">Slot budget</span>
                 <input
                   v-model.number="budgetDraft"
                   type="number"
@@ -1884,9 +1884,9 @@ async function rotateToken(host: SandboxHost) {
                 <span class="text-[11px] text-muted-foreground">slots</span>
                 <span
                   v-if="normalizedBudget()"
-                  class="rounded-lg bg-success/10 px-1.5 py-px text-[9.5px] text-success dark:text-success"
+                  class="rounded-lg bg-success/10 px-1.5 py-px text-xs text-success dark:text-success"
                 >set on this host</span>
-                <span v-else class="rounded bg-muted px-1.5 py-px text-[9.5px] text-muted-foreground">
+                <span v-else class="rounded bg-muted px-1.5 py-px text-xs text-muted-foreground">
                   inherits platform default · {{ platformDefaultSlots || 'unlimited' }}
                 </span>
                 <span class="ml-auto flex items-center gap-1.5">
@@ -1899,18 +1899,18 @@ async function rotateToken(host: SandboxHost) {
                   <UiButton v-if="budgetDirty" size="sm" :loading="savingBudget" @click="saveBudget">Save</UiButton>
                 </span>
               </div>
-              <p class="mt-1.5 text-[10px] leading-relaxed text-muted-foreground/60">
+              <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground/60">
                 Running jobs deduct their profile's <code class="mono">slots</code> here — <span class="font-mono">8</span> fits 8 small or 2 large jobs. <span class="font-mono">0</span> = platform default ({{ platformDefaultSlots || 'unlimited' }}) · effective immediately.
               </p>
             </div>
           </section>
 
           <!-- ── desired configuration ── -->
-          <h4 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Desired configuration</h4>
+          <h4 class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Desired configuration</h4>
 
           <div class="space-y-3 rounded-xl border border-border/40 p-4">
             <div class="flex items-baseline justify-between gap-2">
-              <h5 class="text-[13px] font-semibold">Job sizes <span class="text-[11px] font-normal text-muted-foreground">(resource profiles)</span></h5>
+              <h5 class="text-sm font-semibold">Job sizes <span class="text-[11px] font-normal text-muted-foreground">(resource profiles)</span></h5>
               <button
                 type="button"
                 class="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
@@ -1923,7 +1923,7 @@ async function rotateToken(host: SandboxHost) {
             <template v-if="!showRawJson">
               <div class="space-y-2">
                   <p class="type-meta">
-                    Cards are what this host serves; the catalog (a standard ladder ships by default; <code class="mono-chip text-[10px]">default</code> and <code class="mono-chip text-[10px]">small</code> are fixed, the rest editable) lives in <button type="button" class="text-primary underline underline-offset-2" @click="openDefaultsDialog">Platform defaults</button>. Exclusions are per-machine — manage them below.
+                    Cards are what this host serves; the catalog (a standard ladder ships by default; <code class="mono-chip text-xs">default</code> and <code class="mono-chip text-xs">small</code> are fixed, the rest editable) lives in <button type="button" class="text-primary underline underline-offset-2" @click="openDefaultsDialog">Platform defaults</button>. Exclusions are per-machine — manage them below.
                   </p>
                   <div class="flex flex-wrap gap-2.5">
                     <!-- host-defined rows first: they override/diverge from the catalog -->
@@ -1937,12 +1937,12 @@ async function rotateToken(host: SandboxHost) {
                       @click="dropLegacyRow(row)"
                       @keydown.enter.prevent="dropLegacyRow(row)"
                     >
-                      <span class="flex items-center gap-1.5 text-[12px] font-semibold">
+                      <span class="flex items-center gap-1.5 text-xs font-semibold">
                         {{ row.name }}
-                        <span class="rounded-lg bg-warning/10 px-1.5 py-px text-[8.5px] font-medium text-warning">host-defined</span>
+                        <span class="rounded-lg bg-warning/10 px-1.5 py-px text-xs font-medium text-warning">host-defined</span>
                       </span>
-                      <span class="mt-0.5 block font-mono text-[9.5px] text-muted-foreground">{{ specLine(row) }}</span>
-                      <span class="mt-1 block text-[9.5px] text-muted-foreground/70">click to drop the host definition</span>
+                      <span class="mt-0.5 block font-mono text-xs text-muted-foreground">{{ specLine(row) }}</span>
+                      <span class="mt-1 block text-xs text-muted-foreground/70">click to drop the host definition</span>
                     </div>
                     <!-- offered catalog profiles: solid card + check = on; click excludes -->
                     <div
@@ -1955,24 +1955,24 @@ async function rotateToken(host: SandboxHost) {
                       @click="toggleCatalogSize(name)"
                       @keydown.enter.prevent="toggleCatalogSize(name)"
                     >
-                  <span class="flex items-center gap-1.5 text-[12px] font-semibold">
+                  <span class="flex items-center gap-1.5 text-xs font-semibold">
                     <Check class="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
                     {{ name }}
                     <span
-                      class="rounded px-1 py-px text-[8.5px] font-medium"
+                      class="rounded px-1 py-px text-xs font-medium"
                       :class="sizeGrantLabel(name).granted ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'"
                     >{{ sizeGrantLabel(name).text }}</span>
                   </span>
                   <span
                     v-if="name === defaultAliasName"
-                    class="mt-0.5 inline-flex items-center rounded bg-primary/10 px-1 py-px text-[8.5px] font-medium text-primary"
+                    class="mt-0.5 inline-flex items-center rounded bg-primary/10 px-1 py-px text-xs font-medium text-primary"
                     title="'default' shares this envelope — jobs without runner.resources run here"
                   >default</span>
-                  <span class="mt-0.5 block font-mono text-[9.5px] text-muted-foreground">{{ specLine(catalogSizeRow(name)) }}</span>
-                      <span class="mt-1 block text-[9.5px] text-muted-foreground/70">{{ sizeGrantLabel(name).granted ? `grant: ${sizeGrantLabel(name).text}` : 'no team may request it yet' }}</span>
+                  <span class="mt-0.5 block font-mono text-xs text-muted-foreground">{{ specLine(catalogSizeRow(name)) }}</span>
+                      <span class="mt-1 block text-xs text-muted-foreground/70">{{ sizeGrantLabel(name).granted ? `grant: ${sizeGrantLabel(name).text}` : 'no team may request it yet' }}</span>
                     </div>
                   </div>
-                  <p v-if="!offeredCatalogSizes.length && !formProfiles.length" class="text-[10px] leading-relaxed text-warning">
+                  <p v-if="!offeredCatalogSizes.length && !formProfiles.length" class="text-xs leading-relaxed text-warning">
                     This host excludes every catalog entry — only the <code class="mono">default</code> fallback applies to jobs here. Re-offer entries under <strong>Manage catalog profiles</strong>.
                   </p>
                   <!-- catalog exclusions: the exception list lives behind one manage entry -->
@@ -1997,18 +1997,18 @@ async function rotateToken(host: SandboxHost) {
                           @change="toggleCatalogSize(name)"
                         />
                         <span class="min-w-0 flex-1">
-                          <span class="flex items-center gap-1.5 text-[12px] font-medium">
+                          <span class="flex items-center gap-1.5 text-xs font-medium">
                             {{ name }}
                             <span
-                              class="rounded px-1 py-px text-[8.5px] font-medium"
+                              class="rounded px-1 py-px text-xs font-medium"
                               :class="sizeGrantLabel(name).granted ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'"
                             >{{ sizeGrantLabel(name).text }}</span>
                           </span>
                           <span
                             v-if="name === defaultAliasName"
-                            class="mt-0.5 inline-flex items-center rounded bg-primary/10 px-1 py-px text-[8.5px] font-medium text-primary"
+                            class="mt-0.5 inline-flex items-center rounded bg-primary/10 px-1 py-px text-xs font-medium text-primary"
                           >default</span>
-                          <span class="block font-mono text-[9.5px] text-muted-foreground">{{ specLine(catalogSizeRow(name)) }}</span>
+                          <span class="block font-mono text-xs text-muted-foreground">{{ specLine(catalogSizeRow(name)) }}</span>
                         </span>
                       </label>
                     </div>
@@ -2017,10 +2017,10 @@ async function rotateToken(host: SandboxHost) {
 
                 <!-- footnotes: grouped, separated from the editable surface -->
                 <div class="space-y-1 border-t border-border/40 pt-2.5">
-                  <p v-if="fallbackSize" class="text-[10px] leading-relaxed text-muted-foreground">
+                  <p v-if="fallbackSize" class="text-xs leading-relaxed text-muted-foreground">
                     Fallback envelope <code class="mono">default</code><template v-if="defaultAliasName"> (= <code class="mono">{{ defaultAliasName }}</code>)</template> — <span class="font-mono">{{ specLine(fallbackSize) }}</span> — runs implicitly for every job without <code class="mono">runner.resources</code>; every team may use it.
                   </p>
-                  <p class="text-[10px] leading-relaxed text-muted-foreground">
+                  <p class="text-xs leading-relaxed text-muted-foreground">
                     “no grant” = the profile is offered here but no team may request it — grant it under <strong>Profile grants</strong> on the page above. Disk is a fixed tmpfs and GPU passthrough is not yet supported — those follow platform evolution.
                   </p>
                 </div>
@@ -2042,14 +2042,14 @@ async function rotateToken(host: SandboxHost) {
           <div v-if="versionsLoading || versions.length" class="overflow-hidden rounded-xl border border-border/40">
             <button
               type="button"
-              class="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-medium transition-colors hover:bg-muted/40"
+              class="flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-muted/40"
               :aria-expanded="showVersionHistory"
               @click="showVersionHistory = !showVersionHistory"
             >
               <ChevronRight class="h-3.5 w-3.5 transition-transform" :class="showVersionHistory && 'rotate-90'" />
               Version history
               <span class="font-normal text-muted-foreground">· {{ versionsLoading ? '…' : versions.length }}</span>
-              <span class="ml-auto text-[10px] font-normal tabular-nums text-muted-foreground">v{{ detailHost.desired_version }} desired · v{{ detailHost.applied_version }} applied</span>
+              <span class="ml-auto text-xs font-normal tabular-nums text-muted-foreground">v{{ detailHost.desired_version }} desired · v{{ detailHost.applied_version }} applied</span>
             </button>
             <div v-if="showVersionHistory" class="border-t border-border/40">
               <div v-if="versionsLoading" class="px-3 py-2 type-meta">Loading…</div>
@@ -2064,7 +2064,7 @@ async function rotateToken(host: SandboxHost) {
                     <span class="min-w-0 break-words">{{ versionEvent(v, versions[(versionPage - 1) * VERSIONS_PAGE_SIZE + i + 1]) }}</span>
                     <span class="type-meta whitespace-nowrap">{{ formatDateTime(v.created_at) }}</span>
                     <span class="min-w-0 break-words type-meta">{{ v.created_by }}</span>
-                    <span v-if="v.version === detailHost.desired_version" class="justify-self-end rounded bg-muted px-1 py-px text-[9px] text-muted-foreground">current</span>
+                    <span v-if="v.version === detailHost.desired_version" class="justify-self-end rounded bg-muted px-1 py-px text-xs text-muted-foreground">current</span>
                     <UiButton v-else size="sm" variant="ghost" class="justify-self-end" @click="rollbackTo(v.version)">Restore</UiButton>
                   </li>
                 </ul>
@@ -2130,12 +2130,12 @@ async function rotateToken(host: SandboxHost) {
           <!-- ── isolation levels: tier envelope images ── -->
           <div class="surface-inset p-3.5">
             <div class="mb-2.5">
-              <div class="text-[12.5px] font-semibold">Isolation levels</div>
-              <p class="mt-0.5 text-[10.5px] text-muted-foreground/80">
+              <div class="text-sm font-semibold">Isolation levels</div>
+              <p class="mt-0.5 text-xs text-muted-foreground/80">
                 The envelope image each level runs in — leave a row empty to provide no default for that level (jobs selecting it fail closed until an image exists).
               </p>
             </div>
-            <div class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] gap-2 pb-1 text-[9.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Tier</span><span>Envelope image</span><span>Runtime</span><span></span>
             </div>
             <div class="divide-y divide-border/40">
@@ -2151,7 +2151,7 @@ async function rotateToken(host: SandboxHost) {
                     :placeholder="TIER_IMAGE_HINTS[row.name] ?? `no default for ${row.name}`"
                     class="min-w-0 flex-1 rounded-xl border border-border bg-background px-2 py-1 font-mono text-xs outline-hidden focus-visible:border-foreground/35"
                   />
-                  <span v-if="isPinnedImage(row.image)" class="inline-flex shrink-0 items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-[9.5px] text-success dark:text-success">
+                  <span v-if="isPinnedImage(row.image)" class="inline-flex shrink-0 items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-xs text-success dark:text-success">
                     <Check class="h-2.5 w-2.5" /> digest pinned
                   </span>
                 </div>
@@ -2172,18 +2172,18 @@ async function rotateToken(host: SandboxHost) {
                 ><RefreshCw class="h-4 w-4" /></UiButton>
               </div>
             </div>
-            <p class="mt-1.5 text-[9.5px] text-muted-foreground/70">Runtime empty = daemon default (runc).</p>
+            <p class="mt-1.5 text-xs text-muted-foreground/70">Runtime empty = daemon default (runc).</p>
           </div>
 
           <!-- ── job sizes: the resource-profile catalog ── -->
           <div class="surface-inset p-3.5">
             <div class="mb-2.5">
-              <div class="text-[12.5px] font-semibold">Job sizes</div>
-              <p class="mt-0.5 text-[10.5px] text-muted-foreground/80">
-                The resource-profile catalog — it ships with a standard ladder (small / medium / large, each doubling the last). <code class="mono-chip text-[10px]">small</code> is mandatory and doubles as <code class="mono-chip text-[10px]">default</code> — requests for the fallback envelope run with small's numbers, kept in lockstep on save; the rest of the ladder is editable — add, renumber, or delete freely. Every host offers all of it unless it excludes entries on its own page; pipelines request one via <code class="mono-chip text-[10px]">runner.resources: &lt;name&gt;</code>.
+              <div class="text-sm font-semibold">Job sizes</div>
+              <p class="mt-0.5 text-xs text-muted-foreground/80">
+                The resource-profile catalog — it ships with a standard ladder (small / medium / large, each doubling the last). <code class="mono-chip text-xs">small</code> is mandatory and doubles as <code class="mono-chip text-xs">default</code> — requests for the fallback envelope run with small's numbers, kept in lockstep on save; the rest of the ladder is editable — add, renumber, or delete freely. Every host offers all of it unless it excludes entries on its own page; pipelines request one via <code class="mono-chip text-xs">runner.resources: &lt;name&gt;</code>.
               </p>
             </div>
-            <div class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] gap-2 pb-1 text-[9.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Name</span><span>Memory</span><span>CPU</span><span>Pids</span><span>Slots</span><span></span>
             </div>
             <div class="divide-y divide-border/40">
@@ -2222,24 +2222,24 @@ async function rotateToken(host: SandboxHost) {
           <!-- ── platform-wide values hosts inherit ── -->
           <div class="surface-inset p-3.5">
             <div class="mb-2.5">
-              <div class="text-[12.5px] font-semibold">Inherited by every host</div>
-              <p class="mt-0.5 text-[10.5px] text-muted-foreground/80">
+              <div class="text-sm font-semibold">Inherited by every host</div>
+              <p class="mt-0.5 text-xs text-muted-foreground/80">
                 Platform-wide values — each host's own document overrides them.
               </p>
             </div>
             <div class="grid grid-cols-2 gap-4">
               <label class="block">
-                <span class="mb-1 block text-[9.5px] font-semibold uppercase tracking-wide text-muted-foreground">Docker network</span>
+                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Docker network</span>
                 <input
                   v-model="platformDefaultNetwork"
                   list="docker-network-options"
                   placeholder="bridge"
                   class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
                 />
-                <span class="mt-1 block text-[9.5px] text-muted-foreground/70">Inherited by hosts whose document leaves it unset — custom host networks can be typed.</span>
+                <span class="mt-1 block text-xs text-muted-foreground/70">Inherited by hosts whose document leaves it unset — custom host networks can be typed.</span>
               </label>
               <label class="block">
-                <span class="mb-1 block text-[9.5px] font-semibold uppercase tracking-wide text-muted-foreground">Host slot budget <span class="font-normal normal-case tracking-normal">· 0 = unlimited</span></span>
+                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Host slot budget <span class="font-normal normal-case tracking-normal">· 0 = unlimited</span></span>
                 <input
                   v-model.number="platformDefaultSlots"
                   type="number"
@@ -2247,7 +2247,7 @@ async function rotateToken(host: SandboxHost) {
                   class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
                   title="Max slots across every runner on a host that hasn't set its own; 0 = unlimited"
                 />
-                <span class="mt-1 block text-[9.5px] text-muted-foreground/70">Fleet-wide cap for hosts without their own budget.</span>
+                <span class="mt-1 block text-xs text-muted-foreground/70">Fleet-wide cap for hosts without their own budget.</span>
               </label>
             </div>
           </div>
@@ -2284,7 +2284,7 @@ async function rotateToken(host: SandboxHost) {
       <div class="surface-modal p-5 w-full max-w-md space-y-3">
         <template v-if="!issuedToken">
           <div class="flex items-center gap-2">
-            <h3 class="min-w-0 truncate text-[13.5px] font-medium">Enroll sandbox host</h3>
+            <h3 class="min-w-0 truncate text-sm font-medium">Enroll sandbox host</h3>
             <UiButton size="sm" variant="ghost" class="-mr-2 ml-auto" @click="showEnroll = false"><X class="h-4 w-4" /></UiButton>
           </div>
           <p class="text-[11px] leading-relaxed text-muted-foreground">
@@ -2296,7 +2296,7 @@ async function rotateToken(host: SandboxHost) {
             <span class="mb-1 block text-xs font-medium">Host ID</span>
             <input v-model="enrollHostId" list="known-host-ids" placeholder="web-1" class="w-full text-sm rounded-xl border border-border bg-background px-3 py-2" @input="enrollError = ''" />
           </label>
-          <p class="text-[10.5px] leading-relaxed text-muted-foreground">
+          <p class="text-xs leading-relaxed text-muted-foreground">
             A name for the <span class="text-foreground">machine running Docker</span> — your choice (hostname, inventory name…), just keep it consistent. A daemon identity <span class="font-mono text-foreground">sandboxd-&lt;host&gt;</span> is derived from it.
           </p>
           <p v-if="enrollHostId.trim() && !knownHostIds.includes(enrollHostId.trim())" class="type-meta">
@@ -2305,13 +2305,13 @@ async function rotateToken(host: SandboxHost) {
           <p v-else-if="enrollHostId.trim() && instancesOnHost.length" class="type-meta">
             <span class="font-mono">{{ enrollHostId.trim() }}</span> already has {{ instancesOnHost.length }} instance(s) — this adds another daemon on it.
           </p>
-          <div v-if="knownHostIds.length" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+          <div v-if="knownHostIds.length" class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             Existing hosts:
             <button
               v-for="h in knownHostIds"
               :key="h"
               type="button"
-              class="rounded-lg bg-muted/40 px-2 py-px font-mono text-[10px] transition-colors hover:bg-muted/40"
+              class="rounded-lg bg-muted/40 px-2 py-px font-mono text-xs transition-colors hover:bg-muted/40"
               :title="`Use ${h}`"
               @click="enrollHostId = h"
             >{{ h }}</button>
@@ -2323,13 +2323,13 @@ async function rotateToken(host: SandboxHost) {
           <label class="block">
             <span class="mb-1 flex items-center justify-between text-xs font-medium">
               Slot budget
-              <span class="font-normal text-[10px] text-muted-foreground">0 = inherit platform default ({{ platformDefaultSlots || 'unlimited' }})</span>
+              <span class="font-normal text-xs text-muted-foreground">0 = inherit platform default ({{ platformDefaultSlots || 'unlimited' }})</span>
             </span>
             <div class="flex items-center gap-2">
               <input v-model.number="enrollSlots" type="number" min="0" class="w-24 rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums outline-hidden focus-visible:border-foreground/35" />
               <span class="text-[11px] text-muted-foreground">slots</span>
             </div>
-            <span class="mt-1 block text-[10.5px] leading-relaxed text-muted-foreground">
+            <span class="mt-1 block text-xs leading-relaxed text-muted-foreground">
               Concurrent capacity of this machine — running jobs deduct their profile's slots from it. Adjustable later in the host's Capacity panel.
             </span>
           </label>
@@ -2339,7 +2339,7 @@ async function rotateToken(host: SandboxHost) {
               <ChevronRight class="h-3.5 w-3.5 transition-transform" :class="showAdvanced && 'rotate-90'" />
               Advanced
             </button>
-            <span class="ml-1 text-[10px] italic text-muted-foreground/70">instance ID defaults to sandboxd-&lt;host&gt;</span>
+            <span class="ml-1 text-xs italic text-muted-foreground/70">instance ID defaults to sandboxd-&lt;host&gt;</span>
             <div v-if="showAdvanced" class="mt-2 space-y-3 border-l border-border/40 pl-3">
               <label class="block">
                 <span class="mb-1 block text-xs font-medium">Instance ID</span>
@@ -2356,50 +2356,50 @@ async function rotateToken(host: SandboxHost) {
         </template>
         <template v-else>
           <div class="flex items-center gap-2">
-            <h3 class="min-w-0 truncate text-[13.5px] font-medium"><KeyRound class="mr-1 inline h-4 w-4" />One-time token — deploy on {{ enrollHostId.trim() || 'the machine' }}</h3>
+            <h3 class="min-w-0 truncate text-sm font-medium"><KeyRound class="mr-1 inline h-4 w-4" />One-time token — deploy on {{ enrollHostId.trim() || 'the machine' }}</h3>
             <UiButton size="sm" variant="ghost" class="-mr-2 ml-auto" @click="showEnroll = false"><X class="h-4 w-4" /></UiButton>
           </div>
-          <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-2.5 py-2 text-[10.5px] leading-relaxed text-warning">
+          <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-2.5 py-2 text-xs leading-relaxed text-warning">
             <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
             <span>Shown <strong class="font-medium">only now</strong> — the Manager stores just its SHA-256. Lost it? <strong class="font-medium">Rotate token</strong> on the host card re-issues one.</span>
           </div>
           <ol class="list-none space-y-1.5 text-[11px] leading-relaxed">
             <li class="flex items-baseline gap-2">
-              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-[9px] text-muted-foreground">1</span>
+              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">1</span>
               <span class="min-w-0">Copy the env block below and run <strong class="font-medium">buz-sandboxd</strong> on {{ enrollHostId.trim() || 'the machine' }} with it
                 <UiButton size="sm" variant="ghost" class="-ml-1" @click="copySnippet"><Copy class="h-3 w-3" /> {{ snippetCopied ? 'Copied' : 'Copy env' }}</UiButton>
                 <UiButton size="sm" variant="ghost" @click="copyToken"><Copy class="h-3 w-3" /> {{ tokenCopied ? 'Copied' : 'Token only' }}</UiButton>
               </span>
             </li>
             <li class="flex items-baseline gap-2">
-              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-[9px] text-muted-foreground">2</span>
+              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">2</span>
               <span>It fetches config from this Manager on startup — no other setup needed.</span>
             </li>
             <li class="flex items-baseline gap-2">
-              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-[9px] text-muted-foreground">3</span>
+              <span class="inline-flex h-4 w-4 shrink-0 translate-y-0.5 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">3</span>
               <span>The host card turns <span class="font-medium text-success dark:text-success">online</span> here within seconds; until then it shows as enrolled.</span>
             </li>
           </ol>
-          <pre class="max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-mono text-[10.5px] leading-relaxed">{{ bootstrapSnippet }}</pre>
+          <pre class="max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-mono text-xs leading-relaxed">{{ bootstrapSnippet }}</pre>
           <div class="space-y-0.5">
             <div class="grid grid-cols-[10.5rem_1fr] items-baseline gap-2">
-              <span class="truncate font-mono text-[9px] text-muted-foreground">BUZ_HOST_ID</span>
-              <span class="text-[10px] text-muted-foreground">the machine's identity — what you just enrolled</span>
+              <span class="truncate font-mono text-xs text-muted-foreground">BUZ_HOST_ID</span>
+              <span class="text-xs text-muted-foreground">the machine's identity — what you just enrolled</span>
             </div>
             <div class="grid grid-cols-[10.5rem_1fr] items-baseline gap-2">
-              <span class="truncate font-mono text-[9px] text-muted-foreground">BUZ_SANDBOXD_INSTANCE_ID</span>
-              <span class="text-[10px] text-muted-foreground">which daemon on that machine (one per Docker daemon)</span>
+              <span class="truncate font-mono text-xs text-muted-foreground">BUZ_SANDBOXD_INSTANCE_ID</span>
+              <span class="text-xs text-muted-foreground">which daemon on that machine (one per Docker daemon)</span>
             </div>
             <div class="grid grid-cols-[10.5rem_1fr] items-baseline gap-2">
-              <span class="truncate font-mono text-[9px] text-muted-foreground">BUZ_SANDBOXD_TOKEN</span>
-              <span class="text-[10px] text-muted-foreground">its one-time credential for this Manager</span>
+              <span class="truncate font-mono text-xs text-muted-foreground">BUZ_SANDBOXD_TOKEN</span>
+              <span class="text-xs text-muted-foreground">its one-time credential for this Manager</span>
             </div>
             <div class="grid grid-cols-[10.5rem_1fr] items-baseline gap-2">
-              <span class="truncate font-mono text-[9px] text-muted-foreground">BUZ_MANAGER_URL</span>
-              <span class="text-[10px] text-muted-foreground">this Manager's address</span>
+              <span class="truncate font-mono text-xs text-muted-foreground">BUZ_MANAGER_URL</span>
+              <span class="text-xs text-muted-foreground">this Manager's address</span>
             </div>
           </div>
-          <p class="text-[10px] leading-relaxed text-muted-foreground">
+          <p class="text-xs leading-relaxed text-muted-foreground">
             Production tip: keep the token out of <code class="mono">docker inspect</code> — write it to a root-owned file and point <code class="mono">BUZ_SANDBOXD_TOKEN_FILE</code> at it (mode 0400). The env var above is the quick start.
           </p>
           <div class="flex justify-end pt-1">

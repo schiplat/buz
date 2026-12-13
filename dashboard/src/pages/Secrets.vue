@@ -283,7 +283,7 @@ onMounted(loadSecrets)
          the page header, the TopNav carries the title) -->
     <div class="flex items-center gap-3 flex-wrap">
       <p class="type-meta min-w-0 basis-full sm:basis-auto sm:max-w-xl">
-        Encrypted credentials. Reference <code class="mono-chip text-[10px]">{{ SECRET_REFERENCE }}</code> in plugin with, step env, or config.render templates. Share with team is optional; values are masked in logs.
+        Encrypted credentials. Reference <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code> in plugin with, step env, or config.render templates. Share with team is optional; values are masked in logs.
       </p>
       <UiButton
         v-if="auth.isPlatformAdmin || manageableTeams.length > 0"
@@ -312,13 +312,13 @@ onMounted(loadSecrets)
           <option value="">All GitHub status</option>
           <option value="needs_push">Needs push</option>
         </select>
-        <span v-if="filteredSecrets.length !== secrets.length" class="text-[10px] text-muted-foreground ml-auto">
+        <span v-if="filteredSecrets.length !== secrets.length" class="text-xs text-muted-foreground ml-auto">
           {{ filteredSecrets.length }} of {{ secrets.length }}
         </span>
       </div>
       <template v-if="filteredSecrets.length > 0">
         <div class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-4 py-2.5 w-44 min-w-36">
@@ -365,7 +365,7 @@ onMounted(loadSecrets)
                 <td class="px-4 py-3 w-44 min-w-36">
                   <div class="flex flex-col gap-1 min-w-0">
                     <span
-                      class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                      class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                       :title="s.name"
                     >{{ s.name }}</span>
                     <span
@@ -375,12 +375,12 @@ onMounted(loadSecrets)
                     >Registry (Deprecated)</span>
                     <span
                       v-else-if="s.kind === 'aliyun_oss_auth'"
-                      class="inline-flex w-fit items-center rounded-md bg-orange-500/10 px-1.5 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-400"
+                      class="inline-flex w-fit items-center rounded-md bg-orange-500/10 px-1.5 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400"
                       title="Deprecated Aliyun OSS credentials kind; retained for existing secrets only"
                     >Aliyun OSS (Deprecated)</span>
                     <span
                       v-else
-                      class="inline-flex w-fit items-center rounded-md bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                      class="inline-flex w-fit items-center rounded-md bg-muted/40 px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
                       title="Generic secret for plugin with, step env, or config.render templates"
                     >Generic</span>
                   </div>
@@ -390,7 +390,7 @@ onMounted(loadSecrets)
                     <code class="mono-chip text-xs select-all break-all whitespace-pre-wrap">{{ s.value }}</code>
                     <span
                       v-if="s.reencrypt_required"
-                      class="text-[10px] font-medium text-warning"
+                      class="text-xs font-medium text-warning"
                     >
                       Re-save required (legacy plaintext is no longer accepted)
                     </span>
@@ -431,9 +431,9 @@ onMounted(loadSecrets)
         <Shield class="h-10 w-10 mb-3 text-muted-foreground/20" />
         <p class="text-sm">{{ secrets.length === 0 ? 'No secrets configured yet' : 'No secrets in the selected team' }}</p>
         <p class="text-xs mt-1 text-muted-foreground/60">
-          Create generic secrets here, then reference <code class="mono-chip text-[10px]">{{ SECRET_REFERENCE }}</code>
-          in plugin <code class="mono-chip text-[10px]">with</code>, step <code class="mono-chip text-[10px]">env</code>,
-          or <code class="mono-chip text-[10px]">config.render</code> templates.
+          Create generic secrets here, then reference <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code>
+          in plugin <code class="mono-chip text-xs">with</code>, step <code class="mono-chip text-xs">env</code>,
+          or <code class="mono-chip text-xs">config.render</code> templates.
           Enable <span class="font-medium text-foreground">Share with team</span> only when every same-team pipeline needs access.
         </p>
       </div>
@@ -444,25 +444,25 @@ onMounted(loadSecrets)
       <div v-if="showDialog" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto py-8">
         <div class="fixed inset-0 bg-black/30 backdrop-blur-xs" @click="showDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 my-auto surface-modal flex flex-col max-h-[min(85vh,calc(100vh-4rem))]">
-          <h3 class="shrink-0 text-[15px] font-semibold px-6 pt-6 pb-4">{{ editing ? 'Update Secret' : 'New Secret' }}</h3>
+          <h3 class="shrink-0 text-base font-semibold px-6 pt-6 pb-4">{{ editing ? 'Update Secret' : 'New Secret' }}</h3>
           <div class="flex-1 min-h-0 overflow-y-auto px-6 space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input
                 :value="formName"
                 :disabled="!!editing"
                 @input="onNameInput"
-                class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono uppercase outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:bg-muted/40 disabled:cursor-not-allowed"
+                class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:bg-muted/40 disabled:cursor-not-allowed"
                 placeholder="POSTGRES_PASSWORD"
               />
-              <p class="text-[10px] text-muted-foreground mt-1 leading-relaxed">
-                UPPER_SNAKE_CASE — reference <code class="mono-chip text-[10px]">{{ SECRET_REFERENCE }}</code>
-                in plugin <code class="mono-chip text-[10px]">with</code>, step <code class="mono-chip text-[10px]">env</code>,
-                or <code class="mono-chip text-[10px]">config.render</code> templates. Auto-uppercased on save.
+              <p class="text-xs text-muted-foreground mt-1 leading-relaxed">
+                UPPER_SNAKE_CASE — reference <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code>
+                in plugin <code class="mono-chip text-xs">with</code>, step <code class="mono-chip text-xs">env</code>,
+                or <code class="mono-chip text-xs">config.render</code> templates. Auto-uppercased on save.
               </p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Team <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Team <span class="text-destructive">*</span></label>
               <select
                 v-model="formTeamId"
                 class="field-select w-full"
@@ -470,10 +470,10 @@ onMounted(loadSecrets)
                 <option disabled value="">Select a team</option>
                 <option v-for="t in manageableTeams" :key="t.id" :value="t.id">{{ t.name }} ({{ t.slug }})</option>
               </select>
-              <p class="text-[10px] text-muted-foreground mt-1">Ownership and CRUD boundary. Does not auto-inject unless Share with team is enabled.</p>
+              <p class="text-xs text-muted-foreground mt-1">Ownership and CRUD boundary. Does not auto-inject unless Share with team is enabled.</p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Kind <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Kind <span class="text-destructive">*</span></label>
               <select
                 v-model="formKind"
                 class="field-select w-full"
@@ -482,10 +482,10 @@ onMounted(loadSecrets)
                 <option v-if="editingLegacyKind === 'registry'" value="registry">Registry (Deprecated)</option>
                 <option v-if="editingLegacyKind === 'aliyun_oss_auth'" value="aliyun_oss_auth">Aliyun OSS auth (Deprecated)</option>
               </select>
-              <p class="text-[10px] text-muted-foreground mt-1 leading-relaxed">
+              <p class="text-xs text-muted-foreground mt-1 leading-relaxed">
                 New secrets are Generic. Store one credential or URL per secret and reference it in plugin inputs.
               </p>
-              <p v-if="editingLegacyKind" class="text-[10px] text-warning mt-1 leading-relaxed">
+              <p v-if="editingLegacyKind" class="text-xs text-warning mt-1 leading-relaxed">
                 Deprecated kind: saving keeps the original kind unless you explicitly select Generic.
                 Do not pass old credentials JSON directly as a plugin password. Save the username and password
                 separately as Generic secrets for docker-login. For config-fetch, save the full download URL
@@ -500,21 +500,21 @@ onMounted(loadSecrets)
                   class="mt-0.5 h-3.5 w-3.5 rounded-sm border-border accent-primary cursor-pointer"
                 />
                 <span>
-                  <span class="block text-[12px] font-medium text-foreground">Share with team</span>
-                  <span class="block text-[10px] text-muted-foreground mt-0.5 leading-relaxed">
+                  <span class="block text-xs font-medium text-foreground">Share with team</span>
+                  <span class="block text-xs text-muted-foreground mt-0.5 leading-relaxed">
                     When enabled, every pipeline in this team may reference this secret via
-                    <code class="mono-chip text-[10px]">{{ SECRET_REFERENCE }}</code> without an explicit binding.
+                    <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code> without an explicit binding.
                     It is not injected as an env var — map it explicitly in plugin
-                    <code class="mono-chip text-[10px]">with</code> or step
-                    <code class="mono-chip text-[10px]">env</code>. Leave off for sensitive credentials. For
-                    <code class="mono-chip text-[10px]">config.render</code>
-                    templates, authorize only the needed names with step <code class="mono-chip text-[10px]">secrets: [NAME]</code>.
+                    <code class="mono-chip text-xs">with</code> or step
+                    <code class="mono-chip text-xs">env</code>. Leave off for sensitive credentials. For
+                    <code class="mono-chip text-xs">config.render</code>
+                    templates, authorize only the needed names with step <code class="mono-chip text-xs">secrets: [NAME]</code>.
                   </span>
                 </span>
               </label>
             </div>
             <div class="pb-1">
-              <label class="block text-[12px] font-medium text-foreground mb-1">
+              <label class="type-field-label block mb-1">
                 Value <span class="text-destructive">*</span>
                 <span v-if="editing && !editing.reencrypt_required" class="text-muted-foreground font-normal ml-1">(leave empty to keep current)</span>
                 <span v-else-if="editing?.reencrypt_required" class="text-warning font-normal ml-1">(required — re-encrypt)</span>
@@ -532,27 +532,27 @@ onMounted(loadSecrets)
                   {{ showValue ? 'Hide' : 'Show' }}
                 </button>
               </div>
-              <p v-if="editing?.reencrypt_required" class="text-[10px] text-warning mt-1.5">
+              <p v-if="editing?.reencrypt_required" class="text-xs text-warning mt-1.5">
                 This row is not valid ciphertext. Enter the secret again to encrypt it at rest.
               </p>
-              <p class="text-[10px] text-muted-foreground mt-1.5 leading-relaxed">
+              <p class="text-xs text-muted-foreground mt-1.5 leading-relaxed">
                 Stored encrypted at rest. List view shows a partial redaction only.
-                Save a single value, then reference <code class="mono-chip text-[10px]">{{ SECRET_REFERENCE }}</code>
-                in plugin <code class="mono-chip text-[10px]">with</code>, step <code class="mono-chip text-[10px]">env</code>,
-                or <code class="mono-chip text-[10px]">config.render</code> templates.
+                Save a single value, then reference <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code>
+                in plugin <code class="mono-chip text-xs">with</code>, step <code class="mono-chip text-xs">env</code>,
+                or <code class="mono-chip text-xs">config.render</code> templates.
               </p>
               <details class="mt-3 surface-inset">
                 <summary class="cursor-pointer select-none px-3 py-2.5 text-[11px] font-medium text-foreground">
                   Private registry — docker-login plugin
                 </summary>
                 <div class="px-3 pb-2.5 space-y-2 border-t border-border/40 pt-2">
-                  <p class="text-[10px] text-muted-foreground leading-relaxed">
+                  <p class="text-xs text-muted-foreground leading-relaxed">
                     Save the actual registry login username as REGISTRY_USERNAME and its password as REGISTRY_PASSWORD,
                     each in a separate Generic secret. For ACR Personal, use the login name and fixed password from
                     the ACR console. The plugin password input is the password itself, not a credentials JSON object.
                     Run this login step before pulling or pushing private images.
                   </p>
-                  <pre class="text-[10px] font-mono text-muted-foreground whitespace-pre-wrap break-all leading-relaxed">{{ DOCKER_LOGIN_EXAMPLE }}</pre>
+                  <pre class="text-xs font-mono text-muted-foreground whitespace-pre-wrap break-all leading-relaxed">{{ DOCKER_LOGIN_EXAMPLE }}</pre>
                 </div>
               </details>
               <details class="mt-2 surface-inset">
@@ -560,15 +560,15 @@ onMounted(loadSecrets)
                   Config download — config-fetch plugin
                 </summary>
                 <div class="px-3 pb-2.5 space-y-2 border-t border-border/40 pt-2">
-                  <p class="text-[10px] text-muted-foreground leading-relaxed">
+                  <p class="text-xs text-muted-foreground leading-relaxed">
                     Save the complete .tar.gz bundle download URL as CONFIG_BUNDLE_URL in a Generic secret.
                     For private OSS, include the full presigned URL with its filename and signed query parameters;
                     keep it valid for the job. Do not use the old OSS credentials JSON as the URL.
                     Fetch into the job-workspace-relative config directory, then use the same
-                    <code class="mono-chip text-[10px]">config.dest</code> for a later
-                    <code class="mono-chip text-[10px]">config.render</code> step on the same target.
+                    <code class="mono-chip text-xs">config.dest</code> for a later
+                    <code class="mono-chip text-xs">config.render</code> step on the same target.
                   </p>
-                  <pre class="text-[10px] font-mono text-muted-foreground whitespace-pre-wrap break-all leading-relaxed">{{ CONFIG_FETCH_EXAMPLE }}</pre>
+                  <pre class="text-xs font-mono text-muted-foreground whitespace-pre-wrap break-all leading-relaxed">{{ CONFIG_FETCH_EXAMPLE }}</pre>
                 </div>
               </details>
             </div>

@@ -30,7 +30,7 @@ function go(tab: Tab) {
         type="button"
         :class="
           cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
+            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
             activeTab === 'runners'
               ? 'bg-background text-foreground'
               : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
@@ -45,7 +45,7 @@ function go(tab: Tab) {
         type="button"
         :class="
           cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
+            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
             activeTab === 'sandbox-hosts'
               ? 'bg-background text-foreground'
               : 'text-muted-foreground hover:text-foreground hover:bg-background/60',

@@ -83,7 +83,7 @@ onUnmounted(() => {
       <Bell class="h-4 w-4" />
       <span
         v-if="items.length"
-        class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-lg bg-destructive px-1 text-[9.5px] font-semibold leading-none text-white"
+        class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-lg bg-destructive px-1 text-xs font-semibold leading-none text-white"
       >{{ items.length > 9 ? '9+' : items.length }}</span>
     </button>
 
@@ -93,8 +93,8 @@ onUnmounted(() => {
       class="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden surface-overlay"
     >
       <div class="flex items-center justify-between border-b border-border/40 px-3.5 py-2.5">
-        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pending approvals</p>
-        <span v-if="items.length" class="rounded-lg bg-warning/10 px-1.5 text-[10px] font-semibold text-warning">{{ items.length }}</span>
+        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Pending approvals</p>
+        <span v-if="items.length" class="rounded-lg bg-warning/10 px-1.5 text-xs font-semibold text-warning">{{ items.length }}</span>
       </div>
 
       <div class="max-h-72 overflow-y-auto py-1">
@@ -116,7 +116,7 @@ onUnmounted(() => {
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-xs font-medium text-foreground">{{ label(c) }}</span>
-            <span class="block truncate text-[10.5px] text-muted-foreground">by {{ c.requested_by }} · {{ formatDateTime(c.created_at) }}</span>
+            <span class="block truncate text-xs text-muted-foreground">by {{ c.requested_by }} · {{ formatDateTime(c.created_at) }}</span>
           </span>
         </button>
       </div>

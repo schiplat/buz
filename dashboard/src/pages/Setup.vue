@@ -70,7 +70,7 @@ async function handleSetup() {
 
       <form @submit.prevent="handleSetup" class="space-y-4">
         <div class="space-y-1.5">
-          <label class="type-label">Username <span class="text-destructive">*</span></label>
+          <label class="type-field-label">Username <span class="text-destructive">*</span></label>
           <input
             v-model="username"
             type="text"
@@ -80,7 +80,7 @@ async function handleSetup() {
           />
         </div>
         <div class="space-y-1.5">
-          <label class="type-label">Password <span class="text-destructive">*</span></label>
+          <label class="type-field-label">Password <span class="text-destructive">*</span></label>
           <div class="relative">
             <input
               v-model="password"
@@ -102,7 +102,7 @@ async function handleSetup() {
           </p>
         </div>
         <div class="space-y-1.5">
-          <label class="type-label">Confirm password <span class="text-destructive">*</span></label>
+          <label class="type-field-label">Confirm password <span class="text-destructive">*</span></label>
           <div class="relative">
             <input
               v-model="password2"

@@ -184,7 +184,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <p v-if="error" class="notice-danger px-3 py-2 text-[12px] text-destructive dark:text-destructive">
+    <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}
     </p>
 
@@ -197,7 +197,7 @@ onMounted(() => {
         <p class="text-xs mt-1 text-muted-foreground/60">Create staging / production to override Variable and Secret defaults per run.</p>
       </div>
       <template v-else>
-        <table class="w-full text-[13px]">
+        <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-border/40 bg-muted/40">
               <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Name</th>
@@ -219,7 +219,7 @@ onMounted(() => {
             >
               <td class="px-5 py-3">
                 <span
-                  class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                  class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                   :title="e.name"
                 >{{ e.name }}</span>
               </td>
@@ -268,25 +268,25 @@ onMounted(() => {
       <div v-if="showEnvDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showEnvDialog = false" />
         <div class="relative z-10 w-full max-w-lg mx-4 surface-modal p-6 max-h-[90vh] overflow-y-auto">
-          <h3 class="text-[15px] font-semibold mb-5">{{ editingEnv ? 'Edit Environment' : 'New Environment' }}</h3>
+          <h3 class="text-base font-semibold mb-5">{{ editingEnv ? 'Edit Environment' : 'New Environment' }}</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input v-model="formName" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35" placeholder="Production" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Slug <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Slug <span class="text-destructive">*</span></label>
               <input v-model="formSlug" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35" placeholder="production" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Description</label>
+              <label class="type-field-label block mb-1">Description</label>
               <input v-model="formDescription" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35" placeholder="Optional" />
             </div>
 
             <div v-if="auth.isPlatformAdmin" class="surface-inset p-3 space-y-3">
               <label class="flex items-start gap-2 cursor-pointer">
                 <input v-model="formProtectionEnabled" type="checkbox" class="mt-0.5" />
-                <span class="text-[12px] leading-snug">
+                <span class="text-xs leading-snug">
                 <span class="font-medium">Enable protection</span>
                 <span class="block text-[11px] text-muted-foreground mt-0.5">
                   Jobs using this environment wait for approval before running.
@@ -294,7 +294,7 @@ onMounted(() => {
               </span>
             </label>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Deployment concurrency</label>
+              <label class="type-field-label block mb-1">Deployment concurrency</label>
               <select v-model="formDeploymentConcurrency" class="field-select w-full">
                 <option value="off">off — do not serialize across pipelines</option>
                 <option value="queue">queue — FIFO across pipelines</option>
@@ -304,13 +304,13 @@ onMounted(() => {
             <template v-if="formProtectionEnabled">
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Min trigger role <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Min trigger role <span class="text-destructive">*</span></label>
                     <select v-model="formMinTriggerRole" class="field-select w-full">
                       <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </div>
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Min approve role <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Min approve role <span class="text-destructive">*</span></label>
                     <select v-model="formMinApproveRole" class="field-select w-full">
                       <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ r }}</option>
                     </select>
@@ -318,7 +318,7 @@ onMounted(() => {
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Require approvals <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Require approvals <span class="text-destructive">*</span></label>
                     <input
                       v-model.number="formRequireApprovals"
                       type="number"
@@ -327,7 +327,7 @@ onMounted(() => {
                     />
                   </div>
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Timeout (seconds) <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Timeout (seconds) <span class="text-destructive">*</span></label>
                     <input
                       v-model.number="formApprovalTimeoutSeconds"
                       type="number"
@@ -338,7 +338,7 @@ onMounted(() => {
                 </div>
                 <label class="flex items-start gap-2 cursor-pointer">
                   <input v-model="formForbidSelfApprove" type="checkbox" class="mt-0.5" />
-                  <span class="text-[12px] leading-snug">
+                  <span class="text-xs leading-snug">
                     <span class="font-medium">Forbid self-approve</span>
                     <span class="block text-[11px] text-muted-foreground mt-0.5">
                       The user who triggered the job cannot approve it.

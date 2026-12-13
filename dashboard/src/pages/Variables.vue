@@ -162,7 +162,7 @@ onMounted(loadVars)
     <!-- Toolbar (no PageHeader — the tab bar above is the page header) -->
     <div class="flex items-center gap-3 flex-wrap">
       <p class="type-meta min-w-0 basis-full sm:basis-auto sm:max-w-xl">
-        Non-sensitive shared config as <code class="mono-chip text-[10px]">$NAME</code> in steps. Override via Environments or GitHub Sync. Do not store secrets here.
+        Non-sensitive shared config as <code class="mono-chip text-xs">$NAME</code> in steps. Override via Environments or GitHub Sync. Do not store secrets here.
       </p>
       <UiButton v-if="auth.isPlatformAdmin" size="sm" class="sm:ml-auto" @click="openCreate"><Plus class="h-4 w-4" /> Add Variable</UiButton>
       <span v-else class="text-xs text-muted-foreground sm:ml-auto">Read-only — platform admins manage variables.</span>
@@ -175,7 +175,7 @@ onMounted(loadVars)
         <p class="text-sm">No variables configured yet</p>
         <p class="text-xs mt-1 text-muted-foreground/60">
           After creating variables, bind them in Pipeline → Advanced → Variables
-          (or YAML <code class="mono-chip text-[10px]">variables: [NAME]</code>).
+          (or YAML <code class="mono-chip text-xs">variables: [NAME]</code>).
         </p>
       </div>
       <template v-else>
@@ -191,12 +191,12 @@ onMounted(loadVars)
             <option value="">All GitHub status</option>
             <option value="needs_push">Needs push</option>
           </select>
-          <span v-if="filteredVars.length !== variables.length" class="text-[10px] text-muted-foreground ml-auto">
+          <span v-if="filteredVars.length !== variables.length" class="text-xs text-muted-foreground ml-auto">
             {{ filteredVars.length }} of {{ variables.length }}
           </span>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-5 py-2.5">
@@ -230,7 +230,7 @@ onMounted(loadVars)
               <tr v-for="v in pageItems" :key="v.id" class="hover:bg-muted/40 transition-colors">
                 <td class="px-5 py-3">
                   <span
-                    class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                     :title="v.name"
                   >{{ v.name }}</span>
                 </td>
@@ -266,10 +266,10 @@ onMounted(loadVars)
       <div v-if="showDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">{{ editing ? 'Edit Variable' : 'New Variable' }}</h3>
+          <h3 class="text-base font-semibold mb-5">{{ editing ? 'Edit Variable' : 'New Variable' }}</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input
                 v-model="formName"
                 :disabled="!!editing"
@@ -278,7 +278,7 @@ onMounted(loadVars)
               />
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">
+              <label class="type-field-label block mb-1">
                 Default value <span class="text-destructive">*</span>
                 <span v-if="editing" class="text-muted-foreground font-normal ml-1">(leave empty to keep current)</span>
               </label>

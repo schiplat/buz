@@ -76,7 +76,7 @@ async function handleLogin() {
 
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div class="space-y-1.5">
-          <label class="type-label">Username</label>
+          <label class="type-field-label">Username</label>
           <input
             v-model="username"
             type="text"
@@ -86,7 +86,7 @@ async function handleLogin() {
           />
         </div>
         <div class="space-y-1.5">
-          <label class="type-label">Password</label>
+          <label class="type-field-label">Password</label>
           <div class="relative">
             <input
               v-model="password"

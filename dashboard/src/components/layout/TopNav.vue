@@ -148,7 +148,7 @@ onUnmounted(() => {
           aria-haspopup="menu"
           @click.stop="menuOpen = !menuOpen"
         >
-          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-secondary-foreground text-xs font-semibold uppercase">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-secondary-foreground text-[11px] font-semibold uppercase">
             {{ (auth.username || '?').slice(0, 1) }}
           </span>
           <span class="text-sm text-muted-foreground max-w-[120px] truncate">{{ auth.username }}</span>
@@ -202,7 +202,7 @@ onUnmounted(() => {
         </div>
         <form class="space-y-3.5" @submit.prevent="submitChangePassword">
           <div>
-            <label class="type-label block mb-1.5">
+            <label class="type-field-label block mb-1.5">
               Current password <span class="text-destructive">*</span>
             </label>
             <input
@@ -214,7 +214,7 @@ onUnmounted(() => {
             />
           </div>
           <div>
-            <label class="type-label block mb-1.5">
+            <label class="type-field-label block mb-1.5">
               New password <span class="text-destructive">*</span>
             </label>
             <input
@@ -227,7 +227,7 @@ onUnmounted(() => {
             <p class="type-meta mt-1">{{ PASSWORD_POLICY_HINT }}</p>
           </div>
           <div>
-            <label class="type-label block mb-1.5">
+            <label class="type-field-label block mb-1.5">
               Confirm new password <span class="text-destructive">*</span>
             </label>
             <input

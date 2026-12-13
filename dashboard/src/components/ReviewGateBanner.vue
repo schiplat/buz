@@ -46,7 +46,7 @@ const show = computed(() => posture.value !== null && !dismissed.value)
         <p class="mt-0.5 wrap-break-word text-muted-foreground">
           The switch is on, but its review ledger (reviews.json) cannot be found — until the file
           exists, no plugin can pass. Fix: clone
-          <span class="font-mono text-[13px]">buz-plugins</span> into your data directory, or set the
+          <span class="font-mono text-sm">buz-plugins</span> into your data directory, or set the
           manifest path under
           <RouterLink to="/plugin-library/sources" class="font-medium underline underline-offset-2">Plugins → Sources &amp; Settings</RouterLink>.
         </p>
@@ -55,7 +55,7 @@ const show = computed(() => posture.value !== null && !dismissed.value)
         <p class="font-medium text-warning">Plugin review gate is not enabled</p>
         <p class="mt-0.5 wrap-break-word text-muted-foreground">
           Templates are used without review checks. To turn checking on, first place the review
-          ledger (a buz-plugins clone provides <span class="font-mono text-[13px]">reviews.json</span>),
+          ledger (a buz-plugins clone provides <span class="font-mono text-sm">reviews.json</span>),
           then flip the switch in
           <RouterLink to="/plugin-library/sources" class="font-medium underline underline-offset-2">Plugins → Sources &amp; Settings</RouterLink>.
         </p>

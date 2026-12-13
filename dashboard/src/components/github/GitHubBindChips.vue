@@ -59,7 +59,7 @@ function chipTitle(b: GitHubBind): string {
       :key="b.id"
       type="button"
       :title="chipTitle(b)"
-      class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:brightness-95"
+      class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-medium transition-colors hover:brightness-95"
       :class="chipClass(b.last_status)"
       @click="$emit('open')"
     >

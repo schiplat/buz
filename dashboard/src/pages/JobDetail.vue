@@ -1174,36 +1174,36 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 <Clock v-else class="h-5 w-5" />
               </span>
               <div class="min-w-0">
-                <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Run status</div>
-                <div class="text-[20px] font-semibold leading-tight tracking-tight" :class="jobStatusMeta.labelClass">{{ jobStatusMeta.label }}</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Run status</div>
+                <div class="text-xl font-semibold leading-tight tracking-tight" :class="jobStatusMeta.labelClass">{{ jobStatusMeta.label }}</div>
               </div>
             </div>
             <div class="border-l border-border/40 pl-5">
-              <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Duration</div>
-              <div class="text-[19px] font-semibold leading-tight tracking-tight">{{ jobDuration }}</div>
-              <div class="mt-0.5 font-mono text-[9.5px] text-muted-foreground">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Duration</div>
+              <div class="text-xl font-semibold leading-tight tracking-tight">{{ jobDuration }}</div>
+              <div class="mt-0.5 font-mono text-xs text-muted-foreground">
                 {{ formatLocalDateTime(job.start_time) }} → {{ formatLocalDateTime(job.end_time) }}
               </div>
             </div>
             <div class="grid min-w-[24rem] flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               <div class="min-w-0">
-                <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Runner</div>
-                <div class="mt-0.5 break-words font-mono text-[10.5px] text-foreground/80">{{ runnerDisplay }}</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Runner</div>
+                <div class="mt-0.5 break-words font-mono text-xs text-foreground/80">{{ runnerDisplay }}</div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Triggered by</div>
-                <div class="mt-0.5 text-[11.5px] text-foreground/80">{{ job.trigger_by || '—' }}</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Triggered by</div>
+                <div class="mt-0.5 text-xs text-foreground/80">{{ job.trigger_by || '—' }}</div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Environment</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Environment</div>
                 <div class="mt-0.5">
-                  <span v-if="job.snapshot?.environment" class="mono-chip text-[10px]">{{ job.snapshot.environment }}</span>
-                  <span v-else class="text-[11.5px] text-muted-foreground">—</span>
+                  <span v-if="job.snapshot?.environment" class="mono-chip text-xs">{{ job.snapshot.environment }}</span>
+                  <span v-else class="text-xs text-muted-foreground">—</span>
                 </div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">Profile</div>
-                <div class="mt-0.5 break-words font-mono text-[10.5px] text-foreground/80">{{ profileDisplay }}</div>
+                <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">Profile</div>
+                <div class="mt-0.5 break-words font-mono text-xs text-foreground/80">{{ profileDisplay }}</div>
               </div>
             </div>
           </div>
@@ -1217,7 +1217,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 :class="progressClass(status)"
               ></span>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
+            <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span class="inline-flex items-center gap-1 text-success">
                 <CheckCircle2 class="h-3 w-3" />{{ stepCounts.success }} passed
               </span>
@@ -1243,7 +1243,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
             <button
               v-if="failedStepInfo.jump"
               type="button"
-              class="ml-auto inline-flex items-center gap-1 text-[10.5px] font-medium hover:underline"
+              class="ml-auto inline-flex items-center gap-1 text-xs font-medium hover:underline"
               @click="jumpToFailedStep"
             >
               View failed step <ChevronRight class="h-3 w-3" />
@@ -1317,7 +1317,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               </div>
               <p
                 v-else
-                class="mt-2 text-[12px] text-warning/80 dark:text-warning/80"
+                class="mt-2 text-xs text-warning/80 dark:text-warning/80"
               >
                 You do not have permission to approve this job
                 <template
@@ -1353,8 +1353,8 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
         >
           <section class="overflow-hidden surface-card">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 px-4 py-3">
-              <div class="text-[12.5px] font-semibold tracking-tight">Run details</div>
-              <span class="text-[10px] text-muted-foreground/60">Metadata, policy, inputs, environment</span>
+              <div class="text-sm font-semibold tracking-tight">Run details</div>
+              <span class="text-xs text-muted-foreground/60">Metadata, policy, inputs, environment</span>
             </div>
 
             <details class="job-details border-b border-border/40 last:border-b-0">
@@ -1364,7 +1364,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-[11px] font-medium">Job info</span>
-                  <span class="block truncate text-[9.5px] text-muted-foreground">
+                  <span class="block truncate text-xs text-muted-foreground">
                     runner {{ shortRunnerId }} · retry {{ job.retry_times }} · {{ profileDisplay }}
                   </span>
                 </span>
@@ -1373,44 +1373,44 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               <div class="border-t border-border/40 bg-muted/40 px-4 py-3">
                 <div class="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2">
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Runner ID</div>
-                    <div class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ job.runner_id || '—' }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Runner ID</div>
+                    <div class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ job.runner_id || '—' }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Triggered by</div>
-                    <div class="mt-0.5 text-[10.5px] text-foreground/80">{{ job.trigger_by || '—' }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Triggered by</div>
+                    <div class="mt-0.5 text-xs text-foreground/80">{{ job.trigger_by || '—' }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Retry</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ job.retry_times }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Retry</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ job.retry_times }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Profile</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ profileDisplay }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Profile</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ profileDisplay }}</div>
                   </div>
                   <div v-if="job.dispatch_reason" class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Waiting on</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Waiting on</div>
                     <!-- A pending job waiting for capacity is a normal state, not
                          a warning — same muted treatment as the Jobs list. -->
-                    <div class="mt-0.5 text-[10.5px] text-muted-foreground">{{ job.dispatch_reason }}</div>
+                    <div class="mt-0.5 text-xs text-muted-foreground">{{ job.dispatch_reason }}</div>
                   </div>
                   <div v-if="job.resource_spec" class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Resource envelope</div>
-                    <div class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Resource envelope</div>
+                    <div class="mt-0.5 break-all font-mono text-xs text-foreground/80">
                       {{ job.resource_spec?.memory || '—' }} · {{ job.resource_spec?.cpu || '—' }} cpu · pids {{ job.resource_spec?.pids ?? '—' }}
                     </div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Created</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatLocalDateTime(job.created_at) }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Created</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatLocalDateTime(job.created_at) }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Started</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatLocalDateTime(job.start_time) }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Started</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatLocalDateTime(job.start_time) }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Ended</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatLocalDateTime(job.end_time) }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Ended</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatLocalDateTime(job.end_time) }}</div>
                   </div>
                 </div>
               </div>
@@ -1423,7 +1423,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-[11px] font-medium">Concurrency</span>
-                  <span class="block truncate text-[9.5px] text-muted-foreground">{{ concurrencySummary }}</span>
+                  <span class="block truncate text-xs text-muted-foreground">{{ concurrencySummary }}</span>
                 </span>
                 <ChevronRight class="job-details-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </summary>
@@ -1431,16 +1431,16 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 <template v-if="concurrencyInfo">
                   <div class="flex flex-wrap gap-1.5">
                     <template v-if="concurrencyInfo.configured">
-                      <span class="mono-chip text-[10px]"><span class="text-muted-foreground/60">group </span>{{ concurrencyInfo.group }}</span>
-                      <span class="rounded-lg bg-muted px-1.5 py-0.5 text-[10px] font-medium">{{ concurrencyModeLabel(concurrencyInfo.mode) }}</span>
+                      <span class="mono-chip text-xs"><span class="text-muted-foreground/60">group </span>{{ concurrencyInfo.group }}</span>
+                      <span class="rounded-lg bg-muted px-1.5 py-0.5 text-xs font-medium">{{ concurrencyModeLabel(concurrencyInfo.mode) }}</span>
                       <template v-if="concurrencyInfo.mode === 'queue'">
-                        <span class="mono-chip text-[10px]"><span class="text-muted-foreground/60">max queue </span>{{ concurrencyInfo.maxQueue ?? '—' }}</span>
-                        <span class="mono-chip text-[10px]"><span class="text-muted-foreground/60">timeout </span>{{ formatQueueTimeout(concurrencyInfo.queueTimeoutSec) }}</span>
+                        <span class="mono-chip text-xs"><span class="text-muted-foreground/60">max queue </span>{{ concurrencyInfo.maxQueue ?? '—' }}</span>
+                        <span class="mono-chip text-xs"><span class="text-muted-foreground/60">timeout </span>{{ formatQueueTimeout(concurrencyInfo.queueTimeoutSec) }}</span>
                       </template>
                     </template>
-                    <span v-else class="rounded-lg bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">not configured</span>
+                    <span v-else class="rounded-lg bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">not configured</span>
                   </div>
-                  <p class="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                  <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
                     {{ concurrencyModeHint(concurrencyInfo.configured, concurrencyInfo.mode) }}
                   </p>
                 </template>
@@ -1454,7 +1454,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-[11px] font-medium">Trigger inputs</span>
-                  <span class="block truncate text-[9.5px] text-muted-foreground">
+                  <span class="block truncate text-xs text-muted-foreground">
                     {{ inputEntries.length }} input{{ inputEntries.length === 1 ? '' : 's' }}
                   </span>
                 </span>
@@ -1465,15 +1465,15 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                   <span
                     v-for="[key, value] in inputEntries"
                     :key="key"
-                    class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[10px]"
+                    class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-xs"
                     :class="isMaskedInput(String(key)) ? 'bg-info/10 text-info' : 'bg-muted/40 text-foreground/75'"
                   >
                     <span class="text-muted-foreground/70">{{ key }}</span>
-                    <span v-if="isMaskedInput(String(key))" class="font-sans text-[8.5px] font-medium uppercase tracking-wide text-info">masking</span>
+                    <span v-if="isMaskedInput(String(key))" class="font-sans text-[11px] font-medium uppercase tracking-wide text-info">masking</span>
                     <span class="font-medium">{{ displayInputValue(String(key), value) }}</span>
                   </span>
                 </div>
-                <p v-else class="text-[10.5px] text-muted-foreground">No inputs recorded for this run.</p>
+                <p v-else class="text-xs text-muted-foreground">No inputs recorded for this run.</p>
               </div>
             </details>
 
@@ -1484,7 +1484,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-[11px] font-medium">Environment &amp; secrets</span>
-                  <span class="block truncate text-[9.5px] text-muted-foreground">
+                  <span class="block truncate text-xs text-muted-foreground">
                     {{ job.snapshot?.environment || 'no environment' }} · {{ (job.snapshot?.env || []).length }} entries
                   </span>
                 </span>
@@ -1492,23 +1492,23 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               </summary>
               <div class="border-t border-border/40 bg-muted/40 px-4 py-3">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-[10px] text-muted-foreground">Environment</span>
-                  <span v-if="job.snapshot?.environment" class="mono-chip text-[10px]">{{ job.snapshot.environment }}</span>
-                  <span v-else class="text-[10.5px] text-muted-foreground">—</span>
+                  <span class="text-xs text-muted-foreground">Environment</span>
+                  <span v-if="job.snapshot?.environment" class="mono-chip text-xs">{{ job.snapshot.environment }}</span>
+                  <span v-else class="text-xs text-muted-foreground">—</span>
                 </div>
                 <div v-if="(job.snapshot?.env || []).length" class="mt-2 flex flex-wrap gap-1.5">
                   <span
                     v-for="entry in job.snapshot?.env || []"
                     :key="entry.name"
-                    class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-mono text-[10px]"
+                    class="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-mono text-xs"
                     :class="entry.is_secret ? 'bg-warning/10 text-warning' : 'bg-muted/40 text-foreground/70'"
                   >
                     <Lock v-if="entry.is_secret" class="h-2.5 w-2.5" />
                     {{ entry.name }}
                   </span>
                 </div>
-                <p v-else class="mt-2 text-[10.5px] text-muted-foreground">No environment or env entries recorded.</p>
-                <p class="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                <p v-else class="mt-2 text-xs text-muted-foreground">No environment or env entries recorded.</p>
+                <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
                   Environment Variable / Secret defaults are overlaid for this run; pipeline <code class="font-mono">env:</code> still wins.
                 </p>
               </div>
@@ -1521,7 +1521,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block text-[11px] font-medium">Snapshot</span>
-                  <span class="block truncate text-[9.5px] text-muted-foreground">
+                  <span class="block truncate text-xs text-muted-foreground">
                     captured {{ job.snapshot?.triggered_at ? job.snapshot.triggered_at.slice(0, 19).replace('T', ' ') : '—' }}
                     · {{ (job.snapshot?.tasks || []).length }} tasks
                   </span>
@@ -1531,22 +1531,22 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               <div class="border-t border-border/40 bg-muted/40 px-4 py-3">
                 <div class="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2">
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Captured</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatLocalDateTime(job.snapshot?.triggered_at) }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Captured</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatLocalDateTime(job.snapshot?.triggered_at) }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Tasks</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ (job.snapshot?.tasks || []).length }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Tasks</div>
+                    <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ (job.snapshot?.tasks || []).length }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Runner labels</div>
-                    <div class="mt-0.5 break-words font-mono text-[10.5px] text-foreground/80">{{ (job.snapshot?.runner_labels || []).join(' · ') || '—' }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Runner labels</div>
+                    <div class="mt-0.5 break-words font-mono text-xs text-foreground/80">{{ (job.snapshot?.runner_labels || []).join(' · ') || '—' }}</div>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Pipeline</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Pipeline</div>
                     <router-link
                       :to="'/pipelines/' + job.pipeline_id + '/definition'"
-                      class="mt-0.5 inline-block text-[10.5px] text-primary underline underline-offset-2 hover:text-primary/80"
+                      class="mt-0.5 inline-block text-xs text-primary underline underline-offset-2 hover:text-primary/80"
                     >{{ job.pipeline_name || job.pipeline_id }}</router-link>
                   </div>
                 </div>
@@ -1560,13 +1560,13 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
           >
             <div class="flex items-center gap-2 border-b border-border/40 px-4 py-3">
               <ScrollText class="h-3.5 w-3.5 text-muted-foreground" />
-              <span class="text-[12.5px] font-semibold">Approval history</span>
+              <span class="text-sm font-semibold">Approval history</span>
               <span
                 v-if="approvalList.length > 0"
-                class="ml-auto rounded-md bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground"
+                class="ml-auto rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
               >{{ approvalList.length }}</span>
             </div>
-            <p class="px-4 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+            <p class="px-4 pt-2 text-xs leading-relaxed text-muted-foreground">
               Append-only trail (approve / reject / cancel / timeout).
             </p>
             <div v-if="approvalList.length === 0" class="px-4 py-8 text-center text-[11px] text-muted-foreground">
@@ -1576,15 +1576,15 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               <li v-for="item in approvalList" :key="item.id" class="px-4 py-3">
                 <div class="flex flex-wrap items-center gap-2">
                   <span
-                    class="inline-flex items-center rounded-lg px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                    class="inline-flex items-center rounded-lg px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
                     :class="approvalActionClass(item.action)"
                   >{{ item.action }}</span>
                   <span class="truncate text-[11px] font-medium">{{ item.username || item.user_id || '—' }}</span>
-                  <span class="ml-auto whitespace-nowrap font-mono text-[9px] text-muted-foreground">
+                  <span class="ml-auto whitespace-nowrap font-mono text-xs text-muted-foreground">
                     {{ item.created_at ? formatLocalDateTime(item.created_at) : '—' }}
                   </span>
                 </div>
-                <p v-if="item.comment" class="mt-1.5 whitespace-pre-wrap break-words text-[10px] text-muted-foreground">{{ item.comment }}</p>
+                <p v-if="item.comment" class="mt-1.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">{{ item.comment }}</p>
               </li>
             </ul>
           </aside>
@@ -1598,23 +1598,23 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 px-5 py-3.5">
             <div class="flex flex-wrap items-center gap-2.5">
               <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Steps</h2>
-              <span class="rounded-lg border border-border/40 bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">{{ job.snapshot.tasks.length }}</span>
-              <span class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">Snapshot</span>
-              <span v-if="job.snapshot.triggered_at" class="font-mono text-[10px] text-muted-foreground/60">
+              <span class="rounded-lg border border-border/40 bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{{ job.snapshot.tasks.length }}</span>
+              <span class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">Snapshot</span>
+              <span v-if="job.snapshot.triggered_at" class="font-mono text-xs text-muted-foreground/60">
                 {{ job.snapshot.triggered_at.slice(0, 19).replace('T', ' ') }}
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <router-link
                 :to="'/pipelines/' + job.pipeline_id + '/definition'"
-                class="text-[10.5px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               >View pipeline definition</router-link>
-              <button type="button" class="text-[10.5px] text-muted-foreground transition-colors hover:text-foreground" @click="expandAllSteps">Expand all</button>
-              <button type="button" class="text-[10.5px] text-muted-foreground transition-colors hover:text-foreground" @click="collapseAllSteps">Collapse all</button>
+              <button type="button" class="text-xs text-muted-foreground transition-colors hover:text-foreground" @click="expandAllSteps">Expand all</button>
+              <button type="button" class="text-xs text-muted-foreground transition-colors hover:text-foreground" @click="collapseAllSteps">Collapse all</button>
               <button
                 v-if="logs.length > 0 && !earlierExhausted"
                 type="button"
-                class="text-[10.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                class="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
                 :disabled="loadingEarlier"
                 @click="loadEarlierLogs"
               >{{ loadingEarlier ? 'Loading…' : 'Load earlier logs' }}</button>
@@ -1626,14 +1626,14 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               v-for="task in job.snapshot.tasks"
               :key="task.step_order"
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-[9.5px] transition-colors"
+              class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs transition-colors"
               :class="targetStep === task.step_order ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'"
               :disabled="getStepStatus(task.step_order) === 'pending' && !stepLogs.has(task.step_order)"
               @click="ensureStepOpen(task.step_order)"
             >
               <span class="h-1.5 w-1.5 rounded-full" :class="stepDotClass(getStepStatus(task.step_order))"></span>
               {{ String(task.step_order + 1).padStart(2, '0') }}
-              <span class="hidden font-sans text-[10px] sm:inline">{{ task.name }}</span>
+              <span class="hidden font-sans text-xs sm:inline">{{ task.name }}</span>
             </button>
           </div>
 
@@ -1658,12 +1658,12 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                   <XCircle v-else-if="getStepStatus(task.step_order) === 'cancelled'" class="h-4 w-4 text-muted-foreground" />
                   <Clock v-else class="h-4 w-4 text-muted-foreground/40" />
                 </span>
-                <span class="shrink-0 font-mono text-[9px] text-muted-foreground/60">
+                <span class="shrink-0 font-mono text-xs text-muted-foreground/60">
                   {{ String(task.step_order + 1).padStart(2, '0') }}
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[12.5px] font-semibold text-foreground">{{ task.name }}</span>
-                  <span class="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[9px] text-muted-foreground">
+                  <span class="block truncate text-sm font-semibold text-foreground">{{ task.name }}</span>
+                  <span class="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-xs text-muted-foreground">
                     <span class="truncate">{{ snapshotStepSubLabel(task) }}</span>
                     <span
                       v-if="task.marketplace?.reviewed != null"
@@ -1672,14 +1672,14 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                     <span v-if="task.fail_strategy === 'continue'" class="text-warning">· continue-on-error</span>
                     <span
                       v-if="task.capabilities?.length"
-                      class="inline-flex items-center gap-0.5 rounded bg-warning/10 px-1 text-[8.5px] text-warning"
+                      class="inline-flex items-center gap-0.5 rounded bg-warning/10 px-1 text-xs text-warning"
                       :title="'Requests (not grants): ' + task.capabilities.join(', ') + ' — a Runner admin must authorize locally.'"
                     >
                       <AlertTriangle class="h-2.5 w-2.5" />{{ task.capabilities.join(', ') }}
                     </span>
                   </span>
                 </span>
-                <span class="shrink-0 font-mono text-[9.5px] text-muted-foreground">{{ stepDurationLabel(task.step_order) }}</span>
+                <span class="shrink-0 font-mono text-xs text-muted-foreground">{{ stepDurationLabel(task.step_order) }}</span>
                 <ChevronRight
                   class="job-details-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground"
                   :class="{ 'rotate-90': expandedSteps.has(task.step_order) }"
@@ -1689,11 +1689,11 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
               <div v-if="expandedSteps.has(task.step_order)" class="px-3 pb-3">
                 <div class="overflow-hidden rounded-lg border border-border bg-[#0d1117]">
                   <div class="flex h-8 items-center gap-2 border-b border-white/10 bg-[#161b22] px-3 select-none">
-                    <span class="truncate text-[10px] font-medium text-muted-foreground">{{ task.name }}</span>
-                    <span class="rounded-sm border border-white/15 px-1 font-mono text-[8.5px] text-muted-foreground">{{ execLabel(task.exec_type) }}</span>
+                    <span class="truncate text-xs font-medium text-muted-foreground">{{ task.name }}</span>
+                    <span class="rounded-sm border border-white/15 px-1 font-mono text-xs text-muted-foreground">{{ execLabel(task.exec_type) }}</span>
                     <div class="flex-1" />
                     <span
-                      class="inline-flex items-center gap-1 text-[9.5px]"
+                      class="inline-flex items-center gap-1 text-xs"
                       :class="getStepStatus(task.step_order) === 'failed' ? 'text-destructive' : 'text-muted-foreground'"
                     >
                       <span class="h-1.5 w-1.5 rounded-full" :class="terminalTitleStatus(getStepStatus(task.step_order)).dot"></span>
@@ -1701,7 +1701,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                     </span>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9.5px] text-muted-foreground transition-colors hover:bg-white/10 hover:text-muted-foreground"
+                      class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-muted-foreground"
                       @click.stop="copyStepLogs(task.step_order)"
                     >
                       <Check v-if="copiedLogStep === task.step_order" class="h-3 w-3" />
@@ -1729,40 +1729,40 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                 </div>
 
                 <details class="job-details mt-2">
-                  <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                  <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
                     Step details <ChevronRight class="job-details-chevron h-3 w-3" />
                   </summary>
                   <div class="mt-2 surface-inset">
                     <div class="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2">
                       <div class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Engine</div>
-                        <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ task.exec_type }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Engine</div>
+                        <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ task.exec_type }}</div>
                       </div>
                       <div v-if="task.host_id" class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Host</div>
-                        <div class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ task.host_id }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Host</div>
+                        <div class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ task.host_id }}</div>
                       </div>
                       <div v-if="task.work_dir" class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Work dir</div>
-                        <div class="mt-0.5 break-all font-mono text-[10.5px] text-foreground/80">{{ task.work_dir }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Work dir</div>
+                        <div class="mt-0.5 break-all font-mono text-xs text-foreground/80">{{ task.work_dir }}</div>
                       </div>
                       <div v-if="task.timeout_seconds > 0" class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Timeout</div>
-                        <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ formatDurationMs(task.timeout_seconds * 1000) }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Timeout</div>
+                        <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ formatDurationMs(task.timeout_seconds * 1000) }}</div>
                       </div>
                       <div v-if="task.retry_count > 0" class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Retry</div>
-                        <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ task.retry_count }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Retry</div>
+                        <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ task.retry_count }}</div>
                       </div>
                       <div class="min-w-0">
-                        <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Failure</div>
-                        <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ task.fail_strategy === 'continue' ? 'continue-on-error' : 'stop' }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">Failure</div>
+                        <div class="mt-0.5 font-mono text-xs text-foreground/80">{{ task.fail_strategy === 'continue' ? 'continue-on-error' : 'stop' }}</div>
                       </div>
                     </div>
 
                     <div
                       v-if="task.marketplace"
-                      class="mt-2 surface-inset px-2.5 py-2 font-mono text-[9.5px] leading-relaxed text-muted-foreground/80"
+                      class="mt-2 surface-inset px-2.5 py-2 font-mono text-xs leading-relaxed text-muted-foreground/80"
                     >
                       <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span class="font-semibold text-foreground/70">{{ task.marketplace.uses_ref }}</span>
@@ -1773,7 +1773,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                       <div v-if="task.marketplace.source" class="break-all">source: {{ task.marketplace.source }}</div>
                       <div v-if="task.marketplace.requires_buz" class="text-muted-foreground/60">Requires Buz {{ task.marketplace.requires_buz }}</div>
                       <div v-if="marketplaceInputList(task).length" class="mt-1 space-y-0.5">
-                        <div class="text-[8.5px] uppercase tracking-wide text-muted-foreground/60">Declared plugin inputs</div>
+                        <div class="text-[11px] uppercase tracking-wide text-muted-foreground/80">Declared plugin inputs</div>
                         <div v-for="input in marketplaceInputList(task)" :key="input.name" class="break-all">
                           {{ input.name }}<span v-if="input.required"> (required)</span><span v-if="input.description"> — {{ input.description }}</span>
                         </div>
@@ -1782,7 +1782,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
 
                     <div
                       v-if="task.capabilities?.length"
-                      class="mt-2 notice-danger px-2.5 py-1.5 text-[10px] leading-relaxed text-destructive"
+                      class="mt-2 notice-danger px-2.5 py-1.5 text-xs leading-relaxed text-destructive"
                     >
                       <span class="font-semibold">Requests (not grants):</span>
                       {{ task.capabilities.join(', ') }} — a Runner administrator must authorize it locally.
@@ -1790,7 +1790,7 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
 
                     <div
                       v-if="task.command_template"
-                      class="mt-2 whitespace-pre-wrap break-words surface-inset px-2.5 py-2 font-mono text-[10px] leading-relaxed text-foreground/80"
+                      class="mt-2 whitespace-pre-wrap break-words surface-inset px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground/80"
                     >{{ task.command_template }}</div>
                   </div>
                 </details>

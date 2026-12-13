@@ -385,7 +385,7 @@ onMounted(load)
   <div class="space-y-6">
     <!-- Usage hint (no PageHeader — the tab bar above is the page header) -->
     <p class="type-meta max-w-3xl">
-      Plugin templates synced from configured sources, ready to reference in a pipeline. Re-fetch pulls new versions from the source; the copy button gives you the <code class="mono-chip text-[10px]">uses:</code> reference for a step.
+      Plugin templates synced from configured sources, ready to reference in a pipeline. Re-fetch pulls new versions from the source; the copy button gives you the <code class="mono-chip text-xs">uses:</code> reference for a step.
     </p>
 
     <section class="surface-card overflow-hidden">
@@ -434,7 +434,7 @@ onMounted(load)
             <div class="flex items-center gap-2 flex-wrap">
               <h3
                 class="text-sm font-medium m-0"
-                :class="group.meta?.name ? '' : 'font-mono text-[13px]'"
+                :class="group.meta?.name ? '' : 'font-mono text-sm'"
               >{{ groupTitle(group) }}</h3>
               <span v-if="group.meta?.category" class="text-[11px] text-muted-foreground/70">
                 {{ group.meta.category }}
@@ -480,7 +480,7 @@ onMounted(load)
 
             <p
               v-if="groupDescription(group)"
-              class="mt-1.5 mb-0 text-[13px] leading-relaxed text-muted-foreground line-clamp-2"
+              class="mt-1.5 mb-0 text-sm leading-relaxed text-muted-foreground line-clamp-2"
               :title="groupDescription(group) ?? undefined"
             >{{ groupDescription(group) }}</p>
 

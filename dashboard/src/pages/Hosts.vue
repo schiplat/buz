@@ -282,12 +282,12 @@ onMounted(async () => {
           <option value="password">Password</option>
           <option value="agent">SSH Agent</option>
         </select>
-        <span v-if="filteredHosts.length !== hosts.length" class="text-[10px] text-muted-foreground ml-auto">
+        <span v-if="filteredHosts.length !== hosts.length" class="text-xs text-muted-foreground ml-auto">
           {{ filteredHosts.length }} of {{ hosts.length }}
         </span>
       </div>
       <div v-if="filteredHosts.length > 0" class="overflow-x-auto">
-        <table class="w-full text-[13px]">
+        <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-border/40 bg-muted/40">
               <th class="text-left px-5 py-2.5">
@@ -334,7 +334,7 @@ onMounted(async () => {
             <tr v-for="h in pageItems" :key="h.id" class="hover:bg-muted/40 transition-colors">
               <td class="px-5 py-3">
                 <span
-                  class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                  class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                   :title="h.name"
                 >{{ h.name }}</span>
               </td>
@@ -355,17 +355,17 @@ onMounted(async () => {
               <td class="px-5 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{{ h.port }}</td>
               <td class="px-5 py-3 whitespace-nowrap">{{ h.username }}</td>
               <td class="px-5 py-3 whitespace-nowrap">
-                <span class="inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-muted/40 text-muted-foreground">{{ h.credential_type }}</span>
+                <span class="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide bg-muted/40 text-muted-foreground">{{ h.credential_type }}</span>
               </td>
               <td class="px-5 py-3 whitespace-nowrap">
                 <span
-                  class="inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-medium tracking-wide"
+                  class="inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium tracking-wide"
                   :class="h.team_id ? 'bg-primary/10 text-primary' : 'bg-muted/40 text-muted-foreground'"
                 >{{ teamLabel(h.team_id) }}</span>
               </td>
               <td class="px-5 py-3">
                 <div class="flex flex-wrap gap-1">
-                  <span v-for="l in h.labels" :key="l" class="mono-chip text-[10px]">{{ l }}</span>
+                  <span v-for="l in h.labels" :key="l" class="mono-chip text-xs">{{ l }}</span>
                   <span v-if="!h.labels?.length" class="text-muted-foreground/40 text-xs">—</span>
                 </div>
               </td>
@@ -384,8 +384,8 @@ onMounted(async () => {
         <Server class="h-10 w-10 mb-3 text-muted-foreground/20" />
         <p class="text-sm">{{ hosts.length === 0 ? 'No hosts configured yet' : 'No hosts in the selected team' }}</p>
         <p class="text-xs mt-1 text-muted-foreground/60">
-          Reference hosts in SSH steps with <code class="mono-chip text-[10px]">host: name</code>
-          or <code class="mono-chip text-[10px]">host_labels: [tag]</code>.
+          Reference hosts in SSH steps with <code class="mono-chip text-xs">host: name</code>
+          or <code class="mono-chip text-xs">host_labels: [tag]</code>.
         </p>
       </div>
     </div>
@@ -395,28 +395,28 @@ onMounted(async () => {
       <div v-if="showDialog" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto py-8">
         <div class="fixed inset-0 bg-black/30 backdrop-blur-xs" @click="showDialog = false" />
         <div class="relative z-10 w-full max-w-lg mx-4 my-auto surface-modal flex flex-col max-h-[min(85vh,calc(100vh-4rem))]">
-          <h3 class="shrink-0 text-[15px] font-semibold px-6 pt-6 pb-4">{{ editing ? 'Edit Host' : 'New Host' }}</h3>
+          <h3 class="shrink-0 text-base font-semibold px-6 pt-6 pb-4">{{ editing ? 'Edit Host' : 'New Host' }}</h3>
           <div class="flex-1 min-h-0 overflow-y-auto px-6 space-y-4">
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input v-model="form.name" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="e.g. prod-server-01" />
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-[12px] font-medium text-foreground mb-1">Address <span class="text-destructive">*</span></label>
+                <label class="type-field-label block mb-1">Address <span class="text-destructive">*</span></label>
                 <input v-model="form.host" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="10.0.0.1" />
               </div>
               <div>
-                <label class="block text-[12px] font-medium text-foreground mb-1">Port</label>
+                <label class="type-field-label block mb-1">Port</label>
                 <input v-model.number="form.port" type="number" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="22" />
               </div>
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Username <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Username <span class="text-destructive">*</span></label>
               <input v-model="form.username" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="root" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Auth Type</label>
+              <label class="type-field-label block mb-1">Auth Type</label>
               <select v-model="form.credential_type" class="field-select w-full">
                 <option value="key_path">SSH Key</option>
                 <option value="vault">Password</option>
@@ -426,7 +426,7 @@ onMounted(async () => {
             <!-- SSH Agent: no credential stored in Manager -->
             <div
               v-if="form.credential_type === 'agent'"
-              class="rounded-xl bg-info/10 px-3 py-2.5 text-[12px] leading-relaxed text-info"
+              class="rounded-xl bg-info/10 px-3 py-2.5 text-xs leading-relaxed text-info"
             >
               Uses the <span class="font-medium">runner's</span> SSH agent (<code class="font-mono text-[11px]">SSH_AUTH_SOCK</code>).
               No key or password is stored in the Manager. On the runner host, load keys with
@@ -435,13 +435,13 @@ onMounted(async () => {
             <!-- Edit mode: credential exists warning -->
             <div
               v-else-if="editing?.credential_stored"
-              class="notice-warning px-3 py-2.5 text-[12px] text-warning dark:text-warning leading-relaxed"
+              class="notice-warning px-3 py-2.5 text-xs text-warning dark:text-warning leading-relaxed"
             >
               <span class="font-medium">{{ editing.credential_type === 'key_path' ? 'Private key' : 'Password' }} already stored.</span>
               Leave the field below empty to keep the existing credential, or paste a new value to replace it.
             </div>
             <div v-if="form.credential_type !== 'agent'">
-              <label class="block text-[12px] font-medium text-foreground mb-1">
+              <label class="type-field-label block mb-1">
                 {{ form.credential_type === 'key_path' ? 'Private Key' : 'Password' }}
                 <span v-if="!editing?.credential_stored" class="text-destructive">*</span>
                 <span class="text-muted-foreground/60 font-normal">
@@ -457,7 +457,7 @@ onMounted(async () => {
             </div>
             <!-- Key passphrase (only for SSH Key) -->
             <div v-if="form.credential_type === 'key_path'">
-              <label class="block text-[12px] font-medium text-foreground mb-1">
+              <label class="type-field-label block mb-1">
                 Key Passphrase
                 <span class="text-muted-foreground/60 font-normal">
                   (optional — leave blank if key has no passphrase)
@@ -471,7 +471,7 @@ onMounted(async () => {
               />
             </div>
             <div>
-              <label class="block text-[12px] font-medium text-foreground mb-1">Team</label>
+              <label class="type-field-label block mb-1">Team</label>
               <select v-model="form.team_id" class="field-select w-full">
                 <option v-if="auth.isPlatformAdmin" value="">Shared (admin)</option>
                 <option v-for="t in manageableTeams" :key="t.id" :value="t.id">
@@ -481,14 +481,14 @@ onMounted(async () => {
               <p class="mt-1 text-[11px] text-muted-foreground">Team-scoped hosts are visible to team members. Shared hosts require admin access.</p>
             </div>
             <div class="pb-1">
-              <label class="block text-[12px] font-medium text-foreground mb-1">Labels <span class="text-muted-foreground/60 font-normal">(comma-separated)</span></label>
+              <label class="type-field-label block mb-1">Labels <span class="text-muted-foreground/60 font-normal">(comma-separated)</span></label>
               <input v-model="form.labels" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="linux, x64, prod" />
             </div>
           </div>
           <div class="shrink-0 px-6 py-5 border-t border-border/40 space-y-3">
             <p
               v-if="testResult"
-              class="text-[12px] leading-relaxed whitespace-pre-wrap rounded-xl px-3 py-2"
+              class="text-xs leading-relaxed whitespace-pre-wrap rounded-xl px-3 py-2"
               :class="testResult.ok
                 ? 'bg-success/10 text-success'
                 : 'bg-destructive/10 text-destructive'"

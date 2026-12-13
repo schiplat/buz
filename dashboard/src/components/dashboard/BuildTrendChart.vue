@@ -209,7 +209,7 @@ function pointTooltip(p: DailyBuildPoint): string {
             :y="yScale(niceMax * t) + 3.5"
             text-anchor="end"
             class="fill-muted-foreground"
-            style="font-size: 10px; font-family: inherit"
+            style="font-size: 11px; font-family: inherit"
           >
             {{ Math.round(niceMax * t) }}
           </text>
@@ -249,7 +249,7 @@ function pointTooltip(p: DailyBuildPoint): string {
             :y="HEIGHT - 8"
             text-anchor="middle"
             class="fill-muted-foreground"
-            style="font-size: 10px; font-family: inherit"
+            style="font-size: 11px; font-family: inherit"
           >
             {{ shortDate(p.date) }}
           </text>

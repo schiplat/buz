@@ -484,16 +484,16 @@ onUnmounted(() => {
       <div v-if="showAddSource" class="space-y-3 border-b border-border/40 bg-muted/40 px-5 py-4">
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="type-label block mb-1.5">Name</label>
+            <label class="type-field-label block mb-1.5">Name</label>
             <input v-model="newName" type="text" placeholder="e.g. alice" class="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="type-label block mb-1.5">Index URL</label>
+            <label class="type-field-label block mb-1.5">Index URL</label>
             <input v-model="newUrl" type="url" placeholder="https://…/index.json" class="w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs" />
           </div>
         </div>
         <div>
-          <label class="type-label block mb-1.5">Mirror URL <span class="font-normal text-muted-foreground">(optional)</span></label>
+          <label class="type-field-label block mb-1.5">Mirror URL <span class="font-normal text-muted-foreground">(optional)</span></label>
           <input v-model="newMirrorUrl" type="url" placeholder="https://mirror…/index.json" class="w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs" />
           <p class="mt-1 text-[11px] text-muted-foreground">
             Tried first on every fetch, the index URL above stays the fallback. Template content is
@@ -557,7 +557,7 @@ onUnmounted(() => {
                 {{ mirrorCheckText(source) }}
                 <span
                   v-if="mirrorChecks[source.id].canonical_revision"
-                  class="font-mono text-[10px] text-muted-foreground/70"
+                  class="font-mono text-xs text-muted-foreground/70"
                 >rev {{ mirrorChecks[source.id].canonical_revision }} / {{ mirrorChecks[source.id].mirror_revision }}</span>
               </p>
               <p
@@ -623,13 +623,13 @@ onUnmounted(() => {
       <div class="flex items-baseline justify-between gap-4">
         <h2 class="text-sm font-semibold">Settings</h2>
         <p class="text-[11px] text-muted-foreground">
-          DB overrides <code class="font-mono text-[10px]">manager.toml</code> ·
+          DB overrides <code class="font-mono text-xs">manager.toml</code> ·
           <span class="font-medium text-foreground">Reset falls back to the file</span>
         </p>
       </div>
 
       <div v-for="group in settingGroups" :key="group.caption" class="mt-6 first:mt-5">
-        <p class="text-[11px] font-medium uppercase tracking-widest text-muted-foreground/70">
+        <p class="text-[11px] font-medium uppercase tracking-widest text-muted-foreground/80">
           {{ group.caption }}
         </p>
 
@@ -646,7 +646,7 @@ onUnmounted(() => {
               </h3>
               <span
                 v-if="settingByKey(key)!.overridden"
-                class="rounded-lg bg-primary/10 px-1.5 py-px text-[10px] text-primary"
+                class="rounded-lg bg-primary/10 px-1.5 py-px text-xs text-primary"
               >overridden</span>
             </div>
             <p

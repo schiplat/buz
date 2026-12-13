@@ -381,7 +381,7 @@ onMounted(() => {
               class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning dark:text-warning shrink-0"
             >Protected</span>
           </div>
-          <p v-if="env" class="mt-0.5 text-[12px] text-muted-foreground truncate">
+          <p v-if="env" class="mt-0.5 text-xs text-muted-foreground truncate">
             <code class="font-mono text-[11px] text-muted-foreground/80">{{ env.slug }}</code>
             <template v-if="env.description">
               <span class="mx-1.5 text-muted-foreground/40">·</span>
@@ -400,7 +400,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <p v-if="error" class="notice-danger px-3 py-2 text-[12px] text-destructive dark:text-destructive">
+    <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}
     </p>
 
@@ -414,7 +414,7 @@ onMounted(() => {
             <div>
               <p class="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2">Protection</p>
               <template v-if="env.protection_enabled">
-                <div class="flex flex-wrap gap-x-6 gap-y-3 text-[12px]">
+                <div class="flex flex-wrap gap-x-6 gap-y-3 text-xs">
                   <div>
                     <span class="text-muted-foreground">Min trigger role</span>
                     <div class="mt-0.5 font-medium">{{ env.min_trigger_role || 'developer' }}</div>
@@ -441,7 +441,7 @@ onMounted(() => {
                 Not protected — jobs targeting this environment start without approval.
               </p>
             </div>
-            <div class="flex flex-wrap gap-x-6 gap-y-3 text-[12px]">
+            <div class="flex flex-wrap gap-x-6 gap-y-3 text-xs">
               <div>
                 <span class="text-muted-foreground">Deployment concurrency</span>
                 <div class="mt-0.5 font-medium font-mono">{{ env.deployment_concurrency || 'off' }}</div>
@@ -464,7 +464,7 @@ onMounted(() => {
         <template v-else>
           <div class="px-5 py-4 space-y-4">
             <div class="flex items-center justify-between">
-              <p class="text-[13px] font-medium">Edit environment</p>
+              <p class="text-sm font-medium">Edit environment</p>
               <button
                 type="button"
                 class="text-muted-foreground hover:text-foreground transition-colors"
@@ -476,23 +476,23 @@ onMounted(() => {
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-[12px] font-medium mb-1">Name <span class="text-destructive">*</span></label>
+                <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
                 <input v-model="formName" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35" placeholder="Production" />
               </div>
               <div>
-                <label class="block text-[12px] font-medium mb-1">Slug <span class="text-destructive">*</span></label>
+                <label class="type-field-label block mb-1">Slug <span class="text-destructive">*</span></label>
                 <input v-model="formSlug" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35" placeholder="production" />
               </div>
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Description</label>
+              <label class="type-field-label block mb-1">Description</label>
               <input v-model="formDescription" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-hidden focus-visible:border-foreground/35" placeholder="Optional" />
             </div>
 
             <div class="surface-inset p-3 space-y-3">
               <label class="flex items-start gap-2 cursor-pointer">
                 <input v-model="formProtectionEnabled" type="checkbox" class="mt-0.5" />
-                <span class="text-[12px] leading-snug">
+                <span class="text-xs leading-snug">
                   <span class="font-medium">Enable protection</span>
                   <span class="block text-[11px] text-muted-foreground mt-0.5">
                     Jobs using this environment wait for approval before running.
@@ -500,7 +500,7 @@ onMounted(() => {
                 </span>
               </label>
               <div>
-                <label class="block text-[12px] font-medium mb-1">Deployment concurrency</label>
+                <label class="type-field-label block mb-1">Deployment concurrency</label>
                 <select v-model="formDeploymentConcurrency" class="field-select w-full">
                   <option value="off">off — no cross-pipeline serialization</option>
                   <option value="queue">queue — FIFO across pipelines</option>
@@ -510,13 +510,13 @@ onMounted(() => {
               <template v-if="formProtectionEnabled">
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Min trigger role <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Min trigger role <span class="text-destructive">*</span></label>
                     <select v-model="formMinTriggerRole" class="field-select w-full">
                       <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </div>
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Min approve role <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Min approve role <span class="text-destructive">*</span></label>
                     <select v-model="formMinApproveRole" class="field-select w-full">
                       <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ r }}</option>
                     </select>
@@ -524,7 +524,7 @@ onMounted(() => {
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Require approvals <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Require approvals <span class="text-destructive">*</span></label>
                     <input
                       v-model.number="formRequireApprovals"
                       type="number"
@@ -533,7 +533,7 @@ onMounted(() => {
                     />
                   </div>
                   <div>
-                    <label class="block text-[12px] font-medium mb-1">Timeout (seconds) <span class="text-destructive">*</span></label>
+                    <label class="type-field-label block mb-1">Timeout (seconds) <span class="text-destructive">*</span></label>
                     <input
                       v-model.number="formApprovalTimeoutSeconds"
                       type="number"
@@ -544,7 +544,7 @@ onMounted(() => {
                 </div>
                 <label class="flex items-start gap-2 cursor-pointer">
                   <input v-model="formForbidSelfApprove" type="checkbox" class="mt-0.5" />
-                  <span class="text-[12px] leading-snug">
+                  <span class="text-xs leading-snug">
                     <span class="font-medium">Forbid self-approve</span>
                     <span class="block text-[11px] text-muted-foreground mt-0.5">
                       The user who triggered the job cannot approve it.
@@ -565,14 +565,14 @@ onMounted(() => {
       <div class="surface-card overflow-hidden">
         <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/40">
           <div>
-            <p class="text-[13px] font-medium">Host name / label allowlist</p>
+            <p class="text-sm font-medium">Host name / label allowlist</p>
             <p class="mt-0.5 text-[11px] text-muted-foreground">
               Empty means unrestricted. Once populated, each static SSH target must match a listed Host name or label.
             </p>
           </div>
         </div>
         <div class="p-5 space-y-3">
-          <p v-if="allowlistError" class="notice-danger px-3 py-2 text-[12px] text-destructive dark:text-destructive">
+          <p v-if="allowlistError" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
             {{ allowlistError }}
           </p>
           <form v-if="auth.isPlatformAdmin" class="flex flex-col sm:flex-row gap-2" @submit.prevent="addHostAllowlistEntry">
@@ -585,7 +585,7 @@ onMounted(() => {
           </form>
           <div v-if="env.host_allowlist.length" class="divide-y divide-border/20 rounded-lg border border-border/40">
             <div v-for="entry in env.host_allowlist" :key="`${entry.kind}:${entry.value}`" class="flex items-center gap-3 px-3 py-2.5">
-              <span class="mono-chip text-[10px] uppercase">{{ entry.kind }}</span>
+              <span class="mono-chip text-[11px] uppercase">{{ entry.kind }}</span>
               <code class="flex-1 break-all text-xs">{{ entry.value }}</code>
               <UiButton v-if="auth.isPlatformAdmin" variant="ghost" size="sm" title="Remove allowlist entry" @click="removeHostAllowlistEntry(entry)"><Trash2 class="h-3.5 w-3.5 text-destructive" /></UiButton>
             </div>
@@ -601,7 +601,7 @@ onMounted(() => {
         <div class="surface-card overflow-hidden flex flex-col min-w-0">
           <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/40 shrink-0">
             <div class="min-w-0">
-              <p class="text-[13px] font-medium">Variable overrides</p>
+              <p class="text-sm font-medium">Variable overrides</p>
               <p class="text-[11px] text-muted-foreground mt-0.5 truncate">
                 Unbound Variables keep the shared Default.
               </p>
@@ -621,7 +621,7 @@ onMounted(() => {
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-[13px]">
+              <table class="w-full text-sm">
                 <thead>
                   <tr class="border-b border-border/40 bg-muted/40">
                     <th class="text-left px-4 py-2.5">
@@ -649,7 +649,7 @@ onMounted(() => {
                   <tr v-for="o in pagedOverrides" :key="o.var_id" class="hover:bg-muted/40">
                     <td class="px-4 py-3">
                       <span
-                        class="block font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                        class="block font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                         :title="o.var_name"
                       >{{ o.var_name }}</span>
                     </td>
@@ -683,7 +683,7 @@ onMounted(() => {
         <div class="surface-card overflow-hidden flex flex-col min-w-0">
           <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/40 shrink-0">
             <div class="min-w-0">
-              <p class="text-[13px] font-medium">Secret overrides</p>
+              <p class="text-sm font-medium">Secret overrides</p>
               <p class="text-[11px] text-muted-foreground mt-0.5 truncate">
                 Values never shown after save; allowlist only.
               </p>
@@ -703,7 +703,7 @@ onMounted(() => {
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-[13px]">
+              <table class="w-full text-sm">
                 <thead>
                   <tr class="border-b border-border/40 bg-muted/40">
                     <th class="text-left px-4 py-2.5">
@@ -731,7 +731,7 @@ onMounted(() => {
                   <tr v-for="o in pagedSecretOverrides" :key="o.secret_id" class="hover:bg-muted/40">
                     <td class="px-4 py-3">
                       <span
-                        class="block font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                        class="block font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                         :title="o.secret_name"
                       >{{ o.secret_name }}</span>
                     </td>
@@ -771,22 +771,22 @@ onMounted(() => {
       <div v-if="showOverrideDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showOverrideDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">Add Variable override</h3>
+          <h3 class="text-base font-semibold mb-5">Add Variable override</h3>
           <p
             v-if="overrideDialogError"
-            class="mb-4 notice-danger px-3 py-2 text-[12px] text-destructive dark:text-destructive"
+            class="mb-4 notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive"
           >
             {{ overrideDialogError }}
           </p>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium mb-1">Variable <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Variable <span class="text-destructive">*</span></label>
               <select v-model="overrideVarId" class="field-select w-full font-mono">
                 <option v-for="v in unboundVars" :key="v.id" :value="v.id">{{ v.name }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Override value <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Override value <span class="text-destructive">*</span></label>
               <textarea v-model="overrideValue" rows="4" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-hidden focus-visible:border-foreground/35 resize-y" />
             </div>
           </div>
@@ -803,22 +803,22 @@ onMounted(() => {
       <div v-if="showSecretOverrideDialog" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showSecretOverrideDialog = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">Add Secret override</h3>
+          <h3 class="text-base font-semibold mb-5">Add Secret override</h3>
           <p
             v-if="secretOverrideDialogError"
-            class="mb-4 notice-danger px-3 py-2 text-[12px] text-destructive dark:text-destructive"
+            class="mb-4 notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive"
           >
             {{ secretOverrideDialogError }}
           </p>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium mb-1">Secret <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Secret <span class="text-destructive">*</span></label>
               <select v-model="overrideSecretId" class="field-select w-full font-mono">
                 <option v-for="s in unboundSecrets" :key="s.id" :value="s.id">{{ s.name }} ({{ s.kind }})</option>
               </select>
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Override value <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Override value <span class="text-destructive">*</span></label>
               <textarea
                 v-model="overrideSecretValue"
                 rows="4"

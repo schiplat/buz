@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* Tests quote class names as samples (the type-scale gate's bad examples);
+   they must not become candidates for generated CSS. */
+@source not './__tests__';
+
 @theme {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -132,7 +136,7 @@
 }
 
 @utility field-select-sm {
-  @apply h-8 appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-xs outline-hidden transition-colors focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60;
+  @apply h-8 appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-xs tracking-normal outline-hidden transition-colors focus-visible:border-foreground/35 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
@@ -183,12 +187,24 @@
   @apply px-6 md:px-8;
 }
 
+/* ---- Typography scale ----------------------------------------------------
+   Font size is a role with one value, and nothing outside these steps exists —
+   src/__tests__/typographyScale.test.ts fails `npm test` on any other size.
+
+     20px  text-xl       page title (h1)
+     18px  text-lg       stat numbers
+     16px  text-base     card / section heading, dialog title (h2)
+     14px  text-sm       body, form controls, table cells, nav, field labels (h3)
+     12px  text-xs       secondary text, hints, mono values, compact controls
+     11px  text-[11px]   uppercase labels, chips, table headers, summary text
+
+   Resize by role: move the text to the role it is, never add a step. */
 @utility type-meta {
-  @apply text-xs leading-relaxed text-muted-foreground;
+  @apply text-xs leading-relaxed tracking-normal text-muted-foreground;
 }
 
 /* Section/card heading (14px semibold, normal case). Dense settings surfaces
-   use this step instead of the 16px base h2 — see the typography scale. */
+   use this step instead of the 16px base h2. */
 @utility type-heading {
   @apply text-sm font-semibold tracking-tight text-foreground;
 }
@@ -200,17 +216,22 @@
 }
 
 /* Form field label: same weight/size as a heading, foreground colour, normal
-   case. Uppercase eyebrow labels are for table columns and chips, not fields. */
+   case. Uppercase is the 11px label role below, reserved for column headers,
+   chips and eyebrows — never for fields. */
 @utility type-field-label {
   @apply text-sm font-semibold tracking-tight text-foreground;
 }
 
-@utility type-label {
-  @apply text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground;
+/* Uppercase label above a heading or group. One size for every such label on
+   every page, and never fainter than /80. */
+@utility type-eyebrow {
+  @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80;
 }
 
-@utility type-eyebrow {
-  @apply text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground/70;
+/* Vue Flow ships its edge label at 10px. The library stylesheet is outside the
+   gate's reach, so pin it to the scale here. */
+.vue-flow .vue-flow__edge-text {
+  font-size: var(--text-xs);
 }
 
 @utility field-error {
@@ -270,7 +291,7 @@
 }
 
 @utility mono-chip {
-  @apply inline-flex max-w-full items-center truncate rounded-lg bg-muted/40 px-1.5 py-0.5 font-mono text-xs leading-tight tracking-tight text-foreground/75;
+  @apply inline-flex max-w-full items-center truncate rounded-lg bg-muted/40 px-1.5 py-0.5 font-mono text-xs leading-tight tracking-normal text-foreground/75;
 }
 
 @layer utilities {
@@ -329,6 +350,11 @@
     min-height: 100vh;
     font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.011em;
+  }
+
+  /* That tightening is tuned for 14px and up: 12px and below is set solid. */
+  :where(.text-xs, .text-\[11px\]) {
+    letter-spacing: 0;
   }
 
   h1 { @apply text-xl font-semibold tracking-tight text-foreground; }

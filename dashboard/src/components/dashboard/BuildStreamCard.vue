@@ -93,12 +93,12 @@ const empty = computed(() => !props.loading && props.jobs.length === 0)
           >
             <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="statusDotClass(j.status)" />
             <span class="min-w-0 flex-1">
-              <span class="block truncate font-mono text-[12.5px] font-medium leading-snug text-foreground/90">
+              <span class="block truncate font-mono text-xs font-medium leading-snug text-foreground/90">
                 {{ j.pipeline_name || j.pipeline_id }}
               </span>
               <span class="mt-0.5 flex items-center gap-1.5">
                 <span
-                  class="rounded-lg bg-muted/40 px-1 py-px text-[10px] font-medium uppercase tracking-wide text-muted-foreground"
+                  class="rounded-lg bg-muted/40 px-1 py-px text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
                 >
                   {{ triggerLabel(j.trigger_by) }}
                 </span>
@@ -106,7 +106,7 @@ const empty = computed(() => !props.loading && props.jobs.length === 0)
               </span>
             </span>
             <span
-              class="shrink-0 text-[10px] font-semibold uppercase tracking-wide"
+              class="shrink-0 text-[11px] font-semibold uppercase tracking-wide"
               :class="
                 j.status === 'success'
                   ? 'text-success'

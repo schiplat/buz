@@ -108,7 +108,7 @@ onMounted(load)
       </div>
       <template v-else>
         <div class="overflow-x-auto">
-          <table class="w-full text-[13px]">
+          <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-border/40 bg-muted/40">
                 <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Name</th>
@@ -125,7 +125,7 @@ onMounted(load)
               <tr v-for="t in tokens" :key="t.id" class="hover:bg-muted/40">
                 <td class="px-5 py-3">
                   <span
-                    class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
                     :title="t.name"
                   >{{ t.name }}</span>
                 </td>
@@ -134,7 +134,7 @@ onMounted(load)
                 <td class="px-5 py-3">
                   <span
                     v-if="t.scope === 'full'"
-                    class="inline-flex w-fit items-center rounded-lg bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning dark:text-warning"
+                    class="inline-flex w-fit items-center rounded-lg bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning dark:text-warning"
                     title="Legacy creator-equivalent band (pre-scope token). Still full operations-plane access, but identity and governance endpoints are denied; it retires when revoked."
                   >Full (legacy)</span>
                   <span
@@ -144,7 +144,7 @@ onMounted(load)
                   >Ops</span>
                   <span
                     v-else
-                    class="inline-flex w-fit items-center rounded-md bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                    class="inline-flex w-fit items-center rounded-md bg-muted/40 px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
                     title="Safe methods (GET) only on the operations plane"
                   >Read-only</span>
                 </td>
@@ -177,7 +177,7 @@ onMounted(load)
 
           <template v-if="!createdToken">
             <div>
-              <label class="type-label block mb-1.5">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1.5">Name <span class="text-destructive">*</span></label>
               <input
                 v-model="newName"
                 type="text"
@@ -187,7 +187,7 @@ onMounted(load)
               />
             </div>
             <div>
-              <label class="type-label block mb-1.5">Scope</label>
+              <label class="type-field-label block mb-1.5">Scope</label>
               <div class="space-y-2">
                 <label
                   class="flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors"

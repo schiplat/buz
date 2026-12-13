@@ -140,7 +140,7 @@ function canManageTeam(team: Team | null): boolean {
 
 function nodeClass(active: boolean) {
   return [
-    'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors',
+    'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors',
     active
       ? 'bg-muted font-medium text-foreground'
       : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
@@ -630,15 +630,15 @@ onMounted(load)
       <!-- SSO identity approval queue -->
       <div v-if="isAdmin && pending.length > 0" class="notice-warning overflow-hidden">
         <div class="px-5 py-3 border-b ">
-          <p class="text-[13px] font-medium">Pending SSO identities</p>
+          <p class="text-sm font-medium">Pending SSO identities</p>
           <p class="text-[11px] text-muted-foreground mt-0.5">
             Sign-ins refused because auto-provision is off. Approve to bind to an account (or create a new one), or dismiss.
           </p>
         </div>
         <div class="divide-y divide-border/20">
           <div v-for="item in pending" :key="item.id" class="px-5 py-3 space-y-2">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <span class="font-mono text-[12px] text-foreground/90">{{ item.email || item.subject }}</span>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span class="font-mono text-xs text-foreground/90">{{ item.email || item.subject }}</span>
               <span v-if="item.display_name" class="text-muted-foreground text-xs">{{ item.display_name }}</span>
               <span class="text-[11px] text-muted-foreground">{{ item.attempts }} attempt{{ item.attempts === 1 ? '' : 's' }} · last {{ item.last_seen_at?.slice(0, 19).replace('T', ' ') }}</span>
             </div>
@@ -693,7 +693,7 @@ onMounted(load)
         <!-- ── left: teams tree ─────────────────────────────────────────── -->
         <aside class="overflow-hidden surface-card">
           <div v-if="!isAdmin" class="flex items-center justify-between px-4 pt-3.5 pb-2.5">
-            <h2 class="text-[13.5px] font-semibold">My teams</h2>
+            <h2 class="text-sm font-semibold">My teams</h2>
           </div>
           <div v-else class="px-4 pt-3.5 pb-1">
             <p class="type-eyebrow">Accounts</p>
@@ -718,7 +718,7 @@ onMounted(load)
             >
               <Clock class="h-4 w-4 shrink-0" />
               <span class="min-w-0 flex-1 truncate text-left">Ungrouped</span>
-              <span class="rounded-lg bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+              <span class="rounded-lg bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning">
                 {{ ungroupedUsers.length }} no team
               </span>
             </button>
@@ -765,8 +765,8 @@ onMounted(load)
         >
           <div class="flex flex-wrap items-center gap-3 px-4 pt-3.5 pb-3">
             <div class="min-w-0">
-              <h2 class="text-[13.5px] font-semibold">All accounts</h2>
-              <p class="mt-0.5 text-[11.5px] text-muted-foreground">Platform-wide accounts and their sign-in origin. Team membership lives in the tree.</p>
+              <h2 class="text-sm font-semibold">All accounts</h2>
+              <p class="mt-0.5 text-xs text-muted-foreground">Platform-wide accounts and their sign-in origin. Team membership lives in the tree.</p>
             </div>
             <input
               v-model="searchQuery"
@@ -783,7 +783,7 @@ onMounted(load)
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-[13px]">
+              <table class="w-full text-sm">
                 <thead>
                   <tr class="border-y border-border/40 bg-muted/40">
                     <th class="text-left px-4 py-2.5">
@@ -811,7 +811,7 @@ onMounted(load)
                 <tbody class="divide-y divide-border/20">
                   <tr v-for="u in pageItems" :key="u.id" class="hover:bg-muted/40">
                     <td class="px-4 py-2.5">
-                      <span class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
+                      <span class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
                       <span
                         v-if="ssoBadgeByUser.get(u.id)"
                         class="chip-info ml-2 align-middle"
@@ -882,13 +882,13 @@ onMounted(load)
         >
           <div class="flex flex-wrap items-start gap-3 px-4 pt-3.5 pb-3">
             <div class="min-w-0">
-              <h2 class="text-[13.5px] font-semibold">{{ selectedTeam.name }} · members</h2>
-              <p class="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
+              <h2 class="text-sm font-semibold">{{ selectedTeam.name }} · members</h2>
+              <p class="mt-0.5 font-mono text-xs text-muted-foreground">
                 {{ selectedTeam.slug }}<template v-if="selectedTeam.description"> · {{ selectedTeam.description }}</template>
               </p>
             </div>
             <div class="ml-auto flex items-center gap-2">
-              <span v-if="selectedTeam.my_role" class="rounded-lg bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+              <span v-if="selectedTeam.my_role" class="rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 your role: {{ selectedTeam.my_role }}
               </span>
               <UiButton
@@ -905,7 +905,7 @@ onMounted(load)
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full text-[13px]">
+            <table class="w-full text-sm">
               <thead>
                 <tr class="border-y border-border/40 bg-muted/40">
                   <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Member</th>
@@ -916,8 +916,8 @@ onMounted(load)
               <tbody class="divide-y divide-border/20">
                 <tr v-for="m in membersOf(selectedTeam.id)" :key="m.user_id" class="hover:bg-muted/40">
                   <td class="px-4 py-2.5">
-                    <span class="font-mono text-[12px] font-medium text-foreground/90">{{ m.username }}</span>
-                    <span v-if="m.user_id === auth.userId" class="ml-2 text-[10px] text-muted-foreground">you</span>
+                    <span class="font-mono text-xs font-medium text-foreground/90">{{ m.username }}</span>
+                    <span v-if="m.user_id === auth.userId" class="ml-2 text-xs text-muted-foreground">you</span>
                     <span v-if="m.display_name" class="ml-2 text-xs text-muted-foreground">{{ m.display_name }}</span>
                   </td>
                   <td class="px-4 py-2.5 text-xs">
@@ -978,15 +978,15 @@ onMounted(load)
           class="min-w-0 overflow-hidden surface-card"
         >
           <div class="px-4 pt-3.5 pb-3">
-            <h2 class="text-[13.5px] font-semibold">Ungrouped</h2>
-            <p class="mt-0.5 text-[11.5px] text-muted-foreground">Accounts with no team membership. Assign a team and role right here, or manage the team from the tree.</p>
+            <h2 class="text-sm font-semibold">Ungrouped</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Accounts with no team membership. Assign a team and role right here, or manage the team from the tree.</p>
           </div>
           <div v-if="ungroupedUsers.length === 0" class="flex flex-col items-center justify-center py-14 text-muted-foreground">
             <Users class="h-9 w-9 mb-3 text-muted-foreground/20" />
             <p class="text-sm">Every account belongs to a team.</p>
           </div>
           <template v-else>
-            <table class="w-full text-[13px]">
+            <table class="w-full text-sm">
               <thead>
                 <tr class="border-y border-border/40 bg-muted/40">
                   <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Account</th>
@@ -997,7 +997,7 @@ onMounted(load)
               <tbody class="divide-y divide-border/20">
                 <tr v-for="u in ungroupedUsers" :key="u.id" class="hover:bg-muted/40">
                   <td class="px-4 py-2.5">
-                    <span class="font-mono text-[12px] font-medium text-foreground/90">{{ u.username }}</span>
+                    <span class="font-mono text-xs font-medium text-foreground/90">{{ u.username }}</span>
                     <span
                       v-if="ssoBadgeByUser.get(u.id)"
                       class="chip-info ml-2 align-middle"
@@ -1062,19 +1062,19 @@ onMounted(load)
       <div v-if="showCreateUser" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showCreateUser = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">New user</h3>
+          <h3 class="text-base font-semibold mb-5">New user</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium mb-1">Username <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Username <span class="text-destructive">*</span></label>
               <input v-model="formUsername" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Password <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Password <span class="text-destructive">*</span></label>
               <input v-model="formPassword" type="password" autocomplete="new-password" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
               <p class="type-meta mt-1">{{ PASSWORD_POLICY_HINT }}</p>
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Display name</label>
+              <label class="type-field-label block mb-1">Display name</label>
               <input v-model="formDisplay" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
             </div>
             <label class="flex items-center gap-2 text-sm">
@@ -1098,18 +1098,18 @@ onMounted(load)
       <div v-if="showCreateTeam" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="showCreateTeam = false" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-5">New team</h3>
+          <h3 class="text-base font-semibold mb-5">New team</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-[12px] font-medium mb-1">Name <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Name <span class="text-destructive">*</span></label>
               <input v-model="formName" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Backend" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Slug <span class="text-destructive">*</span></label>
+              <label class="type-field-label block mb-1">Slug <span class="text-destructive">*</span></label>
               <input v-model="formSlug" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono" placeholder="backend" />
             </div>
             <div>
-              <label class="block text-[12px] font-medium mb-1">Description</label>
+              <label class="type-field-label block mb-1">Description</label>
               <input v-model="formDesc" class="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
             </div>
           </div>
@@ -1125,7 +1125,7 @@ onMounted(load)
       <div v-if="unbindTarget" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="closeUnbind" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6">
-          <h3 class="text-[15px] font-semibold mb-1">Unlink SSO identity</h3>
+          <h3 class="text-base font-semibold mb-1">Unlink SSO identity</h3>
           <p class="type-heading-desc mb-5">
             <span class="font-mono">{{ unbindTarget.user.username }}</span> signs in through
             <span class="font-mono">oidc</span> as
@@ -1147,7 +1147,7 @@ onMounted(load)
             </li>
           </ul>
           <div class="mt-4">
-            <label class="block text-[12px] font-medium mb-1">
+            <label class="type-field-label block mb-1">
               {{ unbindNeedsPassword ? 'New password' : 'Rotate password (optional)' }}
             </label>
             <input

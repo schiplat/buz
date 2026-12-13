@@ -464,7 +464,7 @@ async function handleToggleActive(p: Pipeline) {
         @click="toggleStatusFilter('running')"
       >
         <span class="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true"></span>
-        <span class="font-mono text-[12px] font-medium tabular-nums" :class="runningJobs.length === 0 && 'text-muted-foreground/50'">{{ runningJobs.length }}</span>
+        <span class="font-mono text-xs font-medium tabular-nums" :class="runningJobs.length === 0 && 'text-muted-foreground/50'">{{ runningJobs.length }}</span>
         <span>Running</span>
       </button>
       <button
@@ -476,7 +476,7 @@ async function handleToggleActive(p: Pipeline) {
         @click="toggleStatusFilter('approval')"
       >
         <span class="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true"></span>
-        <span class="font-mono text-[12px] font-medium tabular-nums" :class="pendingJobs.length === 0 && 'text-muted-foreground/50'">{{ pendingJobs.length }}</span>
+        <span class="font-mono text-xs font-medium tabular-nums" :class="pendingJobs.length === 0 && 'text-muted-foreground/50'">{{ pendingJobs.length }}</span>
         <span>Approval</span>
       </button>
       <button
@@ -488,7 +488,7 @@ async function handleToggleActive(p: Pipeline) {
         @click="toggleStatusFilter('queued')"
       >
         <span class="h-1.5 w-1.5 rounded-full bg-info" aria-hidden="true"></span>
-        <span class="font-mono text-[12px] font-medium tabular-nums" :class="queuedJobs.length === 0 && 'text-muted-foreground/50'">{{ queuedJobs.length }}</span>
+        <span class="font-mono text-xs font-medium tabular-nums" :class="queuedJobs.length === 0 && 'text-muted-foreground/50'">{{ queuedJobs.length }}</span>
         <span>Queued</span>
       </button>
       <span class="mx-2 hidden h-3.5 w-px bg-border/60 sm:block" aria-hidden="true"></span>
@@ -501,7 +501,7 @@ async function handleToggleActive(p: Pipeline) {
         @click="toggleStatusFilter('passed')"
       >
         <span class="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true"></span>
-        <span class="font-mono text-[12px] font-medium tabular-nums" :class="passedJobs24h.length === 0 && 'text-muted-foreground/50'">{{ passedJobs24h.length }}</span>
+        <span class="font-mono text-xs font-medium tabular-nums" :class="passedJobs24h.length === 0 && 'text-muted-foreground/50'">{{ passedJobs24h.length }}</span>
         <span>Passed · 24h</span>
       </button>
       <button
@@ -513,21 +513,21 @@ async function handleToggleActive(p: Pipeline) {
         @click="toggleStatusFilter('failed')"
       >
         <span class="h-1.5 w-1.5 rounded-full bg-destructive" aria-hidden="true"></span>
-        <span class="font-mono text-[12px] font-medium tabular-nums" :class="failedJobs24h.length === 0 ? 'text-muted-foreground/50' : 'text-destructive'">{{ failedJobs24h.length }}</span>
+        <span class="font-mono text-xs font-medium tabular-nums" :class="failedJobs24h.length === 0 ? 'text-muted-foreground/50' : 'text-destructive'">{{ failedJobs24h.length }}</span>
         <span>Failed · 24h</span>
       </button>
-      <span class="ml-auto inline-flex items-center gap-2.5 pl-3 text-[10.5px] text-muted-foreground">
+      <span class="ml-auto inline-flex items-center gap-2.5 pl-3 text-xs text-muted-foreground">
         <span><strong class="font-mono font-medium text-foreground/70">{{ activeCount }}</strong> active · <strong class="font-mono font-medium text-foreground/70">{{ totalJobCount }}</strong> total</span>
         <button
           v-if="statusFilter"
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg bg-muted/40 px-1.5 py-0.5 text-[10px] transition-colors hover:bg-muted/40"
+          class="inline-flex items-center gap-1 rounded-lg bg-muted/40 px-1.5 py-0.5 text-xs transition-colors hover:bg-muted/40"
           @click="statusFilter = ''"
         >
           Clear filter <X class="h-2.5 w-2.5" />
         </button>
         <span
-          class="inline-flex items-center gap-1 font-mono text-[8.5px] uppercase tracking-[0.08em] text-muted-foreground/60"
+          class="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground/80"
           title="Auto-refreshes every 5s"
         >
           <span class="h-1 w-1 rounded-full bg-success" aria-hidden="true"></span>
@@ -614,7 +614,7 @@ async function handleToggleActive(p: Pipeline) {
                 <td>
                   <div class="flex items-center gap-2">
                     <button
-                      class="font-mono text-[12px] font-medium leading-snug text-foreground/90 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer break-all"
+                      class="font-mono text-xs font-medium leading-snug text-foreground/90 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer break-all"
                       :title="p.name"
                       @click="router.push(`/pipelines/${p.id}/stage`)"
                     >{{ p.name }}</button>
@@ -627,7 +627,7 @@ async function handleToggleActive(p: Pipeline) {
                       Params
                       <span
                         v-if="(p.input_defs || []).some((d) => d.masking)"
-                        class="text-[10px] uppercase tracking-wide text-info/90"
+                        class="text-[11px] uppercase tracking-wide text-info/90"
                       >mask</span>
                     </span>
                   </div>
@@ -731,12 +731,12 @@ async function handleToggleActive(p: Pipeline) {
       <div v-if="triggerTarget" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-xs" @click="cancelTriggerDialog()" />
         <div class="relative z-10 w-full max-w-md mx-4 surface-modal p-6 max-h-[90vh] overflow-y-auto">
-          <h2 class="text-[15px] font-semibold tracking-tight">Trigger Pipeline</h2>
-          <p v-if="triggerHasInputDefs" class="mt-1.5 text-[12px] text-muted-foreground leading-relaxed">
+          <h2 class="text-base font-semibold tracking-tight">Trigger Pipeline</h2>
+          <p v-if="triggerHasInputDefs" class="mt-1.5 text-xs text-muted-foreground leading-relaxed">
             Keys available as <code class="mono-chip text-[11px]">$INPUT_&lt;KEY&gt;</code> in step commands.
             Masked fields are redacted in logs.
           </p>
-          <p v-else class="mt-1.5 text-[12px] text-muted-foreground leading-relaxed">
+          <p v-else class="mt-1.5 text-xs text-muted-foreground leading-relaxed">
             No declared parameters. Optionally enable Verbose/Debug, then Run.
           </p>
 
@@ -745,7 +745,7 @@ async function handleToggleActive(p: Pipeline) {
             role="alert"
             class="mt-4 rounded-xl bg-destructive/10 px-3 py-2.5 text-destructive"
           >
-            <p class="text-[13px] font-semibold tracking-tight">{{ triggerError.title }}</p>
+            <p class="text-sm font-semibold tracking-tight">{{ triggerError.title }}</p>
             <p v-if="triggerError.summary" class="mt-1 text-[11px] font-mono text-destructive/80 truncate" :title="triggerError.summary">
               {{ triggerError.summary }}
             </p>
@@ -753,7 +753,7 @@ async function handleToggleActive(p: Pipeline) {
               <li
                 v-for="(item, i) in triggerError.items"
                 :key="i"
-                class="text-[12px] leading-relaxed"
+                class="text-xs leading-relaxed"
               >
                 <code
                   v-if="item.field"
@@ -772,16 +772,16 @@ async function handleToggleActive(p: Pipeline) {
               :class="triggerErrorFields.has(pair.key) ? 'bg-destructive/10' : ''"
             >
               <div class="mb-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="text-[13px] font-mono font-medium text-foreground">{{ pair.key }}</span>
-                <span v-if="pair.required" class="text-destructive text-[12px] leading-none" title="required">*</span>
+                <span class="text-sm font-mono font-medium text-foreground">{{ pair.key }}</span>
+                <span v-if="pair.required" class="text-destructive text-xs leading-none" title="required">*</span>
                 <span v-else class="text-[11px] text-muted-foreground/70">(optional)</span>
                 <span
                   v-if="pair.masking"
-                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-info"
+                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info"
                 >masking</span>
                 <span
                   v-if="pair.type"
-                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-[10px] font-medium text-info"
+                  class="rounded-lg bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info"
                 >{{ pair.type }}</span>
               </div>
               <select
@@ -811,7 +811,7 @@ async function handleToggleActive(p: Pipeline) {
                 :autocomplete="pair.masking ? 'new-password' : 'off'"
               />
             </div>
-            <p v-if="triggerErrorFields.size > 0" class="text-[12px] text-destructive">
+            <p v-if="triggerErrorFields.size > 0" class="text-xs text-destructive">
               {{ triggerErrorFields.size }} invalid field(s) — fix them and trigger again.
             </p>
           </div>
@@ -819,7 +819,7 @@ async function handleToggleActive(p: Pipeline) {
           <div v-else class="mt-5">
             <button
               type="button"
-              class="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               :disabled="triggeringId !== null"
               @click="toggleAdhocParams"
             >
@@ -860,7 +860,7 @@ async function handleToggleActive(p: Pipeline) {
               </div>
               <button
                 type="button"
-                class="flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary/80 transition-colors"
+                class="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
                 :disabled="triggeringId !== null"
                 @click="addTriggerInputPair"
               >
@@ -870,7 +870,7 @@ async function handleToggleActive(p: Pipeline) {
           </div>
 
           <div class="mt-5">
-            <label class="mb-1.5 block text-[12px] font-medium">Environment <span class="text-destructive">*</span></label>
+            <label class="type-field-label mb-1.5 block">Environment <span class="text-destructive">*</span></label>
             <select
               v-model="triggerEnvironment"
               class="field-select w-full"
@@ -900,7 +900,7 @@ async function handleToggleActive(p: Pipeline) {
           </div>
 
           <div class="mt-5 space-y-2.5">
-            <label class="flex cursor-pointer items-center gap-2 text-[12px]">
+            <label class="flex cursor-pointer items-center gap-2 text-xs">
               <input v-model="triggerVerbose" type="checkbox" :disabled="triggeringId !== null" />
               <span class="font-medium">Verbose — more log detail</span>
               <span
@@ -913,7 +913,7 @@ async function handleToggleActive(p: Pipeline) {
             </label>
             <label
               v-if="auth.isPlatformAdmin"
-              class="flex cursor-pointer items-center gap-2 text-[12px]"
+              class="flex cursor-pointer items-center gap-2 text-xs"
             >
               <input v-model="triggerDebug" type="checkbox" :disabled="triggeringId !== null" />
               <span class="font-medium text-warning">Debug — show secrets (24h)</span>

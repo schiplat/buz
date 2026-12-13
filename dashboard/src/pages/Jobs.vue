@@ -72,9 +72,9 @@ async function handleCancel(jobId: string) {
           </thead>
           <tbody>
             <tr v-for="j in filteredJobs" :key="j.id" class="clickable">
-              <td class="font-mono text-[12px] font-medium leading-snug text-foreground/90 break-all">
+              <td class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all">
                 {{ j.pipeline_name || j.pipeline_id }}
-                <span v-if="j.run_number" class="ml-1 rounded-sm bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">#{{ j.run_number }}</span>
+                <span v-if="j.run_number" class="ml-1 rounded-sm bg-muted px-1 py-0.5 text-xs text-muted-foreground">#{{ j.run_number }}</span>
               </td>
               <td>
                 <StatusBadge :status="j.status" />

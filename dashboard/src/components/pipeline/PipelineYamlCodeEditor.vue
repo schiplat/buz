@@ -55,7 +55,7 @@ let lastResult: YamlValidationResult | null = null
 const editorTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
+    fontSize: '14px',
     backgroundColor: 'transparent',
   },
   '.cm-scroller': {
