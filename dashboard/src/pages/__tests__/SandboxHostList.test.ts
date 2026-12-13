@@ -33,7 +33,11 @@ vi.mock('@/api/sandboxHosts', () => ({
 vi.mock('@/api/teams', () => ({ teamsApi: { list: vi.fn() } }))
 vi.mock('@/api/adminSettings', () => ({ adminSettingsApi }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => authState }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  // The page writes ?step= back on tab switches (deep-linkable tabs).
+  useRouter: () => ({ replace: vi.fn() }),
+}))
 vi.mock('@/composables/useAppDialog', () => ({ useAppDialog: () => dialog }))
 
 let app: App | undefined
@@ -348,10 +352,10 @@ describe('SandboxHostList — platform defaults dialog', () => {
   }
 
   async function openDefaultsDialog() {
+    // The defaults editor is now INLINE on setup step 1 (the dialog retired);
+    // the panel is v-show controlled, so its DOM is present from mount —
+    // no switch needed. The name stays for continuity with the assertions.
     const view = await mountPage({ grants: [], defaults: defaultsPayload })
-    buttonByText(view, 'Platform defaults').dispatchEvent(
-      new MouseEvent('click', { bubbles: true }),
-    )
     await flush()
     return view
   }
@@ -403,7 +407,8 @@ describe('SandboxHostList — platform defaults dialog', () => {
     smallMemory.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
 
-    buttonByText(view, 'Save defaults').dispatchEvent(
+    // The inline editor's save button reads "Save — bumps desired versions".
+    buttonByText(view, 'Save — bumps desired versions').dispatchEvent(
       new MouseEvent('click', { bubbles: true }),
     )
     await flush()

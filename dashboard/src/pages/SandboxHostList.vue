@@ -6,13 +6,18 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   Copy,
+  ExternalLink,
   KeyRound,
+  Layers,
   Plus,
   RefreshCw,
   Search,
+  Server,
   ShieldCheck,
   Trash2,
+  Upload,
   X,
 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -28,7 +33,7 @@ import {
 import { teamsApi, type Team } from '@/api/teams'
 import { adminSettingsApi } from '@/api/adminSettings'
 import { useAuthStore } from '@/stores/auth'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const auth = useAuthStore()
 
@@ -67,6 +72,7 @@ async function toggleApprovals() {
 }
 
 const route = useRoute()
+const router = useRouter()
 import { type ResourceGrant } from '@/api/sandboxHosts'
 import { formatLocalShort } from '@/utils/time'
 
@@ -547,6 +553,109 @@ const PROFILE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
 const MEMORY_RE = /^[0-9]+[bkmg]?$/
 const TIER_NAMES = ['container', 'sandbox', 'vm'] as const
 
+/** ── Setup journey: four steps in the order the docs prescribe ──
+ *  (choose tiers → install & enroll → publish → verify). Every status is
+ *  derived from data the page already loads — no backend changes, no new
+ *  truth source. The "next" pointer names the first pending step's action. */
+const DOCS_INSTALL_URL = 'https://buz.docs.sconts.com/docs/03-operations/sandbox-host/'
+const DOCS_TIERS_URL =
+  'https://buz.docs.sconts.com/docs/01-architecture/execution/sandbox-isolation-tiers/'
+
+/** Real install / verify commands — copied verbatim from the installation
+ *  guide (docs/03-operations/sandbox-host.md §2 and §6), never invented. */
+const INSTALL_COMPOSE = `# container / sandbox tiers
+docker compose -f docker/docker-compose.yml --profile sandbox up -d
+
+# ... add the vm tier (requires /dev/kvm on the host)
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.vm.yml \\
+  --profile sandbox up -d`
+const VERIFY_COMMANDS = `buz-sandboxd --doctor            # prerequisites per tier
+buz-sandboxd --healthcheck       # service health
+systemctl status buz-sandboxd    # or: docker compose ... ps`
+
+const configuredTierCount = computed(
+  () => TIER_NAMES.filter((n) => platformDefaults.value[n]?.image?.trim()).length,
+)
+const configuredProfileCount = computed(() => Object.keys(platformDefaultProfiles.value).length)
+
+const driftHosts = computed(() => hosts.value.filter((h) => !h.pushed && h.desired_version > 0))
+const unconfiguredHosts = computed(() => hosts.value.filter((h) => h.desired_version === 0))
+const offlineHosts = computed(() => hosts.value.filter((h) => !h.live))
+
+const setupSteps = computed<{ key: StepKey; short: string; title: string; done: boolean; meta: string; pending: string }[]>(() => {
+  const step1Done = configuredProfileCount.value > 0
+  const step2Done = hosts.value.length > 0
+  const step3Done = step2Done && driftHosts.value.length === 0 && unconfiguredHosts.value.length === 0
+  const step4Done = step2Done && offlineHosts.value.length === 0
+  return [
+    {
+      key: 'tiers',
+      short: 'Tiers & sizes',
+      title: 'Choose tiers & job sizes',
+      done: step1Done,
+      meta: `${configuredTierCount.value} tiers · ${configuredProfileCount.value} job sizes`,
+      pending: 'Configure the catalog first',
+    },
+    {
+      key: 'enroll',
+      short: 'Enroll hosts',
+      title: 'Install sandboxd & enroll each host',
+      done: step2Done,
+      meta: step2Done ? `${hosts.value.length} host${hosts.value.length === 1 ? '' : 's'} enrolled` : 'no hosts yet',
+      pending: 'Enroll your first host',
+    },
+    {
+      key: 'publish',
+      short: 'Publish',
+      title: 'Publish the configuration',
+      done: step3Done,
+      meta: !step2Done
+        ? 'nothing to publish yet'
+        : step3Done
+          ? hosts.value.length === 1
+            ? `v${hosts.value[0].applied_version} applied on 1/1 host`
+            : `v${Math.min(...hosts.value.map((h) => h.applied_version))} applied on ${hosts.value.length}/${hosts.value.length} hosts`
+          : `${driftHosts.value.length + unconfiguredHosts.value.length} host(s) not synced`,
+      pending: 'Publish to the waiting hosts',
+    },
+    {
+      key: 'verify',
+      short: 'Verify',
+      title: 'Verify each host',
+      done: step4Done,
+      meta: !step2Done
+        ? 'enroll a host first'
+        : step4Done
+          ? `${hosts.value.length}/${hosts.value.length} online & synced`
+          : `${offlineHosts.value.length} host(s) offline or unreachable`,
+      pending: 'Run doctor on the pending host(s)',
+    },
+  ]
+})
+
+const setupDoneCount = computed(() => setupSteps.value.filter((s) => s.done).length)
+const firstPendingStep = computed(() => setupSteps.value.find((s) => !s.done))
+const nextSetupAction = computed(() => {
+  const step = firstPendingStep.value
+  if (!step) return 'All set — run one job per tier to confirm the envelopes'
+  if (step.key === 'publish' && driftHosts.value.length) {
+    const maxDesired = Math.max(0, ...hosts.value.map((h) => h.desired_version))
+    return `Publish v${maxDesired} — ${driftHosts.value.length} host(s) awaiting fetch`
+  }
+  return step.pending
+})
+/** The key of the step the page should draw attention to (first pending). */
+const activeStepKey = computed(() => firstPendingStep.value?.key ?? '')
+
+/** Catalog names for the step-1 summary, in ladder order (`default` is the
+ *  implicit alias of `small` and is not listed twice). */
+const sortedProfileNames = computed(() =>
+  Object.keys(platformDefaultProfiles.value)
+    .filter((n) => n !== 'default')
+    .sort(sizeAscending),
+)
+
+
 /** Same numbers as the catalog entry, string-compared the way the form holds
  *  them — a row that differs is a legacy host-side override. */
 function sameAsCatalog(row: ProfileRow): boolean {
@@ -948,9 +1057,12 @@ function applyRawJson() {
 
 // ── platform default tiers + default profiles (inherited by hosts that leave
 //    a tier or profile undefined) ──
-const showDefaultsDialog = ref(false)
+// Tab 1 edits the platform defaults inline, so the rows are always live —
+// seeded on load and re-seeded after a save refreshes the store values.
 const defaultsRows = ref<TierRow[]>([])
 const defaultsProblems = ref<string[]>([])
+/** Brief inline "saved" acknowledgement on the step-1 panel. */
+const defaultsSavedFlash = ref(false)
 const savingDefaults = ref(false)
 const platformDefaults = ref<Record<string, { image: string; runtime: string }>>({})
 const platformDefaultProfiles = ref<Record<string, ResourceProfile>>({})
@@ -973,7 +1085,7 @@ async function loadDefaults() {
   }
 }
 
-function openDefaultsDialog() {
+function seedDefaultsRows() {
   // One row per known tier so the table reads the same every time.
   defaultsRows.value = TIER_NAMES.map((name) => {
     const existing = platformDefaults.value[name]
@@ -997,7 +1109,6 @@ function openDefaultsDialog() {
       slots: Number(catalog[name].slots) || 1,
     }))
   defaultsProblems.value = []
-  showDefaultsDialog.value = true
 }
 
 function addDefaultProfileRow() {
@@ -1107,7 +1218,11 @@ async function saveDefaults() {
     })
     platformDefaults.value = tiers
     platformDefaultProfiles.value = profiles
-    showDefaultsDialog.value = false
+    seedDefaultsRows()
+    defaultsSavedFlash.value = true
+    setTimeout(() => {
+      defaultsSavedFlash.value = false
+    }, 2500)
     await load()
     await dialog.alert(
       result.bumped_hosts.length
@@ -1140,6 +1255,7 @@ async function load() {
     teams.value = teamList
     grants.value = grantList
     await loadDefaults()
+    seedDefaultsRows()
     if (detailHost.value) {
       detailHost.value =
         hostList.find(
@@ -1153,13 +1269,46 @@ async function load() {
   }
 }
 
+/** Active sub-tab. Setup tabs carry the 1→2→3→4 order; `fleet` sits outside
+ *  the chain as the after-setup area. A `?step=` deep link wins over the
+ *  "first pending setup step" default, and the nav bell's ?approvals=1 lands
+ *  in Fleet policy. */
+type StepKey = 'tiers' | 'enroll' | 'publish' | 'verify' | 'fleet'
+const STEP_ORDER: StepKey[] = ['tiers', 'enroll', 'publish', 'verify']
+const activeStep = ref<StepKey>('tiers')
+
+// The default lands on the first pending step once data has loaded; before
+// that (a bare mount) it stays on 'tiers'. The setupSteps computed below is
+// the single source for the derivation used in onMounted.
+
 onMounted(() => {
-  void load()
+  void load().then(() => {
+    const fromQuery = String(route.query.step ?? '')
+    if (fromQuery === 'fleet') {
+      activeStep.value = 'fleet'
+    } else if (STEP_ORDER.includes(fromQuery as StepKey)) {
+      activeStep.value = fromQuery as StepKey
+    } else {
+      const pending = setupSteps.value.find((s) => !s.done)
+      activeStep.value = (pending?.key as StepKey) ?? 'verify'
+    }
+    // Deep link from the top-nav bell: land on the approvals queue.
+    if (route.query.approvals === '1') {
+      activeStep.value = 'fleet'
+      approvalsTab.value = 'pending'
+    }
+  })
   void loadApprovalsSwitch()
 })
 
-// Deep link from the top-nav bell: land on the approvals queue.
-if (route.query.approvals === '1') approvalsTab.value = 'pending'
+watch(activeStep, (step) => {
+  if (route.query.step !== step) routerReplace(step)
+})
+function routerReplace(step: StepKey) {
+  const query = { ...route.query, step }
+  if (step === 'fleet' && route.query.approvals === '1') delete (query as Record<string, unknown>).approvals
+  void router.replace({ query })
+}
 
 function openEnroll() {
   enrollHostId.value = ''
@@ -1210,6 +1359,18 @@ async function copySnippet() {
   snippetCopied.value = true
   setTimeout(() => {
     snippetCopied.value = false
+  }, 1500)
+}
+
+/** Copy-to-clipboard for the setup journey's command blocks (one flash state
+ *  per block, keyed so two blocks never light up together). */
+const copiedCommand = ref('')
+async function copyCommand(text: string, key: string) {
+  const { copyText } = await import('@/utils/copyText')
+  await copyText(text)
+  copiedCommand.value = key
+  setTimeout(() => {
+    if (copiedCommand.value === key) copiedCommand.value = ''
   }, 1500)
 }
 
@@ -1429,69 +1590,531 @@ async function rotateToken(host: SandboxHost) {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3 flex-wrap">
-      <p class="type-meta max-w-3xl">
-        Enrolled buz-sandboxd instances, one per <code class="mono-chip text-xs">host_id/instance_id</code>. Click a host to manage its config document (which resource profiles it offers) and its per-host access whitelist. Enrolling issues the one-time token sandboxd needs to fetch its document from this Manager.
-      </p>
-      <div class="flex items-center gap-2">
-        <UiButton size="sm" variant="ghost" :loading="loading" @click="load">
-          <RefreshCw class="h-4 w-4" />
-        </UiButton>
-        <UiButton size="sm" variant="outline" @click="openDefaultsDialog">Platform defaults</UiButton>
-        <div
-          v-if="auth.isPlatformAdmin"
-          class="flex items-center surface-inset px-3 py-1.5"
-          title="Platform admins only — hidden for ops users"
-        >
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="approvalsRequired"
-            :disabled="savingApprovals"
-            class="flex items-center gap-2 disabled:opacity-60"
-            @click="toggleApprovals"
-          >
-            <span class="text-xs font-medium">Require approvals</span>
+  <div class="space-y-6">
+    <!-- ── Page head: identity + compact setup progress ── -->
+    <div class="flex items-start justify-between gap-6 max-lg:flex-col">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-xl font-semibold tracking-tight">Sandbox hosts</h1>
+          <span
+            class="inline-flex items-center rounded-lg bg-info/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info dark:text-info"
+            title="Optional — Buz runs fully without it; host-mode jobs are unaffected"
+          >Optional add-on</span>
+        </div>
+        <p class="type-meta mt-1 max-w-2xl">
+          Buz runs fully without this — a plain Runner executes host-mode jobs exactly as before
+          (shell, SSH, and step-level Docker all work). Set it up only when workloads need sandboxed
+          isolation: <code class="mono-chip text-xs">container</code>
+          <code class="mono-chip text-xs">sandbox</code> <code class="mono-chip text-xs">vm</code>, in the order below.
+        </p>
+        <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a
+            :href="DOCS_INSTALL_URL"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground underline-offset-2 hover:underline"
+          >Installation guide <ExternalLink class="h-3 w-3 text-muted-foreground" /></a>
+          <a
+            :href="DOCS_TIERS_URL"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground underline-offset-2 hover:underline"
+          >Isolation tiers &amp; trust model <ExternalLink class="h-3 w-3 text-muted-foreground" /></a>
+          <UiButton size="sm" variant="ghost" :loading="loading" title="Reload" @click="load">
+            <RefreshCw class="h-3.5 w-3.5" />
+          </UiButton>
+        </div>
+      </div>
+
+      <div class="w-72 shrink-0 max-lg:w-full">
+        <div class="flex items-center gap-2.5">
+          <div class="flex min-w-0 flex-1 gap-1.5" aria-hidden="true">
             <span
-              class="relative inline-block h-4 w-7 rounded-lg transition-colors"
-              :class="approvalsRequired ? 'bg-success' : 'bg-muted-foreground/30'"
-            >
-              <span
-                class="absolute top-0.5 h-3 w-3 rounded-lg bg-white transition-all"
-                :class="approvalsRequired ? 'left-3.5' : 'left-0.5'"
-              ></span>
-            </span>
-          </button>
+              v-for="s in setupSteps"
+              :key="s.key"
+              class="h-1.5 flex-1 rounded-full"
+              :class="s.done ? 'bg-success' : s.key === activeStep ? 'bg-warning/45' : 'bg-border'"
+              :title="s.title"
+            ></span>
+          </div>
+          <span class="shrink-0 text-xs text-muted-foreground">
+            <strong class="font-semibold text-foreground">{{ setupDoneCount }}</strong> of {{ setupSteps.length }}
+          </span>
+        </div>
+        <div class="surface-inset mt-2 flex items-center gap-2 px-3 py-2 text-xs">
+          <Clock v-if="firstPendingStep" class="h-3.5 w-3.5 shrink-0 text-warning" />
+          <Check v-else class="h-3.5 w-3.5 shrink-0 text-success" />
+          <span class="min-w-0">Next: <strong class="font-medium">{{ nextSetupAction }}</strong></span>
         </div>
       </div>
     </div>
 
-    <p
-      v-if="auth.isPlatformAdmin"
-      class="-mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"
-    >
-      <span
-        class="h-1.5 w-1.5 shrink-0 rounded-full"
-        :class="approvalsRequired ? 'bg-success' : 'bg-muted-foreground/40'"
-      ></span>
-      <span v-if="approvalsRequired">On — host-config and grant changes queue for a second ops approval; already-queued items stay pending if you switch off later.</span>
-      <span v-else>Off — host-config and grant changes apply immediately, nothing queues.</span>
-    </p>
+    <!-- ── Ordered sub-tabs: the setup chain 1→2→3→4, Fleet policy separate ── -->
+    <div class="flex items-center gap-1" role="tablist" aria-label="Sandbox host setup steps and fleet policy">
+      <template v-for="(s, i) in setupSteps" :key="s.key">
+        <button
+          type="button"
+          role="tab"
+          class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors"
+          :class="activeStep === s.key
+            ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border-soft)]'
+            : 'text-muted-foreground hover:text-foreground'"
+          :aria-selected="activeStep === s.key"
+          :title="`Step ${i + 1} of ${setupSteps.length} — ${s.done ? 'done' : 'pending'}`"
+          @click="activeStep = s.key"
+        >
+          <span
+            class="tab-num flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-xs font-bold"
+            :class="s.done
+              ? 'bg-success text-white'
+              : activeStep === s.key
+                ? 'bg-warning text-white'
+                : 'bg-warning/10 text-warning'"
+          >{{ i + 1 }}</span>
+          {{ s.short }}
+        </button>
+        <span
+          v-if="i < setupSteps.length - 1"
+          class="tab-arrow flex shrink-0 items-center"
+          :class="setupSteps[i + 1].done ? 'text-success/60' : 'text-muted-foreground/45'"
+          aria-hidden="true"
+        >
+          <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6" /></svg>
+        </span>
+      </template>
+      <button
+        type="button"
+        role="tab"
+        class="ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors"
+        :class="activeStep === 'fleet' ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border-soft)]' : 'text-foreground/80 hover:text-foreground'"
+        :aria-selected="activeStep === 'fleet'"
+        title="After setup — who may run what, and the second-ops approval queue"
+        @click="activeStep = 'fleet'"
+      >
+        <span class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-info/10 text-info dark:text-info">
+          <ShieldCheck class="h-3.5 w-3.5" />
+        </span>
+        Fleet policy
+        <span
+          v-if="changes.length"
+          class="rounded-full bg-warning/10 px-1.5 py-px text-[11px] font-bold text-warning dark:text-warning"
+        >{{ changes.length }}</span>
+      </button>
+    </div>
 
-    <!-- ── Fleet policy: profile grants (one line per team) ── -->
-    <div>
-      <div class="flex items-end justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-semibold tracking-tight">Fleet policy · Profile grants</h2>
+    <!-- ═══ Panel 1 — tiers & sizes (inline editor) ═══ -->
+    <section v-show="activeStep === 'tiers'" role="tabpanel" aria-label="Step 1 — tiers and job sizes" class="space-y-4">
+      <p class="type-meta max-w-3xl">
+        Decide the isolation levels and the resource catalog <strong class="font-medium text-foreground">before</strong>
+        enrolling — sandboxd keeps no local policy; a host runs nothing until this document is published to it.
+        Saving bumps every host's desired version, so enrolled hosts re-fetch.
+      </p>
+
+      <div class="surface-card overflow-hidden">
+        <div class="border-b border-border/40 px-5 py-3">
+          <h2 class="text-sm font-semibold tracking-tight">Isolation levels</h2>
           <p class="mt-0.5 text-xs text-muted-foreground">
-            Which teams may request each non-default profile, fleet-wide — <code class="mono">default</code> is implicit for every team.
+            The envelope image each level runs in — leave a row empty to provide no default for that level (jobs selecting it fail closed until an image exists).
           </p>
         </div>
-        <span class="pb-0.5 text-xs tabular-nums text-muted-foreground">{{ grants.length }} grants · {{ grantTeamRows.length }} teams</span>
+        <div class="space-y-2 px-5 py-4">
+          <div class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>Tier</span><span>Envelope image</span><span>Runtime</span><span></span>
+          </div>
+          <div class="divide-y divide-border/40">
+            <div
+              v-for="row in defaultsRows"
+              :key="row.name"
+              class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] items-center gap-2 py-1.5"
+            >
+              <span class="justify-self-start rounded-md bg-muted px-2 py-1 font-mono text-[11px] font-medium">{{ row.name }}</span>
+              <div class="flex min-w-0 items-center gap-1.5">
+                <input
+                  v-model="row.image"
+                  :placeholder="TIER_IMAGE_HINTS[row.name] ?? `no default for ${row.name}`"
+                  class="min-w-0 flex-1 rounded-xl border border-border bg-background px-2 py-1 font-mono text-xs outline-hidden focus-visible:border-foreground/35"
+                />
+                <span v-if="isPinnedImage(row.image)" class="inline-flex shrink-0 items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-xs text-success dark:text-success">
+                  <Check class="h-2.5 w-2.5" /> digest pinned
+                </span>
+              </div>
+              <input
+                v-model="row.runtime"
+                list="oci-runtime-options"
+                placeholder="default (runc)"
+                class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
+              />
+              <UiButton
+                size="sm"
+                variant="ghost"
+                class="h-8 w-8 justify-self-start"
+                :loading="resolvingTier === row.image.trim()"
+                :disabled="!row.image.trim() || isPinnedImage(row.image) || resolvingTier !== null"
+                title="Resolve this tag to a digest now (Save also does this)"
+                @click="resolveDefaultsRow(row)"
+              ><RefreshCw class="h-4 w-4" /></UiButton>
+            </div>
+          </div>
+          <p class="text-xs text-muted-foreground/70">Runtime empty = daemon default (runc).</p>
+        </div>
       </div>
-      <div class="mt-2 surface-card overflow-hidden">
-        <div class="data-table-scroll">
+
+      <div class="surface-card overflow-hidden">
+        <div class="border-b border-border/40 px-5 py-3">
+          <h2 class="text-sm font-semibold tracking-tight">Job sizes <span class="font-normal text-muted-foreground">(resource profiles)</span></h2>
+          <p class="mt-0.5 text-xs text-muted-foreground">
+            The catalog ships with a standard ladder (small / medium / large, each doubling the last). <code class="mono-chip text-xs">small</code> is
+            mandatory and doubles as <code class="mono-chip text-xs">default</code>; the rest of the ladder is editable. Pipelines request one via
+            <code class="mono-chip text-xs">runner.resources: &lt;name&gt;</code>.
+          </p>
+        </div>
+        <div class="space-y-2 px-5 py-4">
+          <div class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>Name</span><span>Memory</span><span>CPU</span><span>Pids</span><span>Slots</span><span></span>
+          </div>
+          <div class="divide-y divide-border/40">
+            <div
+              v-for="(row, i) in defaultProfileRows"
+              :key="i"
+              class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] items-center gap-2 py-1.5"
+            >
+              <input
+                v-model="row.name"
+                :disabled="row.name === 'small'"
+                placeholder="large"
+                class="w-full rounded-xl border border-border bg-background px-2 py-1 font-mono text-xs outline-hidden focus-visible:border-foreground/35 disabled:opacity-70"
+              />
+              <input v-model="row.memory" placeholder="2g" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
+              <input v-model="row.cpu" placeholder="2" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
+              <input v-model.number="row.pids" type="number" min="1" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
+              <input v-model.number="row.slots" type="number" min="1" max="32" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
+              <UiButton
+                v-if="row.name !== 'small'"
+                size="sm"
+                variant="ghost"
+                class="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                :title="`Remove ${row.name || '(unnamed)'}`"
+                @click="removeDefaultProfileRow(i)"
+              ><Trash2 class="h-4 w-4" /></UiButton>
+              <span v-else class="h-8 w-8" aria-hidden="true"></span>
+            </div>
+          </div>
+          <UiButton size="sm" variant="ghost" class="-ml-2" @click="addDefaultProfileRow"><Plus class="h-3.5 w-3.5" /> Add job size</UiButton>
+        </div>
+      </div>
+
+      <div class="surface-card overflow-hidden">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3 px-5 py-4">
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight">Inherited by every host</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">Platform-wide values — each host's own document overrides them.</p>
+          </div>
+          <label class="ml-auto block w-56">
+            <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Docker network</span>
+            <input
+              v-model="platformDefaultNetwork"
+              list="docker-network-options"
+              placeholder="bridge"
+              class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
+            />
+          </label>
+          <label class="block w-56">
+            <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Host slot budget <span class="font-normal normal-case tracking-normal">· 0 = unlimited</span></span>
+            <input
+              v-model.number="platformDefaultSlots"
+              type="number"
+              min="0"
+              class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
+              title="Max slots across every runner on a host that hasn't set its own; 0 = unlimited"
+            />
+          </label>
+        </div>
+        <ul v-if="defaultsProblems.length" class="list-inside list-disc space-y-0.5 border-t border-border/40 px-5 py-3 text-xs text-destructive">
+          <li v-for="prob in defaultsProblems" :key="prob">{{ prob }}</li>
+        </ul>
+        <div class="flex items-center justify-end gap-3 border-t border-border/40 px-5 py-3.5">
+          <span v-if="defaultsSavedFlash" class="inline-flex items-center gap-1.5 text-xs font-medium text-success dark:text-success">
+            <Check class="h-3.5 w-3.5" /> Saved — hosts with a changed document re-fetch
+          </span>
+          <UiButton size="sm" :loading="savingDefaults" @click="saveDefaults">Save — bumps desired versions</UiButton>
+        </div>
+      </div>
+
+      <datalist id="oci-runtime-options">
+        <option value="runc">runc — standard OCI runtime</option>
+        <option value="crun">crun — lightweight OCI runtime</option>
+        <option value="runsc">runsc — gVisor userspace kernel</option>
+        <option value="kata-fc">kata-fc — Kata Firecracker microVM</option>
+        <option value="kata-qemu">kata-qemu — Kata QEMU microVM</option>
+        <option value="sysbox-runc">sysbox-runc — Sysbox container sandbox</option>
+      </datalist>
+
+      <datalist id="docker-network-options">
+        <option value="bridge">bridge — default NAT network</option>
+        <option value="host">host — share the host's network stack</option>
+        <option value="none">none — no networking</option>
+      </datalist>
+    </section>
+
+    <!-- ═══ Panel 2 — install & enroll ═══ -->
+    <section v-show="activeStep === 'enroll'" role="tabpanel" aria-label="Step 2 — install sandboxd and enroll hosts" class="space-y-4">
+      <p class="type-meta max-w-3xl">
+        There is no installer: run the supervisor on the host (Compose or binary — the
+        <a :href="DOCS_INSTALL_URL" target="_blank" rel="noopener" class="font-medium text-foreground underline-offset-2 hover:underline">installation guide</a>
+        walks through both), then enroll here. Enrollment reserves the identity and issues a one-time token.
+      </p>
+
+      <div class="overflow-hidden rounded-xl">
+        <div class="flex items-center gap-1.5 bg-primary px-3 py-1.5">
+          <span class="text-[11px] font-medium text-primary-foreground/60">host shell</span>
+          <button
+            type="button"
+            class="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary-foreground/65 transition-colors hover:text-primary-foreground"
+            @click="copyCommand(INSTALL_COMPOSE, 'compose')"
+          >
+            <Copy class="h-3 w-3" /> {{ copiedCommand === 'compose' ? 'Copied' : 'Copy' }}
+          </button>
+        </div>
+        <pre class="overflow-x-auto whitespace-pre bg-primary px-3 pb-2.5 font-mono text-xs leading-relaxed text-primary-foreground">{{ INSTALL_COMPOSE }}</pre>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <UiButton size="sm" @click="openEnroll"><Plus class="h-3.5 w-3.5" /> Enroll host</UiButton>
+        <span class="text-xs text-muted-foreground">reserves the identity — the token is shown once, on the next screen</span>
+      </div>
+
+      <div v-if="loading" class="surface-card p-8 text-center type-meta">Loading…</div>
+        <div v-else-if="hosts.length === 0" class="surface-card p-16 text-center text-muted-foreground">
+          <Boxes class="h-10 w-10 mx-auto mb-3 text-muted-foreground/20" />
+          <p class="text-sm">No sandbox hosts enrolled</p>
+          <p class="text-xs mt-1">Enroll a (host_id, instance_id) pair, then point buz-sandboxd's BUZ_MANAGER_URL + token file at this Manager.</p>
+          <UiButton size="sm" class="mt-4" @click="openEnroll"><Plus class="h-4 w-4" /> Enroll host</UiButton>
+        </div>
+        <div v-else class="grid gap-4 lg:grid-cols-2">
+          <div
+            v-for="host in hosts"
+            :key="host.host_id + '/' + host.instance_id"
+            class="flex cursor-pointer flex-col gap-2 surface-card p-4 hover:bg-muted/40"
+            :class="detailHost?.instance_id === host.instance_id && detailHost?.host_id === host.host_id ? 'bg-muted' : ''"
+            @click="openDetail(host)"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="truncate text-sm font-medium">{{ host.host_id }} / {{ host.instance_id }}</p>
+              <div class="flex shrink-0 items-center gap-2">
+                <span v-if="host.pushed" class="text-[11px] tabular-nums text-muted-foreground">v{{ host.applied_version }}<span v-if="host.applied_at"> · {{ formatDateTime(host.applied_at) }}</span></span>
+                <span v-else-if="host.desired_version > 0" class="text-[11px] font-medium tabular-nums text-warning">v{{ host.applied_version }} → v{{ host.desired_version }}</span>
+                <span
+                  class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-muted/40 px-2 py-0.5 text-[11px] font-medium"
+                  :class="host.live ? 'text-success dark:text-success' : 'text-muted-foreground'"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full" :class="host.live ? 'bg-success' : 'bg-muted-foreground/40'" />
+                  {{ host.live ? 'online' : 'offline' }}
+                </span>
+              </div>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              <span v-if="host.pushed" class="font-medium text-success dark:text-success">synced</span>
+              <span v-else-if="host.desired_version > 0" class="font-medium text-warning">drift</span>
+              <span v-else class="font-medium">no config</span>
+              <span> · budget {{ host.max_resource_slots || '∞' }} slots<template v-if="!host.max_resource_slots"> <span class="text-muted-foreground/60">(platform default)</span></template></span>
+            </p>
+            <div class="flex flex-wrap items-baseline gap-1.5">
+              <span class="mr-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">offers</span>
+              <span
+                v-for="t in offeredTierNames(host)"
+                :key="'tier-' + t"
+                class="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-medium"
+                :class="host.desired_version > 0 ? '' : 'opacity-55'"
+              >{{ t }}</span>
+              <span
+                v-for="p in offeredProfileNames(host)"
+                :key="'size-' + p"
+                class="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-medium"
+                :class="host.desired_version > 0 ? '' : 'opacity-55'"
+              >{{ p }}</span>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              runners {{ host.attached_runners?.length || 0 }}<span v-if="host.attached_runners?.length"> · {{ host.attached_runners.join(', ') }}</span>
+            </p>
+            <div v-if="host.last_fetch_error" class="flex items-start gap-1.5 text-xs text-destructive">
+              <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
+              <span class="min-w-0 break-words">{{ host.last_fetch_error }}</span>
+            </div>
+            <div class="mt-auto flex items-center gap-2 pt-1" @click.stop>
+              <UiButton size="sm" variant="ghost" @click="rotateToken(host)"><KeyRound class="h-3.5 w-3.5" /> Rotate token</UiButton>
+              <UiButton
+                size="sm"
+                variant="ghost"
+                class="ml-auto"
+                :disabled="!!host.attached_runners?.length"
+                :title="host.attached_runners?.length
+                  ? `${host.attached_runners.length} runner(s) still bound — detach them before deleting`
+                  : 'Delete enrollment'"
+                @click="removeHost(host)"
+              ><Trash2 class="h-3.5 w-3.5" /></UiButton>
+            </div>
+          </div>
+        </div>
+
+    </section>
+
+    <!-- ═══ Panel 3 — publish ═══ -->
+    <section v-show="activeStep === 'publish'" role="tabpanel" aria-label="Step 3 — publish the configuration" class="space-y-4">
+      <p class="type-meta max-w-3xl">
+        Publishing pushes the step-1 document to the host. Validate first: <code class="mono-chip text-xs">small</code>
+        must exist, tier images must be digest-pinned, and sandbox / vm tiers must name the OCI runtime exactly as
+        Docker reports it. <strong class="font-medium text-foreground">Open a host below to validate and publish its document.</strong>
+      </p>
+
+      <div class="surface-card overflow-hidden">
+        <div
+          v-for="h in hosts"
+          :key="'pub-' + h.host_id + '/' + h.instance_id"
+          role="button"
+          tabindex="0"
+          class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/40 px-5 py-3 transition-colors last:border-0 hover:bg-muted/40"
+          @click="openDetail(h)"
+          @keydown.enter.prevent="openDetail(h)"
+        >
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            :class="h.live ? 'bg-success' : 'bg-muted-foreground/40'"
+            :title="h.live ? 'online' : 'offline'"
+          ></span>
+          <span class="min-w-0 truncate font-mono text-xs font-medium">{{ h.host_id }} / {{ h.instance_id }}</span>
+          <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {{ h.pushed ? `v${h.applied_version} applied` : h.desired_version > 0 ? `v${h.applied_version} → v${h.desired_version}` : 'no config' }}
+          </span>
+          <span
+            class="ml-auto inline-flex shrink-0 items-center rounded-lg px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide"
+            :class="h.pushed ? 'bg-success/10 text-success dark:text-success' : 'bg-warning/10 text-warning dark:text-warning'"
+          >{{ h.pushed ? 'synced' : h.desired_version > 0 ? 'drift' : 'unpublished' }}</span>
+          <ChevronRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </div>
+        <p v-if="!hosts.length && !loading" class="px-5 py-6 text-center text-xs text-muted-foreground">
+          Nothing to publish yet — enroll a host in step 2 first.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <AlertTriangle class="h-3 w-3 shrink-0" />
+        <span>Host-config changes queue for a second ops approval while <strong class="font-medium text-foreground">Require approvals</strong> is on — see Fleet policy.</span>
+      </div>
+    </section>
+
+    <!-- ═══ Panel 4 — verify ═══ -->
+    <section v-show="activeStep === 'verify'" role="tabpanel" aria-label="Step 4 — verify each host" class="space-y-4">
+      <p class="type-meta max-w-3xl">
+        <code class="mono-chip text-xs">buz-sandboxd --doctor</code> is a read-only prerequisite report — it needs no token
+        and no Manager. The authoritative verdict is the tier report on each host card plus <strong class="font-medium text-foreground">one job per tier</strong>;
+        a job that cannot get its tier fails explicitly rather than falling back.
+      </p>
+
+      <div class="overflow-hidden rounded-xl">
+        <div class="flex items-center gap-1.5 bg-primary px-3 py-1.5">
+          <span class="text-[11px] font-medium text-primary-foreground/60">host shell — per host</span>
+          <button
+            type="button"
+            class="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary-foreground/65 transition-colors hover:text-primary-foreground"
+            @click="copyCommand(VERIFY_COMMANDS, 'verify')"
+          >
+            <Copy class="h-3 w-3" /> {{ copiedCommand === 'verify' ? 'Copied' : 'Copy' }}
+          </button>
+        </div>
+        <pre class="overflow-x-auto whitespace-pre bg-primary px-3 pb-2.5 font-mono text-xs leading-relaxed text-primary-foreground">{{ VERIFY_COMMANDS }}</pre>
+      </div>
+
+      <div class="surface-card overflow-hidden">
+        <div
+          v-for="h in hosts"
+          :key="'ver-' + h.host_id + '/' + h.instance_id"
+          class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/40 px-5 py-3 transition-colors last:border-0 hover:bg-muted/40"
+        >
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            :class="h.live ? 'bg-success' : 'bg-muted-foreground/40'"
+            :title="h.live ? 'online' : 'offline'"
+          ></span>
+          <span class="min-w-0 truncate font-mono text-xs font-medium">{{ h.host_id }} / {{ h.instance_id }}</span>
+          <span class="shrink-0 text-xs text-muted-foreground">last fetch {{ h.last_fetch_at ? formatDateTime(h.last_fetch_at) : '—' }}</span>
+          <button
+            type="button"
+            class="ml-auto shrink-0 text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            @click="openDetail(h)"
+          >open host</button>
+        </div>
+        <div
+          v-for="h in hosts.filter((x) => x.last_fetch_error)"
+          :key="'err-' + h.host_id + '/' + h.instance_id"
+          class="flex items-start gap-1.5 border-t border-border/40 px-5 py-2 text-xs text-destructive dark:text-destructive"
+        >
+          <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
+          <span class="min-w-0 break-words">{{ h.host_id }}/{{ h.instance_id }} — {{ h.last_fetch_error }}</span>
+        </div>
+        <p v-if="!hosts.length && !loading" class="px-5 py-6 text-center text-xs text-muted-foreground">
+          Enroll a host in step 2 first — verification runs per host.
+        </p>
+      </div>
+    </section>
+
+    <!-- ═══ Panel 5 — Fleet policy (after setup) ═══ -->
+    <section v-show="activeStep === 'fleet'" role="tabpanel" aria-label="Fleet policy — grants and approvals" class="space-y-4">
+      <p class="type-meta max-w-3xl">
+        <strong class="font-medium text-foreground">Fleet policy governs who may run what.</strong> A profile grant allows a team to
+        request that job size on any pipeline — checked at trigger and enforced again at claim;
+        <code class="mono-chip text-xs">default</code> is implicit for every team. With <strong class="font-medium text-foreground">Require approvals</strong>
+        on, every grant and host-config change queues here for a second ops approval before it applies, and decided records keep their
+        history. Nothing on this tab is needed to get a first host running.
+      </p>
+
+      <div class="surface-card overflow-hidden">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/40 px-5 py-3">
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight">Fleet policy · Profile grants</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+              Which teams may request each non-default profile, fleet-wide — <code class="mono">default</code> is implicit for every team.
+            </p>
+          </div>
+          <span class="ml-auto pb-0.5 text-xs tabular-nums text-muted-foreground">{{ grants.length }} grants · {{ grantTeamRows.length }} teams</span>
+          <div
+            v-if="auth.isPlatformAdmin"
+            class="flex items-center surface-inset px-3 py-1.5"
+            title="Platform admins only — hidden for ops users"
+          >
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="approvalsRequired"
+              :disabled="savingApprovals"
+              class="flex items-center gap-2 disabled:opacity-60"
+              @click="toggleApprovals"
+            >
+              <span class="text-xs font-medium">Require approvals</span>
+              <span
+                class="relative inline-block h-4 w-7 rounded-lg transition-colors"
+                :class="approvalsRequired ? 'bg-success' : 'bg-muted-foreground/30'"
+              >
+                <span
+                  class="absolute top-0.5 h-3 w-3 rounded-lg bg-white transition-all"
+                  :class="approvalsRequired ? 'left-3.5' : 'left-0.5'"
+                ></span>
+              </span>
+            </button>
+          </div>
+        </div>
+        <p
+          v-if="auth.isPlatformAdmin"
+          class="flex items-center gap-1.5 border-b border-border/40 px-5 py-2 text-[11px] text-muted-foreground"
+        >
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            :class="approvalsRequired ? 'bg-success' : 'bg-muted-foreground/40'"
+          ></span>
+          <span v-if="approvalsRequired">On — host-config and grant changes queue for a second ops approval; already-queued items stay pending if you switch off later.</span>
+          <span v-else>Off — host-config and grant changes apply immediately, nothing queues.</span>
+        </p>
+        <div class="p-4">
+          <div class="data-table-scroll">
           <div class="min-w-[560px]">
             <div class="grid grid-cols-[190px_minmax(0,1fr)_120px] gap-2 border-b border-border/40 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
               <span>Team</span>
@@ -1632,11 +2255,11 @@ async function rotateToken(host: SandboxHost) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- ── Machines: enrolled sandboxd instances ── -->
-        <!-- Grants/host approval inbox: Pending + History tabs -->
+        </div>
+      </div>
+
+                      <!-- Grants/host approval inbox: Pending + History tabs -->
     <div v-if="changes.length || historyRows.length" class="notice-warning p-4 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <h3 class="text-sm font-semibold tracking-tight">Grant approvals</h3>
@@ -1734,90 +2357,11 @@ async function rotateToken(host: SandboxHost) {
       </div>
     </div>
 
-    <div class="mt-6">
-      <div class="min-w-0 space-y-4">
-        <div>
-          <div class="flex items-center gap-3">
-            <h2 class="text-sm font-semibold tracking-tight">Enrolled hosts</h2>
-            <span class="h-px flex-1 bg-border/50"></span>
-            <UiButton size="sm" @click="openEnroll"><Plus class="h-4 w-4" /> Enroll host</UiButton>
-          </div>
-          <p class="mt-0.5 text-xs text-muted-foreground">buz-sandboxd instances by host — each offers the platform catalog unless overridden.</p>
-        </div>
-        <div v-if="loading" class="surface-card p-8 text-center type-meta">Loading…</div>
-        <div v-else-if="hosts.length === 0" class="surface-card p-16 text-center text-muted-foreground">
-          <Boxes class="h-10 w-10 mx-auto mb-3 text-muted-foreground/20" />
-          <p class="text-sm">No sandbox hosts enrolled</p>
-          <p class="text-xs mt-1">Enroll a (host_id, instance_id) pair, then point buz-sandboxd's BUZ_MANAGER_URL + token file at this Manager.</p>
-          <UiButton size="sm" class="mt-4" @click="openEnroll"><Plus class="h-4 w-4" /> Enroll host</UiButton>
-        </div>
-        <div v-else class="grid gap-4 lg:grid-cols-2">
-          <div
-            v-for="host in hosts"
-            :key="host.host_id + '/' + host.instance_id"
-            class="flex cursor-pointer flex-col gap-2 surface-card p-4 hover:bg-muted/40"
-            :class="detailHost?.instance_id === host.instance_id && detailHost?.host_id === host.host_id ? 'bg-muted' : ''"
-            @click="openDetail(host)"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <p class="truncate text-sm font-medium">{{ host.host_id }} / {{ host.instance_id }}</p>
-              <div class="flex shrink-0 items-center gap-2">
-                <span v-if="host.pushed" class="text-[11px] tabular-nums text-muted-foreground">v{{ host.applied_version }}<span v-if="host.applied_at"> · {{ formatDateTime(host.applied_at) }}</span></span>
-                <span v-else-if="host.desired_version > 0" class="text-[11px] font-medium tabular-nums text-warning">v{{ host.applied_version }} → v{{ host.desired_version }}</span>
-                <span
-                  class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-muted/40 px-2 py-0.5 text-[11px] font-medium"
-                  :class="host.live ? 'text-success dark:text-success' : 'text-muted-foreground'"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full" :class="host.live ? 'bg-success' : 'bg-muted-foreground/40'" />
-                  {{ host.live ? 'online' : 'offline' }}
-                </span>
-              </div>
-            </div>
-            <p class="text-xs text-muted-foreground">
-              <span v-if="host.pushed" class="font-medium text-success dark:text-success">synced</span>
-              <span v-else-if="host.desired_version > 0" class="font-medium text-warning">drift</span>
-              <span v-else class="font-medium">no config</span>
-              <span> · budget {{ host.max_resource_slots || '∞' }} slots<template v-if="!host.max_resource_slots"> <span class="text-muted-foreground/60">(platform default)</span></template></span>
-            </p>
-            <div class="flex flex-wrap items-baseline gap-1.5">
-              <span class="mr-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">offers</span>
-              <span
-                v-for="t in offeredTierNames(host)"
-                :key="'tier-' + t"
-                class="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-medium"
-                :class="host.desired_version > 0 ? '' : 'opacity-55'"
-              >{{ t }}</span>
-              <span
-                v-for="p in offeredProfileNames(host)"
-                :key="'size-' + p"
-                class="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-medium"
-                :class="host.desired_version > 0 ? '' : 'opacity-55'"
-              >{{ p }}</span>
-            </div>
-            <p class="text-xs text-muted-foreground">
-              runners {{ host.attached_runners?.length || 0 }}<span v-if="host.attached_runners?.length"> · {{ host.attached_runners.join(', ') }}</span>
-            </p>
-            <div v-if="host.last_fetch_error" class="flex items-start gap-1.5 text-xs text-destructive">
-              <AlertTriangle class="mt-0.5 h-3 w-3 shrink-0" />
-              <span class="min-w-0 break-words">{{ host.last_fetch_error }}</span>
-            </div>
-            <div class="mt-auto flex items-center gap-2 pt-1" @click.stop>
-              <UiButton size="sm" variant="ghost" @click="rotateToken(host)"><KeyRound class="h-3.5 w-3.5" /> Rotate token</UiButton>
-              <UiButton
-                size="sm"
-                variant="ghost"
-                class="ml-auto"
-                :disabled="!!host.attached_runners?.length"
-                :title="host.attached_runners?.length
-                  ? `${host.attached_runners.length} runner(s) still bound — detach them before deleting`
-                  : 'Delete enrollment'"
-                @click="removeHost(host)"
-              ><Trash2 class="h-3.5 w-3.5" /></UiButton>
-            </div>
-          </div>
-        </div>
-      </div>
+    </section>
 
+    <!-- dialogs (enroll/token unchanged) -->
+    <div>
+    </div>
     <!-- ── host detail dialog: desired configuration ── -->
     <div v-if="detailHost" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="detailHost = null">
       <div class="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden surface-modal">
@@ -1923,7 +2467,7 @@ async function rotateToken(host: SandboxHost) {
             <template v-if="!showRawJson">
               <div class="space-y-2">
                   <p class="type-meta">
-                    Cards are what this host serves; the catalog (a standard ladder ships by default; <code class="mono-chip text-xs">default</code> and <code class="mono-chip text-xs">small</code> are fixed, the rest editable) lives in <button type="button" class="text-primary underline underline-offset-2" @click="openDefaultsDialog">Platform defaults</button>. Exclusions are per-machine — manage them below.
+                    Cards are what this host serves; the catalog (a standard ladder ships by default; <code class="mono-chip text-xs">default</code> and <code class="mono-chip text-xs">small</code> are fixed, the rest editable) lives on <button type="button" class="text-primary underline underline-offset-2" @click="activeStep = 'tiers'">Setup → Tiers & sizes</button>. Exclusions are per-machine — manage them below.
                   </p>
                   <div class="flex flex-wrap gap-2.5">
                     <!-- host-defined rows first: they override/diverge from the catalog -->
@@ -2113,172 +2657,6 @@ async function rotateToken(host: SandboxHost) {
       </div>
     </div>
 
-    <!-- ── platform defaults dialog ── -->
-    <div v-if="showDefaultsDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="showDefaultsDialog = false">
-      <div class="surface-modal w-full max-w-2xl max-h-[85vh] overflow-y-auto">
-        <div class="flex items-start justify-between gap-3 border-b border-border/40 px-6 py-4">
-          <div class="min-w-0">
-            <h3 class="text-base font-semibold tracking-tight">Platform defaults</h3>
-            <p class="mt-0.5 type-meta">
-              Saving bumps the desired version of every host whose effective document changes, so hosts re-fetch.
-            </p>
-          </div>
-          <UiButton size="sm" variant="ghost" @click="showDefaultsDialog = false"><X class="h-4 w-4" /></UiButton>
-        </div>
-
-        <div class="space-y-3 px-6 py-5">
-          <!-- ── isolation levels: tier envelope images ── -->
-          <div class="surface-inset p-3.5">
-            <div class="mb-2.5">
-              <div class="text-sm font-semibold">Isolation levels</div>
-              <p class="mt-0.5 text-xs text-muted-foreground/80">
-                The envelope image each level runs in — leave a row empty to provide no default for that level (jobs selecting it fail closed until an image exists).
-              </p>
-            </div>
-            <div class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <span>Tier</span><span>Envelope image</span><span>Runtime</span><span></span>
-            </div>
-            <div class="divide-y divide-border/40">
-              <div
-                v-for="row in defaultsRows"
-                :key="row.name"
-                class="grid grid-cols-[92px_minmax(0,1fr)_130px_32px] items-center gap-2 py-1.5"
-              >
-                <span class="justify-self-start rounded-md bg-muted px-2 py-1 font-mono text-[11px] font-medium">{{ row.name }}</span>
-                <div class="flex min-w-0 items-center gap-1.5">
-                  <input
-                    v-model="row.image"
-                    :placeholder="TIER_IMAGE_HINTS[row.name] ?? `no default for ${row.name}`"
-                    class="min-w-0 flex-1 rounded-xl border border-border bg-background px-2 py-1 font-mono text-xs outline-hidden focus-visible:border-foreground/35"
-                  />
-                  <span v-if="isPinnedImage(row.image)" class="inline-flex shrink-0 items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-xs text-success dark:text-success">
-                    <Check class="h-2.5 w-2.5" /> digest pinned
-                  </span>
-                </div>
-                <input
-                  v-model="row.runtime"
-                  list="oci-runtime-options"
-                  placeholder="default (runc)"
-                  class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
-                />
-                <UiButton
-                  size="sm"
-                  variant="ghost"
-                  class="h-8 w-8 justify-self-start"
-                  :loading="resolvingTier === row.image.trim()"
-                  :disabled="!row.image.trim() || isPinnedImage(row.image) || resolvingTier !== null"
-                  title="Resolve this tag to a digest now (Save also does this)"
-                  @click="resolveDefaultsRow(row)"
-                ><RefreshCw class="h-4 w-4" /></UiButton>
-              </div>
-            </div>
-            <p class="mt-1.5 text-xs text-muted-foreground/70">Runtime empty = daemon default (runc).</p>
-          </div>
-
-          <!-- ── job sizes: the resource-profile catalog ── -->
-          <div class="surface-inset p-3.5">
-            <div class="mb-2.5">
-              <div class="text-sm font-semibold">Job sizes</div>
-              <p class="mt-0.5 text-xs text-muted-foreground/80">
-                The resource-profile catalog — it ships with a standard ladder (small / medium / large, each doubling the last). <code class="mono-chip text-xs">small</code> is mandatory and doubles as <code class="mono-chip text-xs">default</code> — requests for the fallback envelope run with small's numbers, kept in lockstep on save; the rest of the ladder is editable — add, renumber, or delete freely. Every host offers all of it unless it excludes entries on its own page; pipelines request one via <code class="mono-chip text-xs">runner.resources: &lt;name&gt;</code>.
-              </p>
-            </div>
-            <div class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] gap-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <span>Name</span><span>Memory</span><span>CPU</span><span>Pids</span><span>Slots</span><span></span>
-            </div>
-            <div class="divide-y divide-border/40">
-              <div
-                v-for="(row, i) in defaultProfileRows"
-                :key="i"
-                class="grid grid-cols-[92px_repeat(4,minmax(0,1fr))_32px] items-center gap-2 py-1.5"
-              >
-                <div class="flex min-w-0 flex-col">
-                  <input
-                    v-model="row.name"
-                    :disabled="row.name === 'small'"
-                    placeholder="large"
-                    class="w-full rounded-xl border border-border bg-background px-2 py-1 font-mono text-xs outline-hidden focus-visible:border-foreground/35 disabled:opacity-70"
-                  />
-                </div>
-                <input v-model="row.memory" placeholder="2g" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
-                <input v-model="row.cpu" placeholder="2" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
-                <input v-model.number="row.pids" type="number" min="1" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
-                <input v-model.number="row.slots" type="number" min="1" max="32" class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35" />
-                <UiButton
-                  v-if="row.name !== 'small'"
-                  size="sm"
-                  variant="ghost"
-                  class="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  :title="`Remove ${row.name || '(unnamed)'}`"
-                  @click="removeDefaultProfileRow(i)"
-                ><Trash2 class="h-4 w-4" /></UiButton>
-                <!-- small is mandatory: reserve the delete-button cell -->
-                <span v-else class="h-8 w-8" aria-hidden="true"></span>
-              </div>
-            </div>
-            <UiButton size="sm" variant="ghost" class="-ml-2 mt-1" @click="addDefaultProfileRow"><Plus class="h-3.5 w-3.5" /> Add job size</UiButton>
-          </div>
-
-          <!-- ── platform-wide values hosts inherit ── -->
-          <div class="surface-inset p-3.5">
-            <div class="mb-2.5">
-              <div class="text-sm font-semibold">Inherited by every host</div>
-              <p class="mt-0.5 text-xs text-muted-foreground/80">
-                Platform-wide values — each host's own document overrides them.
-              </p>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <label class="block">
-                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Docker network</span>
-                <input
-                  v-model="platformDefaultNetwork"
-                  list="docker-network-options"
-                  placeholder="bridge"
-                  class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
-                />
-                <span class="mt-1 block text-xs text-muted-foreground/70">Inherited by hosts whose document leaves it unset — custom host networks can be typed.</span>
-              </label>
-              <label class="block">
-                <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Host slot budget <span class="font-normal normal-case tracking-normal">· 0 = unlimited</span></span>
-                <input
-                  v-model.number="platformDefaultSlots"
-                  type="number"
-                  min="0"
-                  class="w-full rounded-xl border border-border bg-background px-2 py-1 text-xs outline-hidden focus-visible:border-foreground/35"
-                  title="Max slots across every runner on a host that hasn't set its own; 0 = unlimited"
-                />
-                <span class="mt-1 block text-xs text-muted-foreground/70">Fleet-wide cap for hosts without their own budget.</span>
-              </label>
-            </div>
-          </div>
-
-          <ul v-if="defaultsProblems.length" class="text-xs text-destructive list-disc list-inside space-y-0.5">
-            <li v-for="p in defaultsProblems" :key="p">{{ p }}</li>
-          </ul>
-        </div>
-
-        <datalist id="oci-runtime-options">
-          <option value="runc">runc — standard OCI runtime</option>
-          <option value="crun">crun — lightweight OCI runtime</option>
-          <option value="runsc">runsc — gVisor userspace kernel</option>
-          <option value="kata-fc">kata-fc — Kata Firecracker microVM</option>
-          <option value="kata-qemu">kata-qemu — Kata QEMU microVM</option>
-          <option value="sysbox-runc">sysbox-runc — Sysbox container sandbox</option>
-        </datalist>
-
-        <datalist id="docker-network-options">
-          <option value="bridge">bridge — default NAT network</option>
-          <option value="host">host — share the host's network stack</option>
-          <option value="none">none — no networking</option>
-        </datalist>
-
-        <div class="flex justify-end gap-2 border-t border-border/40 px-6 py-3.5">
-          <UiButton size="sm" variant="ghost" @click="showDefaultsDialog = false">Cancel</UiButton>
-          <UiButton size="sm" :loading="savingDefaults" @click="saveDefaults">Save defaults</UiButton>
-        </div>
-      </div>
-    </div>
-
     <!-- ── enroll / token dialog ── -->
     <div v-if="showEnroll" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40" @click.self="showEnroll = false">
       <div class="surface-modal p-5 w-full max-w-md space-y-3">
@@ -2408,6 +2786,5 @@ async function rotateToken(host: SandboxHost) {
         </template>
       </div>
     </div>
-  </div>
   </div>
 </template>
