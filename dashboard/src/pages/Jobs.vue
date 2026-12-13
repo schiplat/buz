@@ -66,6 +66,7 @@ async function handleCancel(jobId: string) {
               <th>Runner</th>
               <th>Started</th>
               <th>Duration</th>
+              <th>Waiting on</th>
               <th />
             </tr>
           </thead>
@@ -96,6 +97,16 @@ async function handleCancel(jobId: string) {
               <td class="font-mono text-xs text-muted-foreground">{{ j.runner_id || '—' }}</td>
               <td class="text-xs text-muted-foreground">{{ j.start_time || '—' }}</td>
               <td class="text-xs text-muted-foreground">{{ j.end_time || '—' }}</td>
+              <td class="max-w-[16rem]">
+                <!-- Last poll round's skip reason; a snapshot of that round, so
+                     only pending rows carry one and it is never a state signal. -->
+                <div
+                  v-if="j.status === 'pending' || j.status === 'queued'"
+                  class="truncate text-[11px] text-muted-foreground"
+                  :title="j.dispatch_reason || undefined"
+                >{{ j.dispatch_reason || '—' }}</div>
+                <span v-else class="text-xs text-muted-foreground/40">—</span>
+              </td>
               <td class="text-right">
                 <div class="flex items-center justify-end gap-1">
                   <UiButton v-if="(j.status === 'running' || j.status === 'pending' || j.status === 'waiting_approval' || j.status === 'queued') && auth.hasTeamRole(j.team_id, 'developer')" variant="ghost" size="sm" @click="handleCancel(j.id)">

@@ -1389,8 +1389,10 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
                     <div class="mt-0.5 font-mono text-[10.5px] text-foreground/80">{{ profileDisplay }}</div>
                   </div>
                   <div v-if="job.dispatch_reason" class="min-w-0">
-                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Dispatch</div>
-                    <div class="mt-0.5 text-[10.5px] text-warning">{{ job.dispatch_reason }}</div>
+                    <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Waiting on</div>
+                    <!-- A pending job waiting for capacity is a normal state, not
+                         a warning — same muted treatment as the Jobs list. -->
+                    <div class="mt-0.5 text-[10.5px] text-muted-foreground">{{ job.dispatch_reason }}</div>
                   </div>
                   <div v-if="job.resource_spec" class="min-w-0">
                     <div class="text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/60">Resource envelope</div>

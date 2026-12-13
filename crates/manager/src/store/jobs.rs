@@ -932,7 +932,7 @@ pub async fn list_jobs(
                 j.step_statuses, j.snapshot,
                 j.start_time, j.end_time, j.created_at, j.updated_at,
                 p.team_id, j.verbose_logs, j.debug_unredact, j.trigger_user_id,
-                j.run_number
+                j.run_number, j.dispatch_reason
          FROM jobs j
          JOIN pipelines p ON j.pipeline_id = p.id
          WHERE 1=1";
@@ -982,6 +982,10 @@ pub async fn list_jobs(
                 "debug_unredact": r.i64_of("debug_unredact") != 0,
                 "trigger_user_id": r.opt_text_of("trigger_user_id"),
                 "run_number": r.i64_of("run_number"),
+                // Why the last poller skipped this job while pending ('' once
+                // claimed). A snapshot of that round, not a live state — the
+                // UI must not branch on it.
+                "dispatch_reason": r.text_of("dispatch_reason"),
             })
         })
         .collect())
