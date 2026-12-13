@@ -11,6 +11,15 @@ use crate::audit::{self, Action, AuditEvent};
 use crate::middleware::{AuthUser, PlatformAdmin};
 use crate::state::AppState;
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/variables",
+    tag = "variables",
+    summary = "List platform variables",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: AuthUser,
     State(state): State<AppState>,

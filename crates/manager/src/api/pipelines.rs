@@ -29,6 +29,15 @@ pub fn job_success_rate(success_count: i64, total_count: i64) -> Option<f64> {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/pipelines",
+    tag = "pipelines",
+    summary = "List pipelines",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: AuthUser,
     State(state): State<AppState>,
@@ -266,6 +275,15 @@ pub async fn create(
     }))))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/pipelines/{id}",
+    tag = "pipelines",
+    summary = "One pipeline with its definition",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn get_one(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -738,6 +756,15 @@ pub async fn enable(
     }))))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/pipelines/{id}/trigger",
+    tag = "pipelines",
+    summary = "Trigger a pipeline run with inputs and an environment",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn trigger(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -1566,11 +1593,20 @@ pub(crate) async fn insert_pipeline_secret_bindings(
 
 // ── YAML validation ──
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, utoipa::ToSchema)]
 pub struct ValidateYamlRequest {
     pub yaml: String,
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/pipelines/validate",
+    tag = "pipelines",
+    summary = "Validate pipeline YAML without saving",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn validate_yaml(
     auth: AuthUser,
     State(state): State<AppState>,

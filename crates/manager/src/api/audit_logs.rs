@@ -47,6 +47,15 @@ fn default_page_size() -> u32 {
 /// - Super admin: sees every audit record.
 /// - Regular platform admin: only records where they are the actor
 ///   (`actor_user_id = own id`). Non-admins are rejected by the extractor.
+#[utoipa::path(
+    get,
+    path = "/api/v1/audit-logs",
+    tag = "audit",
+    summary = "Query the audit trail",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: PlatformAdmin,
     State(state): State<AppState>,
@@ -124,6 +133,15 @@ fn json_or_empty(v: &serde_json::Value) -> String {
 /// rows. Platform-admin only, with the same visibility tier as the list (a
 /// regular admin exports only their own actions). The export itself is
 /// audited: pulling the trail in bulk is an event on the trail.
+#[utoipa::path(
+    get,
+    path = "/api/v1/audit-logs/export",
+    tag = "audit",
+    summary = "Export the audit trail as CSV",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn export(
     auth: PlatformAdmin,
     State(state): State<AppState>,

@@ -56,10 +56,10 @@ async fn run_loop(mut config: config::Config) -> anyhow::Result<()> {
     let started_at = std::time::Instant::now();
 
     let register = client::register::register_with_center(&http_client, &config).await?;
-    let runner_token = register.token;
     // Persist before accepting work so restarts can prove this runner's identity.
-    client::register::cache_token(&config, &runner_token)
+    client::register::cache_token(&config, &register.token)
         .context("failed to persist Runner credential; refusing to start job processing")?;
+    let session = client::Session::new(register.token);
     let shared_policy = policy::new_shared(register.policy);
     tracing::info!(
         max_concurrent = policy::max_concurrent(&shared_policy),
@@ -95,12 +95,17 @@ async fn run_loop(mut config: config::Config) -> anyhow::Result<()> {
 
     let hb_config = config.clone();
     let hb_client = http_client.clone();
-    let hb_token = runner_token.clone();
+    let hb_session = session.clone();
     let hb_policy = shared_policy.clone();
     let hb_restart = restart_requested.clone();
     let heartbeat_handle = tokio::spawn(async move {
         client::heartbeat::run_heartbeat_loop(
-            &hb_client, &hb_config, &hb_token, started_at, hb_policy, hb_restart,
+            &hb_client,
+            &hb_config,
+            &hb_session,
+            started_at,
+            hb_policy,
+            hb_restart,
         )
         .await
     });
@@ -108,7 +113,7 @@ async fn run_loop(mut config: config::Config) -> anyhow::Result<()> {
     client::poll::run_poll_loop(
         &http_client,
         &config,
-        &runner_token,
+        &session,
         shared_policy,
         restart_requested,
     )

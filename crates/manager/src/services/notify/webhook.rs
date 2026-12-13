@@ -65,6 +65,7 @@ pub fn build_webhook_payload(event: &NotifyEvent) -> serde_json::Value {
         "triggered_by": event.trigger_by,
         "run_number": event.run_number,
         "duration_seconds": event.duration_secs,
+        "failure": event.failure,
         "timestamp": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
     })
 }

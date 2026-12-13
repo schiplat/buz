@@ -120,6 +120,18 @@ pub fn build_feishu_card(event: &NotifyEvent) -> serde_json::Value {
         ]
     })];
 
+    // A failure carries its derived cause, so the card says what broke without
+    // the reader opening the job.
+    if let Some(cause) = event.failure.as_deref().filter(|c| !c.is_empty()) {
+        elements.push(serde_json::json!({
+            "tag": "div",
+            "text": {
+                "tag": "lark_md",
+                "content": format!("**Cause**\n{}", cause)
+            }
+        }));
+    }
+
     if let Some(url) = event.job_url.as_deref().filter(|u| !u.is_empty()) {
         elements.push(serde_json::json!({
             "tag": "action",

@@ -121,3 +121,22 @@ Each phase is recorded on the runner's event log (Runners → runner → Events)
 
 - `restart_requested` — the admin requested a restart.
 - `restart_served` — the flag was delivered to the runner via heartbeat.
+
+## Credential expiry and refresh
+
+The Runner's session JWT is issued at registration with
+`auth.runner_register_token_ttl_hours` (default 24). A Runner that runs longer
+than that does **not** go offline: on the next 401 the Runner exchanges its
+cached credential for a fresh one (re-registration with the previous JWT —
+the Manager verifies its signature and ignores expiry) and resumes. The
+refreshed credential is written back to the token cache, and the Runner's
+status in the dashboard never flips.
+
+Two cases the Runner does **not** retry, because no retry can fix them:
+
+- **The runner was deleted or revoked** in the Manager → the Runner exits
+  non-zero with the reason in its log.
+- **The Manager's JWT signing key was rotated** (`buz-manager rotate-jwt-key`)
+  → cached credentials stop verifying. The Runner exits with recovery
+  instructions: re-issue the runner's register token in the dashboard, update
+  `[runner] register_token`, and delete the token cache file.

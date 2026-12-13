@@ -55,6 +55,31 @@ export interface EnvironmentDetail extends Environment {
   host_allowlist: HostAllowlistEntry[]
 }
 
+/** One job that targeted an environment (deploy view row). */
+export interface EnvironmentDeployment {
+  id: string
+  pipeline_id: string
+  pipeline_name: string | null
+  status: string
+  trigger_by: string
+  run_number: number
+  run_attempt: number
+  start_time?: string | null
+  end_time?: string | null
+  created_at?: string | null
+  /** The commit a webhook trigger built; null for manual/cron runs. */
+  git_sha?: string | null
+}
+
+export interface EnvironmentDeployments {
+  environment: Pick<Environment, 'id' | 'name' | 'slug'>
+  /** Newest job that succeeded against this environment; null when none did. */
+  current: EnvironmentDeployment | null
+  /** Newest attempt regardless of outcome. */
+  latest: EnvironmentDeployment | null
+  jobs: EnvironmentDeployment[]
+}
+
 export type EnvironmentWritePayload = {
   name?: string
   slug?: string
@@ -77,6 +102,11 @@ export const environmentsApi = {
   async get(id: string): Promise<EnvironmentDetail> {
     const resp = await apiClient.get(`/environments/${id}`)
     return resp.data as EnvironmentDetail
+  },
+
+  async deployments(id: string): Promise<EnvironmentDeployments> {
+    const resp = await apiClient.get(`/environments/${id}/deployments`)
+    return resp.data as EnvironmentDeployments
   },
 
   async create(data: {

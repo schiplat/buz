@@ -2018,6 +2018,15 @@ fn build_host_json(
     host_json
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/runners",
+    tag = "runners",
+    summary = "List runners",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list_runners(
     _auth: PlatformAdmin,
     State(state): State<AppState>,

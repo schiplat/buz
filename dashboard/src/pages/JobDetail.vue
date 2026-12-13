@@ -879,27 +879,37 @@ const failedStepInfo = computed(() => {
   if (!j || j.status !== 'failed') return null
   const tasks = (j.snapshot?.tasks || []) as SnapshotTask[]
   const order = firstFailedStep()
+  const cause = j.failure_summary?.headline
   if (order != null && order >= 0) {
     const task = tasks.find((item) => Number(item.step_order) === order)
     return {
       title: `Failed at step ${String(order + 1).padStart(2, '0')}${task ? ` · ${task.name}` : ''}`,
-      detail: 'Open the failed step to inspect the error output.',
+      // The stored cause explains *why*; the step pointer says where to look.
+      detail: cause || 'Open the failed step to inspect the error output.',
       jump: Boolean(task),
     }
   }
   if (order === -1) {
     return {
       title: 'Failed during job preparation',
-      detail: 'The Runner failed before the first step; the error is attached to the job log.',
+      detail: cause || 'The Runner failed before the first step; the error is attached to the job log.',
       jump: tasks.length > 0,
     }
   }
   return {
     title: 'Job failed',
-    detail: 'Inspect the logs below for the error output.',
+    detail: cause || 'Inspect the logs below for the error output.',
     jump: tasks.length > 0,
   }
 })
+
+/**
+ * Failure causes worth a card: only entries that carry evidence lines. The
+ * banner above already states the headline; this is the "why" behind it.
+ */
+const failureCauses = computed(() =>
+  (job.value?.failure_summary?.causes || []).filter((c) => c.evidence.length > 0),
+)
 
 const inputEntries = computed(() =>
   Object.entries(job.value?.snapshot?.inputs || {}),
@@ -1248,6 +1258,31 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
             >
               View failed step <ChevronRight class="h-3 w-3" />
             </button>
+          </div>
+        </section>
+
+        <!-- Failure cause: the stored "why", so a reader does not have to mine
+             the log below. Derived once at the terminal transition; no model. -->
+        <section v-if="failureCauses.length" class="surface-card overflow-hidden">
+          <div class="flex items-center gap-2 border-b border-border/40 px-5 py-3">
+            <XCircle class="h-4 w-4 shrink-0 text-destructive" />
+            <h2 class="type-heading">What failed</h2>
+            <span class="ml-auto text-[11px] text-muted-foreground">from the step log</span>
+          </div>
+          <div class="space-y-4 px-5 py-4">
+            <div v-for="(cause, index) in failureCauses" :key="index" class="min-w-0">
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span class="mono-chip text-xs">{{ cause.step_name || `step ${cause.step_order + 1}` }}</span>
+                <span class="text-sm font-medium text-foreground">{{ cause.headline }}</span>
+              </div>
+              <ul v-if="cause.evidence.length" class="surface-inset mt-2 space-y-1 px-3 py-2">
+                <li
+                  v-for="(line, lineIndex) in cause.evidence"
+                  :key="lineIndex"
+                  class="overflow-x-auto whitespace-pre font-mono text-xs text-foreground/80"
+                >{{ line }}</li>
+              </ul>
+            </div>
           </div>
         </section>
 

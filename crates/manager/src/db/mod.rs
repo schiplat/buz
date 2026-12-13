@@ -473,7 +473,7 @@ async fn migrate_host_whitelists_to_runners(pool: &SqlitePool) {
 /// dispatch below, and **never edit or reorder an existing entry** — its
 /// version is already recorded on deployed databases, so an edited body would
 /// silently never run. New bodies need not be idempotent: they run once.
-const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /// Highest SQLite schema version this build applies. The SQLite → Postgres
 /// migration tool requires its source to be at this version: the copy
@@ -535,6 +535,7 @@ async fn apply_migration(pool: &SqlitePool, jwt_secret: &str, version: i64) -> a
         8 => apply_v8_normalize_bindings(pool).await,
         9 => apply_v9_branding(pool).await,
         10 => apply_v10_oidc_settings_claim_auth(pool).await,
+        11 => apply_v11_failure_summary(pool).await,
         other => anyhow::bail!("unknown migration version {other}"),
     }
 }
@@ -2595,4 +2596,13 @@ pub async fn allocate_run_number(
     .fetch_one(&mut *conn)
     .await?;
     Ok(next)
+}
+
+/// v11: the failure cause a failed/timeout job carries, derived once at the
+/// terminal transition from the step statuses and the stored log rows
+/// (`services/failure_summary.rs`). NULL/empty means "no cause stored": the
+/// dashboard falls back to the first failed step.
+async fn apply_v11_failure_summary(pool: &SqlitePool) -> anyhow::Result<()> {
+    add_column_if_missing(pool, "jobs", "failure_summary TEXT NOT NULL DEFAULT ''").await;
+    Ok(())
 }

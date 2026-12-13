@@ -31,6 +31,15 @@ fn share_with_team_from_row(v: i64) -> bool {
 /// env_name no longer exists: the secret `name` IS the injected env key and
 /// the `${secrets.NAME}` template reference, so it must be UPPER_SNAKE_CASE.
 /// `name` is unique per owner team (create-time check below).
+#[utoipa::path(
+    get,
+    path = "/api/v1/secrets",
+    tag = "secrets",
+    summary = "List secrets (names and metadata, never values)",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: AuthUser,
     State(state): State<AppState>,

@@ -49,6 +49,15 @@ async fn assert_host_manage(auth: &AuthUser, team_id: &Option<String>) -> Result
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/hosts",
+    tag = "hosts",
+    summary = "List SSH deployment targets",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: AuthUser,
     State(state): State<AppState>,

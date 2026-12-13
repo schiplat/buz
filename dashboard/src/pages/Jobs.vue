@@ -66,7 +66,7 @@ async function handleCancel(jobId: string) {
               <th>Runner</th>
               <th>Started</th>
               <th>Duration</th>
-              <th>Waiting on</th>
+              <th>Why</th>
               <th />
             </tr>
           </thead>
@@ -98,13 +98,19 @@ async function handleCancel(jobId: string) {
               <td class="text-xs text-muted-foreground">{{ j.start_time || '—' }}</td>
               <td class="text-xs text-muted-foreground">{{ j.end_time || '—' }}</td>
               <td class="max-w-[16rem]">
-                <!-- Last poll round's skip reason; a snapshot of that round, so
-                     only pending rows carry one and it is never a state signal. -->
+                <!-- The row's own "why": a pending row shows the last poll
+                     round's skip reason (a snapshot, never a live state), a
+                     failed row the cause derived at its terminal transition. -->
                 <div
                   v-if="j.status === 'pending' || j.status === 'queued'"
                   class="truncate text-[11px] text-muted-foreground"
                   :title="j.dispatch_reason || undefined"
                 >{{ j.dispatch_reason || '—' }}</div>
+                <div
+                  v-else-if="j.failure_headline"
+                  class="truncate text-[11px] text-destructive"
+                  :title="j.failure_headline"
+                >{{ j.failure_headline }}</div>
                 <span v-else class="text-xs text-muted-foreground/40">—</span>
               </td>
               <td class="text-right">

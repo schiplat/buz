@@ -14,3 +14,5 @@ pub mod policy;
 pub mod sandbox;
 pub mod secret;
 pub mod sysinfo;
+
+pub use client::{AuthExpired, Session};

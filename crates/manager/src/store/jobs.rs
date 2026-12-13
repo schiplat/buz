@@ -741,6 +741,23 @@ pub async fn apply_runner_status(
                 }
             }
         }
+
+        // Failure cause, computed once from what is already stored: the step
+        // statuses plus the log rows the Runner uploaded before reporting the
+        // terminal status. Inside the transaction, so the verdict and the cause
+        // cannot disagree; only for a failure — success and cancel carry none.
+        if matches!(report.status.as_str(), "failed" | "timeout") {
+            if let Some(summary) = failure_summary_in_tx(&mut tx, job_id, &report.status).await? {
+                tx.execute(
+                    "UPDATE jobs SET failure_summary = ? WHERE id = ?",
+                    &[
+                        serde_json::to_string(&summary).unwrap_or_default().into(),
+                        job_id.into(),
+                    ],
+                )
+                .await?;
+            }
+        }
     }
 
     // Truncation is a fact about the job, not about its log rows: persist it so
@@ -932,7 +949,7 @@ pub async fn list_jobs(
                 j.step_statuses, j.snapshot,
                 j.start_time, j.end_time, j.created_at, j.updated_at,
                 p.team_id, j.verbose_logs, j.debug_unredact, j.trigger_user_id,
-                j.run_number, j.dispatch_reason
+                j.run_number, j.dispatch_reason, j.failure_summary
          FROM jobs j
          JOIN pipelines p ON j.pipeline_id = p.id
          WHERE 1=1";
@@ -986,6 +1003,13 @@ pub async fn list_jobs(
                 // claimed). A snapshot of that round, not a live state — the
                 // UI must not branch on it.
                 "dispatch_reason": r.text_of("dispatch_reason"),
+                // One line explaining a failure; null when the job did not fail
+                // or no cause was stored. Detail pages carry the full summary.
+                "failure_headline": serde_json::from_str::<serde_json::Value>(
+                    &r.text_of("failure_summary"),
+                )
+                .ok()
+                .and_then(|s| s["headline"].as_str().map(str::to_string)),
             })
         })
         .collect())
@@ -1141,6 +1165,9 @@ pub struct JobDetailRow {
     pub resource_spec_raw: String,
     pub sandbox_instance_id: String,
     pub dispatch_reason: String,
+    /// JSON [`crate::services::failure_summary::FailureSummary`], written once
+    /// when the job reached a failed/timeout terminal state.
+    pub failure_summary_raw: Option<String>,
 }
 
 /// Fetch one job with pipeline identity (`None` = no such job).
@@ -1152,7 +1179,7 @@ pub async fn job_detail_row(pool: &DbPool, id: &str) -> Result<Option<JobDetailR
                 j.start_time, j.end_time, j.created_at, j.updated_at, j.debug_unredact, j.verbose_logs,
                 j.trigger_user_id, j.run_number, j.run_attempt,
                 j.resource_profile, j.resource_slots, j.resource_spec, j.sandbox_instance_id,
-                j.dispatch_reason
+                j.dispatch_reason, j.failure_summary
          FROM jobs j
          LEFT JOIN pipelines p ON j.pipeline_id = p.id
          WHERE j.id = ?",
@@ -1184,6 +1211,7 @@ pub async fn job_detail_row(pool: &DbPool, id: &str) -> Result<Option<JobDetailR
         resource_spec_raw: r.text_of("resource_spec"),
         sandbox_instance_id: r.text_of("sandbox_instance_id"),
         dispatch_reason: r.text_of("dispatch_reason"),
+        failure_summary_raw: r.opt_text_of("failure_summary"),
     }))
 }
 
@@ -1372,6 +1400,7 @@ pub struct NotifyJobRow {
     pub end_time: Option<String>,
     pub pipeline_name: Option<String>,
     pub run_number: i64,
+    pub failure_summary: Option<String>,
 }
 
 /// Notification payload facts of one job (`None` = no such job).
@@ -1379,7 +1408,7 @@ pub async fn notify_job_row(pool: &DbPool, job_id: &str) -> Result<Option<Notify
     Ok(exec::fetch_optional(
         pool,
         "SELECT j.snapshot, j.trigger_by, j.pipeline_id, j.start_time, j.end_time, p.name,
-                j.run_number
+                j.run_number, j.failure_summary
          FROM jobs j
          LEFT JOIN pipelines p ON p.id = j.pipeline_id
          WHERE j.id = ?",
@@ -1394,6 +1423,7 @@ pub async fn notify_job_row(pool: &DbPool, job_id: &str) -> Result<Option<Notify
         end_time: r.opt_text(4),
         pipeline_name: r.opt_text(5),
         run_number: r.i64(6),
+        failure_summary: r.opt_text(7),
     }))
 }
 
@@ -1548,4 +1578,120 @@ pub async fn cancel(
     tx.commit().await?;
     crate::services::poll_events::wake_all();
     Ok(cancelled.old_status)
+}
+
+/// Read one job's step statuses and log rows inside the caller's transaction
+/// and let [`crate::services::failure_summary::summarize`] decide the cause.
+/// `None` means "no cause worth storing" — the caller simply leaves the column
+/// empty and the UI falls back to the first failed step.
+async fn failure_summary_in_tx(
+    tx: &mut DbTx<'_>,
+    job_id: &str,
+    status: &str,
+) -> Result<Option<crate::services::failure_summary::FailureSummary>, AppError> {
+    use crate::services::failure_summary::{self, StepLog};
+
+    let row = tx
+        .fetch_optional(
+            "SELECT step_statuses FROM jobs WHERE id = ?",
+            &[job_id.into()],
+        )
+        .await?
+        .ok_or_else(|| AppError::NotFound("job not found".into()))?;
+    let step_statuses: serde_json::Value = row
+        .opt_text(0)
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default();
+
+    let rows = tx
+        .fetch_all(
+            "SELECT chunk_index, step_order, log_content, level, created_at
+             FROM job_logs WHERE job_id = ?
+             ORDER BY step_order, chunk_index",
+            &[job_id.into()],
+        )
+        .await?;
+    // Concatenate per step: the summariser reads a step's log as one stream.
+    let mut per_step: Vec<StepLog> = Vec::new();
+    for chunk in crate::store::logs::log_values(rows) {
+        let step_order = chunk["step_order"].as_i64().unwrap_or(0);
+        let content = chunk["content"].as_str().unwrap_or("");
+        match per_step.iter_mut().find(|s| s.step_order == step_order) {
+            Some(existing) => {
+                existing.content.push('\n');
+                existing.content.push_str(content);
+            }
+            None => per_step.push(StepLog {
+                step_order,
+                content: content.to_string(),
+            }),
+        }
+    }
+
+    Ok(failure_summary::summarize(
+        status,
+        &step_statuses,
+        &per_step,
+    ))
+}
+
+/// Deployment history for one environment, newest first.
+///
+/// The deploy view's source: every job that targeted the environment, with the
+/// facts that answer "what is deployed here, by whom, when, and did it work".
+/// The built commit rides the webhook trigger's `GIT_SHA` input, so manual and
+/// cron runs simply omit it. Rows are team-scoped by the caller (same clause
+/// shape as [`list_jobs`]) so one environment shared by teams shows each
+/// caller only the pipelines they may see.
+pub async fn environment_deployments(
+    pool: &DbPool,
+    environment_id: &str,
+    team_scope: &TeamScope,
+    limit: i64,
+) -> Result<Vec<serde_json::Value>, AppError> {
+    let base = "SELECT j.id, j.pipeline_id, p.name as pipeline_name, j.status, j.trigger_by,
+                j.run_number, j.run_attempt, j.start_time, j.end_time, j.created_at, j.snapshot
+         FROM jobs j
+         JOIN pipelines p ON j.pipeline_id = p.id
+         WHERE j.environment_id = ?";
+    let sql = match team_scope {
+        None => format!("{base} ORDER BY j.created_at DESC LIMIT {limit}"),
+        Some((clause, _)) => format!("{base} {clause} ORDER BY j.created_at DESC LIMIT {limit}"),
+    };
+
+    let mut binds: Vec<SqlValue> = vec![environment_id.into()];
+    if let Some((_, ids)) = team_scope {
+        for id in ids {
+            binds.push(id.as_str().into());
+        }
+    }
+    let rows = exec::fetch_all(pool, &sql, &binds).await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let snapshot: serde_json::Value =
+                serde_json::from_str(&r.text_of("snapshot")).unwrap_or_default();
+            let inputs = snapshot.get("inputs").cloned().unwrap_or_default();
+            let git_sha = inputs
+                .get("GIT_SHA")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            serde_json::json!({
+                "id": r.text_of("id"),
+                "pipeline_id": r.text_of("pipeline_id"),
+                "pipeline_name": r.opt_text_of("pipeline_name"),
+                "status": r.text_of("status"),
+                "trigger_by": r.text_of("trigger_by"),
+                "run_number": r.i64_of("run_number"),
+                "run_attempt": r.i64_of("run_attempt"),
+                "start_time": r.opt_text_of("start_time"),
+                "end_time": r.opt_text_of("end_time"),
+                "created_at": r.opt_text_of("created_at"),
+                // The commit the webhook trigger built; null otherwise.
+                "git_sha": git_sha,
+            })
+        })
+        .collect())
 }

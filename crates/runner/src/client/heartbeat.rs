@@ -5,16 +5,26 @@ use std::sync::Arc;
 
 use crate::config::Config;
 use crate::policy::{self, SharedPolicy};
+use crate::Session;
 use shared::protocol::RunnerExecutionCapabilities;
 
+/// Send heartbeats and own the life of the Runner's session credential.
+///
+/// The Manager issues the session JWT with `runner_register_token_ttl_hours`
+/// (24 h by default), so a long-running Runner outlives it. A 401 is routine:
+/// this loop exchanges the cached JWT for a fresh one through the shared
+/// [`Session`] and carries on. A rejected refresh means the runner was revoked
+/// or deleted, or the manager's signing key rotated — the error propagates and
+/// the process exits non-zero with the reason, rather than polling a dead
+/// credential forever.
 pub async fn run_heartbeat_loop(
     client: &Client,
     config: &Config,
-    token: &str,
+    session: &Arc<Session>,
     started_at: std::time::Instant,
     shared_policy: SharedPolicy,
     restart_requested: Arc<AtomicBool>,
-) {
+) -> anyhow::Result<()> {
     let mut capabilities = probe_execution_capabilities(config).await;
     // Host-verified netns support probed alongside the tier capabilities:
     // `unshare --net` is Linux-only and needs privileges, so the UI can gate
@@ -68,7 +78,7 @@ pub async fn run_heartbeat_loop(
             },
         );
 
-        match send_heartbeat(client, config, token, &system_info).await {
+        match send_heartbeat(client, config, session, &system_info).await {
             Ok(resp) => {
                 let next = resp.policy;
                 let prev = policy::store(&shared_policy, next.clone());
@@ -110,7 +120,20 @@ pub async fn run_heartbeat_loop(
                     );
                 }
             }
-            Err(e) => tracing::warn!("Heartbeat failed: {e}"),
+            Err(e) => {
+                if e.downcast_ref::<crate::AuthExpired>().is_some() {
+                    // Routine expiry: exchange the cached JWT for a fresh one.
+                    // A rejected refresh propagates (`?`) and stops the runner
+                    // with the reason — a revoked runner or a rotated signing
+                    // key is not something a retry can fix.
+                    let stale = session.token().await;
+                    let refreshed = session.refresh(client, config, &stale).await?;
+                    policy::store(&shared_policy, refreshed.policy);
+                    tracing::info!("Session credential refreshed; heartbeats resume");
+                    continue;
+                }
+                tracing::warn!("Heartbeat failed: {e}");
+            }
         }
 
         // A just-served re-probe loops straight back: the top of the loop
@@ -150,13 +173,13 @@ async fn probe_execution_capabilities(config: &Config) -> RunnerExecutionCapabil
 async fn send_heartbeat(
     client: &Client,
     config: &Config,
-    token: &str,
+    session: &Session,
     system_info: &shared::protocol::SystemInfo,
 ) -> anyhow::Result<HeartbeatResponse> {
     let url = format!("{}/api/v1/runners/heartbeat", config.runner.manager_url);
     let resp = client
         .post(&url)
-        .header("Authorization", format!("Bearer {token}"))
+        .header("Authorization", format!("Bearer {}", session.token().await))
         .json(&HeartbeatRequest {
             status: "online".into(),
             system_info: Some(system_info.clone()),
@@ -170,6 +193,9 @@ async fn send_heartbeat(
         })?;
 
     if !resp.status().is_success() {
+        if resp.status().as_u16() == 401 {
+            return Err(anyhow::Error::new(crate::AuthExpired));
+        }
         anyhow::bail!("heartbeat returned {}", resp.status());
     }
 

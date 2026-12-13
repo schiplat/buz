@@ -34,6 +34,9 @@ pub struct NotifyEvent {
     pub run_number: Option<i64>,
     /// Absolute Job Detail URL when `server.public_base_url` is configured.
     pub job_url: Option<String>,
+    /// One-line failure cause when the job failed and one was derived; None for
+    /// other statuses and for failures with no recognisable evidence.
+    pub failure: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -124,6 +127,11 @@ async fn send_job_notifications(
         duration_secs,
         run_number: (run_number > 0).then_some(run_number),
         job_url: job_detail_url(public_base_url, job_id),
+        failure: row
+            .failure_summary
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .and_then(|s| s["headline"].as_str().map(str::to_string)),
     };
 
     for (i, ch) in channels.iter().enumerate() {

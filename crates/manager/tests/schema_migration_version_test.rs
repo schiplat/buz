@@ -54,7 +54,7 @@ async fn fresh_database_applies_baseline_and_records_it() {
     assert_eq!(indexed, 1, "definition-name uniqueness must be enforced");
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
 }
 
@@ -75,7 +75,7 @@ async fn recorded_version_is_not_replayed() {
     .unwrap();
     sqlx::query(
         "INSERT INTO schema_migrations (version) VALUES
-            (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)",
+            (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11)",
     )
     .execute(&pool)
     .await
@@ -89,7 +89,7 @@ async fn recorded_version_is_not_replayed() {
     );
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
 }
 
@@ -168,7 +168,7 @@ async fn second_run_changes_nothing() {
 
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
 }
 
@@ -274,6 +274,6 @@ async fn v8_backfills_owner_group_and_normalizes_bindings() {
     }
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
 }

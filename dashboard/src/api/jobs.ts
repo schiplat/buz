@@ -39,6 +39,26 @@ export interface Job {
   sandbox_instance_id?: string
   /** Why the last poller skipped this job while pending; cleared on claim. */
   dispatch_reason?: string
+  /**
+   * Failure cause, derived once when the job reached failed/timeout from its
+   * step statuses and the stored log rows. Null when it did not fail.
+   */
+  failure_summary?: FailureSummary | null
+  /** One-line cause in the list projection; null unless the job failed. */
+  failure_headline?: string | null
+}
+
+export interface FailureSummary {
+  headline: string
+  causes: FailureCause[]
+}
+
+export interface FailureCause {
+  step_order: number
+  step_name?: string | null
+  headline: string
+  evidence: string[]
+  line?: number | null
 }
 
 export interface JobApprovalRecord {

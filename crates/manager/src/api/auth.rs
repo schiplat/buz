@@ -119,6 +119,15 @@ pub async fn setup(
     })))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/login",
+    tag = "auth",
+    summary = "Sign in with username and password",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
@@ -207,6 +216,15 @@ pub async fn verify(auth: AuthUser) -> Result<Json<ApiResponse<()>>, AppError> {
     Ok(Json(ApiResponse::success(())))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/auth/me",
+    tag = "auth",
+    summary = "The signed-in principal, teams and permissions",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn me(
     auth: AuthUser,
     State(state): State<AppState>,

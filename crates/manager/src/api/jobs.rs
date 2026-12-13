@@ -43,6 +43,15 @@ fn redact_trigger_params_for_api(
 
 // Admin-protected management handlers
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/jobs",
+    tag = "jobs",
+    summary = "List recent jobs (newest first, team-scoped)",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     auth: AuthUser,
     State(state): State<AppState>,
@@ -135,6 +144,15 @@ fn build_trend_points(
 
 /// GET /jobs/stats/trend?days=7&team_id=… — daily build counts (by status) for
 /// the last 7/15/30 days, team- and role-scoped like every other job view.
+#[utoipa::path(
+    get,
+    path = "/api/v1/jobs/stats/trend",
+    tag = "jobs",
+    summary = "Daily job counts over a date range",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn stats_trend(
     auth: AuthUser,
     State(state): State<AppState>,
@@ -171,6 +189,15 @@ pub async fn stats_trend(
 
 /// GET /jobs/recent?limit=10&team_id=… — lightweight build stream for the
 /// Overview sidebar, team- and role-scoped.
+#[utoipa::path(
+    get,
+    path = "/api/v1/jobs/recent",
+    tag = "jobs",
+    summary = "Recent jobs for the dashboard build stream",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn recent(
     auth: AuthUser,
     State(state): State<AppState>,
@@ -193,6 +220,15 @@ pub async fn recent(
     Ok(Json(ApiResponse::success(jobs)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/jobs/{id}",
+    tag = "jobs",
+    summary = "One job with snapshot, step statuses and failure summary",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn get_one(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -236,6 +272,12 @@ pub async fn get_one(
         "trigger_params": trigger_params_safe,
         "snapshot": snapshot,
         "step_statuses": step_statuses,
+        // What failed and why, derived once at the terminal transition from the
+        // step statuses and the stored log rows (never recomputed per reader).
+        "failure_summary": r
+            .failure_summary_raw
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()),
         "retry_times": r.retry_times,
         "start_time": r.start_time,
         "end_time": r.end_time,
@@ -264,6 +306,15 @@ pub async fn get_one(
     }))))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/jobs/{id}/cancel",
+    tag = "jobs",
+    summary = "Cancel a queued or running job",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn cancel(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -299,7 +350,7 @@ pub async fn cancel(
     Ok(Json(ApiResponse::success(())))
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, utoipa::ToSchema)]
 pub struct ApprovalCommentRequest {
     #[serde(default)]
     pub comment: String,
@@ -323,6 +374,15 @@ fn broadcast_job_status(state: &AppState, job_id: &str, pipeline_id: &str, statu
 }
 
 /// POST /jobs/{id}/approve — record an approval; promote when threshold met.
+#[utoipa::path(
+    post,
+    path = "/api/v1/jobs/{id}/approve",
+    tag = "jobs",
+    summary = "Record an approval decision",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn approve(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -347,6 +407,15 @@ pub async fn approve(
 }
 
 /// POST /jobs/{id}/reject — reject a waiting_approval job → cancelled.
+#[utoipa::path(
+    post,
+    path = "/api/v1/jobs/{id}/reject",
+    tag = "jobs",
+    summary = "Record a rejection decision",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn reject(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -377,6 +446,15 @@ pub async fn reject(
 /// re-encrypt round trip — so masking keys resolve at claim exactly as in
 /// the original run. The re-run actor becomes `trigger_user_id`, so
 /// `forbid_self_approve` applies to whoever clicked re-run.
+#[utoipa::path(
+    post,
+    path = "/api/v1/jobs/{id}/rerun",
+    tag = "jobs",
+    summary = "Re-run a terminal job from its frozen snapshot",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn rerun(
     auth: AuthUser,
     Path(id): Path<String>,

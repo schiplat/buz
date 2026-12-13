@@ -81,6 +81,15 @@ pub struct UpsertSecretOverrideRequest {
 }
 
 /// GET /environments — any authenticated user (Trigger dropdown).
+#[utoipa::path(
+    get,
+    path = "/api/v1/environments",
+    tag = "environments",
+    summary = "List environments",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn list(
     _auth: AuthUser,
     State(state): State<AppState>,
@@ -91,6 +100,15 @@ pub async fn list(
 }
 
 /// GET /environments/{id}
+#[utoipa::path(
+    get,
+    path = "/api/v1/environments/{id}",
+    tag = "environments",
+    summary = "One environment with its overrides",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
 pub async fn get_one(
     auth: AuthUser,
     Path(id): Path<String>,
@@ -550,4 +568,49 @@ pub async fn delete_secret_override(
     .await;
 
     Ok(Json(ApiResponse::success(())))
+}
+
+/// GET /environments/{id}/deployments — the deploy view.
+///
+/// `current` is the newest job that *succeeded* against this environment (what
+/// is effectively deployed); `latest` is the newest attempt regardless of
+/// outcome; `jobs` is the bounded history, newest first, team-scoped like the
+/// jobs list so a shared environment never leaks another team's pipeline names.
+#[utoipa::path(
+    get,
+    path = "/api/v1/environments/{id}/deployments",
+    tag = "environments",
+    summary = "The deploy view: current, latest and history",
+    responses(
+        (status = 200, description = "Ok")
+    )
+)]
+pub async fn deployments(
+    auth: AuthUser,
+    Path(id): Path<String>,
+    State(state): State<AppState>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    // 404s internally when the environment does not exist.
+    let environment =
+        crate::store::environments::environment_detail(&state.db(), &id, false).await?;
+
+    // Same scope rule as the jobs list: platform admins see everything,
+    // everyone else only pipelines their teams may view.
+    let team_scope = crate::rbac::team_in_clause(&auth, "p.team_id");
+    let jobs =
+        crate::store::jobs::environment_deployments(&state.db(), &id, &team_scope, 50).await?;
+
+    let current = jobs
+        .iter()
+        .find(|j| j["status"] == "success")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    let latest = jobs.first().cloned().unwrap_or(serde_json::Value::Null);
+
+    Ok(Json(ApiResponse::success(serde_json::json!({
+        "environment": { "id": environment["id"], "name": environment["name"], "slug": environment["slug"] },
+        "current": current,
+        "latest": latest,
+        "jobs": jobs,
+    }))))
 }

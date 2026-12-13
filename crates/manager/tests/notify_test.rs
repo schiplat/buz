@@ -54,6 +54,7 @@ fn sample_event(job_url: Option<&str>) -> NotifyEvent {
         duration_secs: Some(125),
         run_number: Some(42),
         job_url: job_url.map(str::to_string),
+        failure: None,
     }
 }
 
@@ -117,9 +118,12 @@ fn feishu_card_failed_template() {
         duration_secs: None,
         run_number: None,
         job_url: None,
+        failure: Some("build: failed (exit 101)".into()),
     };
     let card = build_feishu_card(&event);
     assert_eq!(card["card"]["header"]["template"], "red");
+    let elements = serde_json::to_string(&card["card"]["elements"]).unwrap();
+    assert!(elements.contains("build: failed (exit 101)"), "{elements}");
 }
 
 #[test]

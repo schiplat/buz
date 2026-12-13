@@ -8,6 +8,27 @@ aliases:
 
 All API endpoints use the prefix `/api/v1/`.
 
+
+## Machine-readable self-description
+
+- `GET /api/v1/openapi.json` — the utoipa-generated spec. Endpoints join the
+  document by annotating their handlers; it is never hand-edited.
+- `GET /llms.txt` — the same interface in the llmstxt.org convention, generated
+  from the same document: one section per tag, one line per endpoint, plus the
+  auth note. Built for coding agents deciding how to call the Manager.
+- A source gate (`api_docs_gate_test`) parses the router and fails the build
+  when a new route ships without an annotation, so the spec grows with the API
+  instead of drifting behind it.
+
+## Failure summary
+
+Jobs that end `failed` or `timeout` carry a derived `failure_summary` — a
+headline plus up to three causes (step, verdict, evidence lines) extracted at
+the terminal transition from the step statuses and the stored log rows. The
+jobs list projection carries the headline as `failure_headline`. It is
+rule-based extraction over data already stored; there is no model involved,
+and a failure with no recognisable evidence still names the failed step.
+
 ## Response Format
 
 ```json

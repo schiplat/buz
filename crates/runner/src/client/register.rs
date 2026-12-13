@@ -6,9 +6,74 @@ use std::path::{Path, PathBuf};
 
 use crate::config::Config;
 
+#[derive(Debug)]
 pub struct RegisterResult {
     pub token: String,
     pub policy: RunnerPolicyConfig,
+}
+
+/// Exchange the cached JWT for a fresh one. An accepted registration proves
+/// possession of the previous JWT (the Manager verifies its signature and
+/// ignores expiry), so this is the refresh step when a runtime call answered
+/// 401 — the one-shot register_token was consumed at the first registration.
+pub async fn refresh_registration(
+    client: &Client,
+    config: &Config,
+    previous_token: &str,
+) -> anyhow::Result<RegisterResult> {
+    let mut req = register_request(config);
+    let previous = load_cached_token(config)
+        .context("failed to load cached Runner credential")?
+        .unwrap_or_else(|| previous_token.to_string());
+    req.register_token.clear();
+
+    let url = format!("{}/api/v1/runners/register", config.runner.manager_url);
+    let resp = client
+        .post(&url)
+        .bearer_auth(&previous)
+        .json(&req)
+        .send()
+        .await
+        .map_err(|e| {
+            super::friendly_reqwest_error(e, &config.runner.manager_url, "Token refresh failed")
+        })?;
+
+    let status = resp.status();
+    let body = resp.text().await?;
+    if !status.is_success() {
+        anyhow::bail!("token refresh rejected ({status}): {body}");
+    }
+    let json: serde_json::Value = serde_json::from_str(&body)?;
+    let data = json
+        .get("data")
+        .and_then(|d| serde_json::from_value::<RegisterResponse>(d.clone()).ok())
+        .ok_or_else(|| anyhow::anyhow!("empty or invalid data in refresh response: {json}"))?;
+
+    let mut policy = data.policy;
+    policy.max_concurrent_jobs = policy.max_concurrent_jobs.max(1);
+    tracing::info!("Runner credential refreshed from Manager");
+    Ok(RegisterResult {
+        token: data.token,
+        policy,
+    })
+}
+
+fn register_request(config: &Config) -> RegisterRequest {
+    RegisterRequest {
+        name: config.runner.name.clone(),
+        register_token: config.runner.register_token.clone(),
+        // Labels are configured in Manager UI; agent must not overwrite them.
+        labels: Vec::new(),
+        version: Some(config.runner.version().into()),
+        host_id: config.runner.host_id.clone(),
+        runner_instance_id: config.runner.instance_id.clone(),
+        // Optional pin: BUZ_RUNNER_ID declares which runner row this
+        // deployment expects to register as. The Manager rejects a mismatch.
+        runner_id: std::env::var("BUZ_RUNNER_ID")
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
+    }
 }
 
 /// Persistent cache for the Manager-issued Runner JWT.
@@ -127,21 +192,7 @@ pub async fn register_with_center(
     client: &Client,
     config: &Config,
 ) -> anyhow::Result<RegisterResult> {
-    let req = RegisterRequest {
-        name: config.runner.name.clone(),
-        register_token: config.runner.register_token.clone(),
-        // Labels are configured in Manager UI; agent must not overwrite them.
-        labels: Vec::new(),
-        version: Some(config.runner.version().into()),
-        host_id: config.runner.host_id.clone(),
-        runner_instance_id: config.runner.instance_id.clone(),
-        // Optional pin: BUZ_RUNNER_ID declares which runner row this
-        // deployment expects to register as. The Manager rejects a mismatch.
-        runner_id: std::env::var("BUZ_RUNNER_ID")
-            .unwrap_or_default()
-            .trim()
-            .to_string(),
-    };
+    let req = register_request(config);
 
     // Present the previous JWT (if any) so re-registration passes the identity
     // check even though the one-shot register_token is long consumed.
@@ -160,7 +211,19 @@ pub async fn register_with_center(
     let body = resp.text().await?;
     if !status.is_success() {
         tracing::warn!(%status, "register rejected");
-        anyhow::bail!("registration failed: {body}");
+        // The manager does not say which refusal this is (a rotated signing key
+        // and a deleted runner answer alike), so the operator gets both causes
+        // and the recovery for each.
+        anyhow::bail!(
+            "registration failed ({status}): {body}\n  \
+             The manager rejected this runner's credential. Either the runner was \
+             deleted in the Manager, or the manager's JWT signing key was rotated \
+             (buz-manager rotate-jwt-key) and the cached credential is stale.\n  \
+             Recovery: re-create the runner (or re-issue its register token) in the \
+             Manager, update [runner] register_token here, and delete the token \
+             cache at {}.",
+            config.runner.token_cache_path
+        );
     }
     tracing::debug!(%status, "register ok");
 

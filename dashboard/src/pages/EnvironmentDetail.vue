@@ -2,11 +2,14 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { Plus, Pencil, Trash2, ArrowLeft, X } from '@lucide/vue'
 import {
   environmentsApi,
   type EnvironmentDetail,
+  type EnvironmentDeployment,
+  type EnvironmentDeployments,
   type EnvironmentOverride,
   type EnvironmentSecretOverride,
   type HostAllowlistEntry,
@@ -14,6 +17,7 @@ import {
 } from '@/api/environments'
 import { variablesApi, type Variable } from '@/api/variables'
 import { secretsApi, type Secret } from '@/api/secrets'
+import { jobsApi } from '@/api/jobs'
 import { useAuthStore } from '@/stores/auth'
 import { formatLocalDateTime } from '@/utils/time'
 import { useAppDialog } from '@/composables/useAppDialog'
@@ -31,6 +35,8 @@ const envId = computed(() => route.params.id as string)
 const env = ref<EnvironmentDetail | null>(null)
 const allVars = ref<Variable[]>([])
 const allSecrets = ref<Secret[]>([])
+const deployments = ref<EnvironmentDeployments | null>(null)
+const redeployingId = ref('')
 const loading = ref(true)
 const error = ref('')
 
@@ -144,11 +150,42 @@ async function loadDetail() {
     allSecrets.value = secrets
     document.title = pageTitle(detail.name)
     if (editingEnv.value) syncFormFromEnv()
+    // The deploy view is secondary: a failure to load it must not blank the page.
+    deployments.value = await environmentsApi.deployments(envId.value).catch(() => null)
   } catch (e: any) {
     env.value = null
     error.value = e?.response?.data?.message || e?.message || 'Failed to load environment'
   } finally {
     loading.value = false
+  }
+}
+
+/** Terminal attempts can be re-run from their frozen snapshot. */
+function canRedeploy(job: EnvironmentDeployment): boolean {
+  return ['success', 'failed', 'timeout', 'cancelled'].includes(job.status)
+}
+
+/** Re-run a past deployment from its frozen snapshot (same inputs, same env). */
+async function redeploy(job: EnvironmentDeployment) {
+  if (!env.value || redeployingId.value) return
+  const what = `#${job.run_number} · ${job.pipeline_name || job.pipeline_id}`
+  if (
+    !(await dialog.confirm(
+      `Re-run ${what} against “${env.value.name}” with its original inputs? A new attempt of the same build is queued; the approval gate applies as configured.`,
+      { title: 'Re-run deployment', confirmLabel: 'Re-run' },
+    ))
+  )
+    return
+  redeployingId.value = job.id
+  error.value = ''
+  try {
+    const result = await jobsApi.rerun(job.id)
+    await loadDetail()
+    if (result.job_id) router.push(`/jobs/${result.job_id}`)
+  } catch (e: any) {
+    error.value = e?.response?.data?.message || e?.message || 'Failed to re-run deployment'
+  } finally {
+    redeployingId.value = ''
   }
 }
 
@@ -403,6 +440,71 @@ onMounted(() => {
     <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}
     </p>
+
+    <!-- Deployments: what reached this environment, newest first. `current` is
+         the newest SUCCESSFUL attempt — the newest attempt is shown separately
+         so a failed deploy never masquerades as the deployed version. -->
+    <div v-if="deployments" class="surface-card overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/40">
+        <div class="min-w-0">
+          <p class="text-sm font-medium">Deployments</p>
+          <p class="mt-0.5 text-[11px] text-muted-foreground">
+            Newest first. “Currently deployed” is the newest run that succeeded here.
+          </p>
+        </div>
+      </div>
+      <div class="px-5 py-4 space-y-4">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">Currently deployed</p>
+            <template v-if="deployments.current">
+              <div class="flex items-center gap-2 text-sm">
+                <span class="font-medium truncate">{{ deployments.current.pipeline_name || deployments.current.pipeline_id }}</span>
+                <span v-if="deployments.current.run_number" class="rounded-sm bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">#{{ deployments.current.run_number }}</span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-muted-foreground">
+                by {{ deployments.current.trigger_by }}
+                <template v-if="deployments.current.git_sha">
+                  · <code class="font-mono text-[11px]">{{ deployments.current.git_sha.slice(0, 7) }}</code>
+                </template>
+                <template v-if="deployments.current.end_time"> · {{ formatLocalDateTime(deployments.current.end_time) }}</template>
+              </p>
+            </template>
+            <p v-else class="text-xs text-muted-foreground">Nothing has succeeded here yet.</p>
+          </div>
+          <div v-if="deployments.latest && deployments.latest.id !== deployments.current?.id" class="min-w-0">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">Latest attempt</p>
+            <div class="flex items-center gap-2 text-sm">
+              <span class="font-medium truncate">{{ deployments.latest.pipeline_name || deployments.latest.pipeline_id }}</span>
+              <span v-if="deployments.latest.run_number" class="rounded-sm bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">#{{ deployments.latest.run_number }}</span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-muted-foreground">ended {{ deployments.latest.status }}</p>
+          </div>
+        </div>
+
+        <div v-if="deployments.jobs.length" class="rounded-lg border border-border/40 divide-y divide-border/20">
+          <div v-for="job in deployments.jobs" :key="job.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+            <StatusBadge :status="job.status" />
+            <span class="text-sm font-medium truncate">{{ job.pipeline_name || job.pipeline_id }}</span>
+            <span v-if="job.run_number" class="rounded-sm bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">#{{ job.run_number }}</span>
+            <code v-if="job.git_sha" class="font-mono text-[11px] text-muted-foreground" :title="job.git_sha">{{ job.git_sha.slice(0, 7) }}</code>
+            <span class="text-[11px] text-muted-foreground">by {{ job.trigger_by }}</span>
+            <span class="text-[11px] text-muted-foreground ml-auto">{{ job.created_at ? formatLocalDateTime(job.created_at) : '' }}</span>
+            <UiButton
+              v-if="canRedeploy(job)"
+              variant="ghost"
+              size="sm"
+              :disabled="redeployingId === job.id"
+              title="Re-run this attempt against this environment with its original inputs"
+              @click="redeploy(job)"
+            >Re-run</UiButton>
+          </div>
+        </div>
+        <p v-else class="py-3 text-center text-xs text-muted-foreground">
+          No runs have targeted this environment yet.
+        </p>
+      </div>
+    </div>
 
     <div v-if="loading" class="text-center py-12 text-muted-foreground text-sm">Loading…</div>
 

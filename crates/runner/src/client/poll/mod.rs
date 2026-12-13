@@ -11,6 +11,7 @@ use crate::engine;
 use crate::engine::ssh::{SshConnectionParams, SshSession};
 use crate::masker::SecretCatalog;
 use crate::policy::{self, SharedPolicy};
+use crate::Session;
 use std::collections::{HashMap, HashSet};
 
 pub(crate) mod dag;
@@ -29,10 +30,16 @@ use step_log::{
 ///
 /// Capacity and strategy (engines, cleanup) come from Manager UI via
 /// `shared_policy` (refreshed by heartbeat).
+///
+/// The session credential is shared with the heartbeat loop. A 401 is routine
+/// expiry (`runner_register_token_ttl_hours`, 24 h by default): both loops go
+/// through [`Session::refresh`], which registers once and publishes the new
+/// token to every reader. A 403 is not retried — the runner was revoked or
+/// disabled, and only an operator can undo that.
 pub async fn run_poll_loop(
     client: &Client,
     config: &Config,
-    token: &str,
+    session: &Arc<Session>,
     shared_policy: SharedPolicy,
     restart_requested: Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
@@ -81,7 +88,8 @@ pub async fn run_poll_loop(
         // and still delivers cancel notices, which a busy runner must keep
         // receiving (that channel replaces the old per-job status probes).
 
-        let poll_result = poll_for_task(client, config, token, &pending_cancel_acks, active).await;
+        let poll_result =
+            poll_for_task(client, config, session, &pending_cancel_acks, active).await;
         match poll_result {
             Ok(outcome) => {
                 // Successful response proves Manager received the prior batch
@@ -135,7 +143,7 @@ pub async fn run_poll_loop(
                     tracing::warn!("Failed to prepare job docker config dir for {job_id}: {e}");
                 }
                 job_config.runner.workspace_dir = job_ws.clone();
-                let t = token.to_string();
+                let t = session.token().await;
                 let clean = snap.clean_workspace_after_job;
 
                 // Cancel signal: registered before spawn so a notice arriving
@@ -166,6 +174,28 @@ pub async fn run_poll_loop(
                 });
             }
             Err(e) => {
+                if e.downcast_ref::<crate::AuthExpired>().is_some() {
+                    // Routine expiry. The refresh is serialized inside Session,
+                    // so a concurrent heartbeat refresh is not duplicated.
+                    let stale = session.token().await;
+                    match session.refresh(client, config, &stale).await {
+                        Ok(refreshed) => {
+                            policy::store(&shared_policy, refreshed.policy);
+                            pending_cancel_acks.clear();
+                            consecutive_failures = 0;
+                            tracing::info!("Session credential refreshed; polling resumes");
+                            continue;
+                        }
+                        Err(refresh_error) => {
+                            return Err(anyhow::anyhow!(
+                                "session credential expired and could not be refreshed \
+                                 ({refresh_error}) — the runner is likely revoked or deleted; \
+                                 stopping instead of retrying"
+                            ));
+                        }
+                    }
+                }
+
                 consecutive_failures += 1;
 
                 let delay_secs = match consecutive_failures {
@@ -309,14 +339,15 @@ pub fn poll_wait_seconds(active_jobs: u32) -> u64 {
 async fn poll_for_task(
     client: &Client,
     config: &Config,
-    token: &str,
+    session: &Session,
     cancel_acks: &[String],
     active_jobs: u32,
 ) -> anyhow::Result<PollOutcome> {
     let wait_seconds = poll_wait_seconds(active_jobs);
+    let bearer = session.token().await;
     let mut request = client
         .get(format!("{}/api/v1/runners/poll", config.runner.manager_url))
-        .header("Authorization", format!("Bearer {token}"))
+        .header("Authorization", format!("Bearer {bearer}"))
         .header("prefer", format!("wait={wait_seconds}"))
         .header("x-buz-active-jobs", active_jobs.to_string())
         .timeout(Duration::from_secs(50));
@@ -333,10 +364,18 @@ async fn poll_for_task(
     }
 
     if !resp.status().is_success() {
-        // Distinguish auth failures from transient errors
         let status = resp.status();
-        if status.as_u16() == 401 || status.as_u16() == 403 {
-            anyhow::bail!("auth error ({status}) — token may have expired, re‑register needed");
+        // 401 is the session JWT: routine expiry, refreshed by the heartbeat
+        // loop. 403 is a runner-role / revoked refusal — retrying it changes
+        // nothing, so it is treated as fatal by the caller.
+        if status.as_u16() == 401 {
+            return Err(anyhow::Error::new(super::AuthExpired));
+        }
+        if status.as_u16() == 403 {
+            return Err(anyhow::anyhow!(
+                "Manager refused this Runner ({status}) — the runner is likely revoked or \
+                 disabled; stopping instead of retrying"
+            ));
         }
         anyhow::bail!("poll returned {status}");
     }
@@ -346,7 +385,6 @@ async fn poll_for_task(
         body.get("data").cloned().unwrap_or_default(),
     ))
 }
-
 pub async fn execute_job(
     client: &Client,
     config: &Config,

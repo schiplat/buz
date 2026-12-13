@@ -87,7 +87,7 @@ pub async fn insert_chunk(
     Ok(())
 }
 
-fn log_values(rows: Vec<crate::store::exec::GenericRow>) -> Vec<serde_json::Value> {
+pub(crate) fn log_values(rows: Vec<crate::store::exec::GenericRow>) -> Vec<serde_json::Value> {
     rows.into_iter()
         .map(|r| {
             serde_json::json!({

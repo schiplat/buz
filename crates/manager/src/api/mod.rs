@@ -275,6 +275,10 @@ pub fn router(state: AppState) -> Router {
                 .delete(environments::delete),
         )
         .route(
+            "/environments/{id}/deployments",
+            get(environments::deployments),
+        )
+        .route(
             "/environments/{id}/overrides",
             get(environments::list_overrides).put(environments::upsert_override),
         )

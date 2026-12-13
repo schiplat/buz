@@ -46,7 +46,7 @@ impl OneOrMany {
 
 // --- Auth ---
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct LoginRequest {
     pub username: String,
     pub password: String,
@@ -962,7 +962,7 @@ pub fn validate_input_values(
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TriggerPipelineRequest {
     /// Optional key-value inputs (e.g. version, branch). These are stored in
     /// the job snapshot and exported as INPUT_* env vars on the Runner.

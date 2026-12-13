@@ -173,6 +173,25 @@ dropdown, but `secret_overrides` and `host_allowlist` are returned empty because
 metadata names other teams' secrets and hosts.
 See also [Environment Approval Gates](../environment-approvals/) and [API Reference](../api-reference/).
 
+
+## Deployments view
+
+`GET /api/v1/environments/{id}/deployments` answers the operator question the
+config pages cannot: **what is deployed here right now, by whom, and did it
+work.** The response carries `current` (the newest job that *succeeded*
+against the environment — the newest failed attempt is never presented as
+deployed), `latest` (newest attempt regardless of outcome) and a bounded
+history. Each row shows the pipeline, build number, trigger user, and the
+built commit when the trigger came from a git webhook (`GIT_SHA` input);
+manual and cron runs simply omit it.
+
+Rows are team-scoped exactly like the jobs list: an environment shared by
+several teams shows each caller only the pipelines they may view. The
+environment detail page renders the same data with a **Re-run** action per
+terminal attempt — a re-run replays the job's frozen snapshot (same inputs,
+same environment) and re-enters the normal concurrency and approval gates;
+the actor who clicks re-run is the approver of record.
+
 ## Out of scope
 
 - Assigning Hosts directly to Environments (Hosts remain global; Environment-owned name/label allowlists provide targeting policy)
