@@ -24,10 +24,17 @@ function writeCollapsed(v: boolean) {
 export const useUiStore = defineStore('ui', () => {
   const isCollapsed = ref(readCollapsed())
 
+  /** Entity trail for detail pages, rendered after the section breadcrumb
+   *  (e.g. [{ label: 'demo-pipeline', to: '/pipelines/…' }, 'Job #42']).
+   *  A segment with `to` renders as a link; the last segment is the current
+   *  location and never links. Set by the page once its data loads; the
+   *  TopNav clears it on every route change. */
+  const pageCrumb = ref<(string | { label: string; to?: string })[]>([])
+
   function toggleSidebar() {
     isCollapsed.value = !isCollapsed.value
     writeCollapsed(isCollapsed.value)
   }
 
-  return { isCollapsed, toggleSidebar }
+  return { isCollapsed, toggleSidebar, pageCrumb }
 })

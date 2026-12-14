@@ -19,6 +19,7 @@ import { variablesApi, type Variable } from '@/api/variables'
 import { secretsApi, type Secret } from '@/api/secrets'
 import { jobsApi } from '@/api/jobs'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import { formatLocalDateTime } from '@/utils/time'
 import { useAppDialog } from '@/composables/useAppDialog'
 import { pageTitle } from '@/utils/documentTitle'
@@ -26,6 +27,7 @@ import { useClientPagination } from '@/composables/useClientPagination'
 import { useClientSort } from '@/composables/useClientSort'
 
 const auth = useAuthStore()
+const ui = useUiStore()
 const dialog = useAppDialog()
 const route = useRoute()
 const router = useRouter()
@@ -146,6 +148,7 @@ async function loadDetail() {
       auth.isPlatformAdmin ? secretsApi.list() : Promise.resolve([] as Secret[]),
     ])
     env.value = detail
+    ui.pageCrumb = [detail.name]
     allVars.value = vars
     allSecrets.value = secrets
     document.title = pageTitle(detail.name)
@@ -154,6 +157,7 @@ async function loadDetail() {
     deployments.value = await environmentsApi.deployments(envId.value).catch(() => null)
   } catch (e: any) {
     env.value = null
+    ui.pageCrumb = []
     error.value = e?.response?.data?.message || e?.message || 'Failed to load environment'
   } finally {
     loading.value = false
@@ -723,41 +727,41 @@ onMounted(() => {
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-sm">
+              <table class="data-table">
                 <thead>
-                  <tr class="border-b border-border/40 bg-muted/40">
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleVarSort('var_name')">
+                  <tr>
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleVarSort('var_name')">
                         Variable
-                        <span class="font-mono text-xs">{{ varSortIndicator('var_name') }}</span>
+                        <span class="font-mono">{{ varSortIndicator('var_name') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleVarSort('default_value')">
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleVarSort('default_value')">
                         Default
-                        <span class="font-mono text-xs">{{ varSortIndicator('default_value') }}</span>
+                        <span class="font-mono">{{ varSortIndicator('default_value') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleVarSort('value')">
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleVarSort('value')">
                         Override
-                        <span class="font-mono text-xs">{{ varSortIndicator('value') }}</span>
+                        <span class="font-mono">{{ varSortIndicator('value') }}</span>
                       </button>
                     </th>
-                    <th class="text-right px-4 py-2.5 w-12" />
+                    <th class="text-right w-12" />
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/20">
                   <tr v-for="o in pagedOverrides" :key="o.var_id" class="hover:bg-muted/40">
-                    <td class="px-4 py-3">
+                    <td class="">
                       <span
-                        class="block font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                        class="block font-mono font-medium leading-snug text-foreground/90 break-all"
                         :title="o.var_name"
                       >{{ o.var_name }}</span>
                     </td>
-                    <td class="px-4 py-3"><code class="mono-chip text-xs break-all">{{ o.default_value }}</code></td>
-                    <td class="px-4 py-3"><code class="mono-chip text-xs break-all">{{ o.value }}</code></td>
-                    <td class="px-4 py-3 text-right">
+                    <td class=""><code class="mono-chip text-xs break-all">{{ o.default_value }}</code></td>
+                    <td class=""><code class="mono-chip text-xs break-all">{{ o.value }}</code></td>
+                    <td class="text-right">
                       <UiButton
                         v-if="auth.isPlatformAdmin"
                         variant="ghost"
@@ -805,43 +809,43 @@ onMounted(() => {
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-sm">
+              <table class="data-table">
                 <thead>
-                  <tr class="border-b border-border/40 bg-muted/40">
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSecretSort('secret_name')">
+                  <tr>
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSecretSort('secret_name')">
                         Secret
-                        <span class="font-mono text-xs">{{ secretSortIndicator('secret_name') }}</span>
+                        <span class="font-mono">{{ secretSortIndicator('secret_name') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSecretSort('kind')">
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSecretSort('kind')">
                         Kind
-                        <span class="font-mono text-xs">{{ secretSortIndicator('kind') }}</span>
+                        <span class="font-mono">{{ secretSortIndicator('kind') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSecretSort('status')">
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSecretSort('status')">
                         Status
-                        <span class="font-mono text-xs">{{ secretSortIndicator('status') }}</span>
+                        <span class="font-mono">{{ secretSortIndicator('status') }}</span>
                       </button>
                     </th>
-                    <th class="text-right px-4 py-2.5 w-12" />
+                    <th class="text-right w-12" />
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/20">
                   <tr v-for="o in pagedSecretOverrides" :key="o.secret_id" class="hover:bg-muted/40">
-                    <td class="px-4 py-3">
+                    <td class="">
                       <span
-                        class="block font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                        class="block font-mono font-medium leading-snug text-foreground/90 break-all"
                         :title="o.secret_name"
                       >{{ o.secret_name }}</span>
                     </td>
-                    <td class="px-4 py-3 text-xs text-muted-foreground">{{ o.kind }}</td>
-                    <td class="px-4 py-3">
+                    <td class="text-muted-foreground">{{ o.kind }}</td>
+                    <td class="">
                       <span class="mono-chip text-xs">Custom</span>
                     </td>
-                    <td class="px-4 py-3 text-right">
+                    <td class="text-right">
                       <UiButton
                         v-if="auth.isPlatformAdmin"
                         variant="ghost"

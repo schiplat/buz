@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import {
@@ -436,17 +435,16 @@ async function handleToggleActive(p: Pipeline) {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Pipelines"
-      description="Create and manage your pipeline workflows."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">Create and manage your pipeline workflows.</p>
+      <div class="flex items-center gap-2">
         <UiButton v-if="auth.isPlatformAdmin || auth.hasAnyTeamRole('developer')" size="sm" @click="openCreate">
           <Plus class="h-4 w-4" />
           New Pipeline
         </UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <!-- ── Jobs status summary bar (aggregate; click a status to filter) ── -->
     <div
@@ -614,24 +612,24 @@ async function handleToggleActive(p: Pipeline) {
                 <td>
                   <div class="flex items-center gap-2">
                     <button
-                      class="font-mono text-xs font-medium leading-snug text-foreground/90 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer break-all"
+                      class="font-mono font-medium leading-snug text-foreground/90 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer break-all"
                       :title="p.name"
                       @click="router.push(`/pipelines/${p.id}/stage`)"
                     >{{ p.name }}</button>
                     <span
                       v-if="Array.isArray(p.input_defs) && p.input_defs.length > 0"
-                      class="inline-flex items-center gap-1 surface-inset px-2 py-0.5 text-xs text-muted-foreground"
+                      class="inline-flex items-center gap-1 surface-inset px-2 py-0.5 text-muted-foreground"
                       :title="(p.input_defs || []).some((d) => d.masking) ? 'Params (some masking)' : 'Params'"
                     >
                       <Puzzle class="h-3 w-3" />
                       Params
                       <span
                         v-if="(p.input_defs || []).some((d) => d.masking)"
-                        class="text-[11px] uppercase tracking-wide text-info/90"
+                        class="uppercase tracking-wide text-info/90"
                       >mask</span>
                     </span>
                   </div>
-                  <div v-if="p.description" class="text-xs text-muted-foreground mt-0.5">{{ p.description }}</div>
+                  <div v-if="p.description" class="text-muted-foreground mt-0.5">{{ p.description }}</div>
                 </td>
                 <td>
                   <StatusBadge :status="p.trigger_type" />
@@ -662,7 +660,7 @@ async function handleToggleActive(p: Pipeline) {
                       />
                       <span
                         :class="cn(
-                          'text-xs font-medium group-hover:underline',
+                          ' font-medium group-hover:underline',
                           p.latest_job_status === 'success' ? 'text-success' :
                           p.latest_job_status === 'failed' ? 'text-destructive' :
                           p.latest_job_status === 'running' ? 'text-warning' :
@@ -672,23 +670,23 @@ async function handleToggleActive(p: Pipeline) {
                     </span>
                     <span
                       v-if="p.latest_job_start"
-                      class="text-xs text-muted-foreground pl-3.5 tabular-nums"
+                      class="text-muted-foreground pl-3.5 tabular-nums"
                     >{{ p.latest_job_start.slice(5, 19) }}</span>
                   </button>
-                  <span v-else class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <span v-else class="inline-flex items-center gap-1 text-muted-foreground">
                     <Minus class="h-3 w-3" />
                     No runs
                   </span>
                 </td>
                 <td>
                   <span
-                    class="text-xs font-mono tabular-nums"
+                    class="font-mono tabular-nums"
                     :class="p.job_total ? 'text-foreground/80' : 'text-muted-foreground'"
                     :title="successRateTitle(p)"
                   >{{ formatSuccessRate(p) }}</span>
                   <span
                     v-if="p.job_total"
-                    class="block text-xs text-muted-foreground mt-0.5 tabular-nums"
+                    class="block text-muted-foreground mt-0.5 tabular-nums"
                     :title="successRateTitle(p)"
                   >{{ p.job_success }}/{{ p.job_total }}</span>
                 </td>

@@ -2,7 +2,6 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { KeyRound, Plus, Trash2, X, Copy, Check } from '@lucide/vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { apiTokensApi, type ApiToken } from '@/api/apiTokens'
 import { useAuthStore } from '@/stores/auth'
@@ -87,14 +86,13 @@ onMounted(load)
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="API tokens"
-      description="Long-lived credentials for scripts and tooling. Tokens are operations-plane credentials: they cannot manage users, other tokens, passwords, or platform governance. Super admins can see all tokens."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">Long-lived credentials for scripts and tooling. Tokens are operations-plane credentials: they cannot manage users, other tokens, passwords, or platform governance. Super admins can see all tokens.</p>
+      <div class="flex items-center gap-2">
         <UiButton size="sm" @click="openCreate"><Plus class="h-4 w-4" /> New Token</UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <div v-if="loading" class="surface-card p-8 text-center type-meta">
       Loading…
@@ -108,30 +106,30 @@ onMounted(load)
       </div>
       <template v-else>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Name</th>
-                <th v-if="auth.isSuperAdmin" class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Owner</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Token</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Scope</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Created</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Last used</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Status</th>
-                <th class="text-right px-5 py-2.5 w-16" />
+              <tr>
+                <th class="">Name</th>
+                <th v-if="auth.isSuperAdmin" class="">Owner</th>
+                <th class="">Token</th>
+                <th class="">Scope</th>
+                <th class="">Created</th>
+                <th class="">Last used</th>
+                <th class="">Status</th>
+                <th class="text-right w-16" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="t in tokens" :key="t.id" class="hover:bg-muted/40">
-                <td class="px-5 py-3">
+                <td class="">
                   <span
-                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono font-medium leading-snug text-foreground/90 break-all"
                     :title="t.name"
                   >{{ t.name }}</span>
                 </td>
-                <td v-if="auth.isSuperAdmin" class="px-5 py-3 text-xs text-muted-foreground">{{ t.username || '—' }}</td>
-                <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ t.prefix }}</td>
-                <td class="px-5 py-3">
+                <td v-if="auth.isSuperAdmin" class="text-muted-foreground">{{ t.username || '—' }}</td>
+                <td class="font-mono text-muted-foreground">{{ t.prefix }}</td>
+                <td class="">
                   <span
                     v-if="t.scope === 'full'"
                     class="inline-flex w-fit items-center rounded-lg bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning dark:text-warning"
@@ -148,12 +146,12 @@ onMounted(load)
                     title="Safe methods (GET) only on the operations plane"
                   >Read-only</span>
                 </td>
-                <td class="px-5 py-3 text-xs">{{ t.created_at?.slice(0, 19) || '—' }}</td>
-                <td class="px-5 py-3 text-xs text-muted-foreground">{{ t.last_used_at?.slice(0, 19) || 'never' }}</td>
-                <td class="px-5 py-3 text-xs">
+                <td class="">{{ t.created_at?.slice(0, 19) || '—' }}</td>
+                <td class="text-muted-foreground">{{ t.last_used_at?.slice(0, 19) || 'never' }}</td>
+                <td class="">
                   <span :class="t.revoked ? 'text-destructive' : 'text-success'">{{ t.revoked ? 'revoked' : 'active' }}</span>
                 </td>
-                <td class="px-5 py-3 text-right">
+                <td class="text-right">
                   <UiButton v-if="!t.revoked" variant="ghost" size="sm" @click="handleRevoke(t)">
                     <Trash2 class="h-3.5 w-3.5 text-destructive" />
                   </UiButton>

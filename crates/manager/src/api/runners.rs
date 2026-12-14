@@ -382,17 +382,34 @@ pub struct CreatedRunner {
 /// Ensure `standalone.auto_approve` runner rows exist (Manager-side authorization).
 /// No-op when standalone mode is disabled.
 pub async fn ensure_standalone_auto_approve(pool: &DbPool, config: &Config) -> anyhow::Result<()> {
-    if !config.standalone.enabled {
+    let list = crate::services::platform_settings::standalone_auto_approve(
+        pool,
+        &config.standalone.auto_approve,
+    )
+    .await;
+    ensure_standalone_auto_approve_list(pool, config.standalone.enabled, &list).await
+}
+
+/// The list lives in platform settings (web-editable on the Runners page);
+/// re-run this after a change so newly approved names get their rows without
+/// a restart. Removing a name does NOT delete its runner row — that stays an
+/// explicit admin action.
+pub async fn ensure_standalone_auto_approve_list(
+    pool: &DbPool,
+    standalone_enabled: bool,
+    list: &[String],
+) -> anyhow::Result<()> {
+    if !standalone_enabled {
         return Ok(());
     }
 
     tracing::warn!(
-        auto_approve = ?config.standalone.auto_approve,
+        auto_approve = ?list,
         "STANDALONE DEV MODE enabled — rejecting non-loopback runner registration; \
          tokenless register allowed only from loopback for authorized runner names"
     );
 
-    for name in &config.standalone.auto_approve {
+    for name in list {
         let name = name.trim();
         if name.is_empty() {
             continue;
@@ -569,12 +586,13 @@ pub async fn register(
     }
 
     let token_mgr = TokenManager::new(&state.config.auth.jwt_secret);
+    let runner_ttl = crate::services::platform_settings::runner_register_token_ttl_hours(
+        &state.db(),
+        state.config.auth.runner_register_token_ttl_hours,
+    )
+    .await;
     let runner_jwt = token_mgr
-        .create_token(
-            &runner_id,
-            shared::auth::Role::Runner,
-            state.config.auth.runner_register_token_ttl_hours,
-        )
+        .create_token(&runner_id, shared::auth::Role::Runner, runner_ttl)
         .map_err(|e| AppError::Internal(format!("token generation failed: {e}")))?;
 
     // Labels are UI-managed — do not overwrite from the agent register payload.

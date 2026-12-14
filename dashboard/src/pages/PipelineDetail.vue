@@ -36,6 +36,7 @@ import StepLogPanel from '@/components/flow/StepLogPanel.vue'
 import { createManagedWebSocket, type ManagedWebSocket } from '@/utils/ws'
 import { navLog } from '@/utils/navigation'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import PipelineYamlEditorDialog from '@/components/pipeline/PipelineYamlEditorDialog.vue'
 import PipelineYamlCodeEditor from '@/components/pipeline/PipelineYamlCodeEditor.vue'
 import { useAppDialog } from '@/composables/useAppDialog'
@@ -43,6 +44,7 @@ import { useAppDialog } from '@/composables/useAppDialog'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const ui = useUiStore()
 const dialog = useAppDialog()
 const pipelineId = computed(() => route.params.id as string)
 const yamlEditorRef = ref<InstanceType<typeof PipelineYamlEditorDialog> | null>(null)
@@ -61,6 +63,7 @@ watch(pipelineId, async () => {
   pipelineWs = null
   jobs.value = []
   pipeline.value = null
+  ui.pageCrumb = []
   defYamlAuthority.value = null
   defYamlParsed.value = null
   defYamlErrors.value = []
@@ -1136,6 +1139,7 @@ async function loadData() {
       jobsApi.list(),
     ])
     pipeline.value = p
+    ui.pageCrumb = [p.name]
     const allJobs: any[] = Array.isArray(j) ? j : []
     jobs.value = allJobs.filter((job: any) => job.pipeline_id === pipelineId.value).map((job: any) => ({
       ...job,
@@ -2026,15 +2030,15 @@ async function handleTrigger() {
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
                   <div
                     v-if="pipeline?.source === 'yaml'"
-                    class="inline-flex items-center gap-0.5 rounded-xl bg-muted/40 p-0.5"
+                    class="inline-flex items-center gap-4"
                     role="group"
                     aria-label="Definition view"
                   >
                     <button
                       type="button"
                       :aria-pressed="defView === 'overview'"
-                      class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-                      :class="defView === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                      class="border-b-2 pb-1.5 pt-0.5 text-xs font-medium transition-colors"
+                      :class="defView === 'overview' ? 'border-foreground text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'"
                       @click="defView = 'overview'"
                     >
                       Overview
@@ -2042,8 +2046,8 @@ async function handleTrigger() {
                     <button
                       type="button"
                       :aria-pressed="defView === 'source'"
-                      class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-                      :class="defView === 'source' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                      class="border-b-2 pb-1.5 pt-0.5 text-xs font-medium transition-colors"
+                      :class="defView === 'source' ? 'border-foreground text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'"
                       @click="defView = 'source'"
                     >
                       Source
@@ -2668,42 +2672,42 @@ async function handleTrigger() {
                 No trigger events yet. Manual builds, webhooks, cron, and Git pushes appear here.
               </div>
               <div v-else class="overflow-x-auto">
-                <table class="w-full text-sm">
+                <table class="data-table">
                   <thead>
-                    <tr class="border-b border-border/40 bg-muted/40 text-[11px] uppercase text-muted-foreground">
-                      <th class="text-left px-4 py-2.5 font-medium">Time</th>
-                      <th class="text-left px-4 py-2.5 font-medium">Source</th>
-                      <th class="text-left px-4 py-2.5 font-medium">Ref</th>
-                      <th class="text-left px-4 py-2.5 font-medium">Commit</th>
-                      <th class="text-left px-4 py-2.5 font-medium">Decision</th>
-                      <th class="text-left px-4 py-2.5 font-medium">Job</th>
+                    <tr class="border-b border-border/40 bg-muted/40">
+                      <th class="font-medium">Time</th>
+                      <th class="font-medium">Source</th>
+                      <th class="font-medium">Ref</th>
+                      <th class="font-medium">Commit</th>
+                      <th class="font-medium">Decision</th>
+                      <th class="font-medium">Job</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/20">
                     <tr v-for="ev in triggerEvents" :key="ev.id" class="hover:bg-muted/40">
-                      <td class="px-4 py-2.5 text-xs text-muted-foreground whitespace-nowrap font-mono">
+                      <td class="text-muted-foreground whitespace-nowrap font-mono">
                         {{ formatLocalShort(ev.received_at) }}
                       </td>
-                      <td class="px-4 py-2.5 text-xs whitespace-nowrap">
+                      <td class="whitespace-nowrap">
                         <span class="font-medium">{{ ev.source }}</span>
                         <span v-if="ev.provider" class="text-muted-foreground"> · {{ ev.provider }}</span>
                       </td>
-                      <td class="px-4 py-2.5 text-xs font-mono">
+                      <td class="font-mono">
                         <span class="inline-flex items-center gap-1.5 flex-wrap">
                           <span v-if="ev.branch || ev.tag">{{ ev.branch || ev.tag }}</span>
                           <span v-else class="text-muted-foreground">—</span>
                           <span v-if="ev.commit_sha" class="mono-chip text-xs text-muted-foreground">{{ shortSha(ev.commit_sha) }}</span>
                         </span>
                       </td>
-                      <td class="px-4 py-2.5 text-xs max-w-[220px]">
+                      <td class="max-w-[220px]">
                         <div class="truncate" :title="ev.commit_message">{{ ev.commit_message || '—' }}</div>
-                        <div v-if="ev.sender" class="text-xs text-muted-foreground">{{ ev.sender }}</div>
+                        <div v-if="ev.sender" class="text-muted-foreground">{{ ev.sender }}</div>
                       </td>
-                      <td class="px-4 py-2.5 text-xs whitespace-nowrap">
+                      <td class="whitespace-nowrap">
                         <span :class="decisionClass(ev.decision)" class="font-medium">{{ ev.decision }}</span>
                         <span v-if="ev.skip_reason" class="text-muted-foreground ml-1">{{ ev.skip_reason }}</span>
                       </td>
-                      <td class="px-4 py-2.5 text-xs whitespace-nowrap">
+                      <td class="whitespace-nowrap">
                         <RouterLink
                           v-if="ev.job_id"
                           :to="{

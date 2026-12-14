@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { Monitor, Boxes } from '@lucide/vue'
-import { cn } from '@/lib/utils'
+import SectionTabs from '@/components/ui/SectionTabs.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,49 +14,28 @@ const activeTab = computed<Tab>(() => {
   return 'runners'
 })
 
-function go(tab: Tab) {
+function go(tab: string) {
   if (activeTab.value === tab) return
   // Runners content lives at /runners/list — never fall back to the bare
   // /runners path, which only redirects.
-  void router.push({ name: tab === 'runners' ? 'runners-list' : tab })
+  void router.push({ name: tab === 'runners' ? 'runners-list' : (tab as Tab) })
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-5">
-    <!-- Tab bar (page title lives in the TopNav; tabs stay the first row) -->
-    <div class="inline-flex w-fit items-center gap-0.5 rounded-lg bg-muted/40 p-0.5">
-      <button
-        type="button"
-        :class="
-          cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
-            activeTab === 'runners'
-              ? 'bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
-          )
-        "
-        @click="go('runners')"
-      >
-        <Monitor class="h-3.5 w-3.5" />
-        Runners
-      </button>
-      <button
-        type="button"
-        :class="
-          cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
-            activeTab === 'sandbox-hosts'
-              ? 'bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
-          )
-        "
-        @click="go('sandbox-hosts')"
-      >
-        <Boxes class="h-3.5 w-3.5" />
-        Sandbox hosts
-      </button>
-    </div>
+    <!-- Section navigation (shared component): the domain switch between the
+         two sibling pages. The Sandbox hosts page keeps its own numbered
+         setup tabs one level down — this bar never duplicates them. -->
+    <SectionTabs
+      aria-label="Runner sections"
+      :model-value="activeTab"
+      :tabs="[
+        { key: 'runners', label: 'Runners', icon: Monitor },
+        { key: 'sandbox-hosts', label: 'Sandbox hosts', icon: Boxes },
+      ]"
+      @update:model-value="go"
+    />
 
     <RouterView />
   </div>

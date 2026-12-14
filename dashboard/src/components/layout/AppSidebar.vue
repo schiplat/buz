@@ -22,49 +22,15 @@ import { useAuthStore } from '@/stores/auth'
 import { safeNavigate, navLog } from '@/utils/navigation'
 import { healthApi } from '@/api/health'
 import BrandMark from '@/components/brand/BrandMark.vue'
+import { navEntries } from './navEntries'
 
 const ui = useUiStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-type NavLink = {
-  kind: 'link'
-  name: string
-  label: string
-  icon: typeof OverviewIcon
-  to: string
-  adminOnly?: boolean
-  opsOnly?: boolean
-}
-
-type NavSection = {
-  kind: 'section'
-  label: string
-}
-
-type NavEntry = NavLink | NavSection
-
-const allEntries: NavEntry[] = [
-  { kind: 'link', name: 'dashboard', label: 'Overview', icon: OverviewIcon, to: '/dashboard' },
-  { kind: 'section', label: 'Infrastructure' },
-  { kind: 'link', name: 'runners', label: 'Runners', icon: Server, to: '/runners/list', adminOnly: true },
-  { kind: 'link', name: 'hosts', label: 'SSH Targets', icon: Globe, to: '/hosts' },
-  { kind: 'link', name: 'environments', label: 'Environments', icon: Layers, to: '/environments' },
-  { kind: 'link', name: 'secrets-variables', label: 'Secrets & Variables', icon: EyeOff, to: '/secrets-variables' },
-  { kind: 'link', name: 'plugin-library', label: 'Plugins', icon: Package, to: '/plugin-library', adminOnly: true },
-  { kind: 'section', label: 'Automation' },
-  { kind: 'link', name: 'pipelines', label: 'Pipelines', icon: Box, to: '/pipelines' },
-  { kind: 'section', label: 'Access' },
-  { kind: 'link', name: 'users', label: 'Users & teams', icon: Users, to: '/users' },
-  { kind: 'link', name: 'api-tokens', label: 'API tokens', icon: KeyRound, to: '/api-tokens', adminOnly: true },
-  { kind: 'link', name: 'audit-logs', label: 'Audit logs', icon: ScrollText, to: '/audit-logs', adminOnly: true },
-  { kind: 'link', name: 'sso-settings', label: 'SSO', icon: Shield, to: '/settings/sso', adminOnly: true },
-  { kind: 'link', name: 'branding-settings', label: 'Branding', icon: Palette, to: '/settings/branding', adminOnly: true },
-]
-
 const entries = computed(() =>
-  allEntries.filter((e) => {
+  navEntries.filter((e) => {
     if (e.kind === 'section') return true
     if (e.adminOnly && !auth.isPlatformAdmin) return false
     if (e.opsOnly && !auth.isOps && !auth.isPlatformAdmin) return false
@@ -119,6 +85,9 @@ function isActive(name: string) {
       route.name === 'variables' ||
       route.name === 'github-sync'
     )
+  }
+  if (name === 'plugin-library') {
+    return route.name === 'plugin-pool' || route.name === 'plugin-sources'
   }
   return route.name === name
 }

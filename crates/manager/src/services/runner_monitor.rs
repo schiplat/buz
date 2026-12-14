@@ -6,16 +6,22 @@ use tokio::time;
 /// Periodically scan for runners whose last heartbeat is older than
 /// `heartbeat_timeout_seconds` and mark them as `offline`.
 pub fn spawn_monitor(pool: DbPool, runner_config: RunnerConfig) {
-    let timeout_secs = runner_config.heartbeat_timeout_seconds;
+    let default_secs = runner_config.heartbeat_timeout_seconds;
     tokio::spawn(async move {
         tracing::info!(
-            "Runner monitor started (heartbeat timeout: {timeout_secs}s, check every 15s)"
+            "Runner monitor started (heartbeat timeout: {default_secs}s, check every 15s)"
         );
 
         let mut interval = time::interval(Duration::from_secs(15));
 
         loop {
             interval.tick().await;
+
+            // The threshold is web-editable (Runners page); read it every sweep
+            // so a change applies on the next tick without a restart.
+            let timeout_secs =
+                crate::services::platform_settings::heartbeat_timeout_seconds(&pool, default_secs)
+                    .await;
 
             // Fetch the runners that should be marked offline
             let stale_rows =

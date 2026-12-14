@@ -11,12 +11,13 @@ use std::collections::HashMap;
 use crate::store::exec::DbPool;
 
 pub use crate::store::platform_settings::{
-    KEY_GRANTS_REQUIRE_APPROVAL, KEY_JOB_LOG_RETENTION_DAYS, KEY_MARKETPLACE_URL,
-    KEY_PLUGIN_INDEX_LOCAL_DIR, KEY_PLUGIN_INDEX_PUBLIC_KEY, KEY_PLUGIN_REQUIRE_SIGNED_INDEX,
-    KEY_PLUGIN_REVIEWED_MANIFEST, KEY_PLUGIN_REVIEW_REQUIRED, KEY_PLUGIN_SYNC_TIMEOUT,
-    KEY_SANDBOX_CONFIG_POLL_SECONDS, KEY_SANDBOX_CONFIG_REQUIRE_APPROVAL,
-    KEY_SANDBOX_CONFIG_RETENTION_DAYS, KEY_SANDBOX_CONFIG_STALE_SECONDS,
-    KEY_SCHEDULER_STARVATION_SECONDS, KEY_SESSION_IDLE_MINUTES, KEY_SESSION_TTL_HOURS,
+    KEY_GRANTS_REQUIRE_APPROVAL, KEY_HEARTBEAT_TIMEOUT_SECONDS, KEY_JOB_LOG_RETENTION_DAYS,
+    KEY_MARKETPLACE_URL, KEY_PLUGIN_INDEX_LOCAL_DIR, KEY_PLUGIN_INDEX_PUBLIC_KEY,
+    KEY_PLUGIN_REQUIRE_SIGNED_INDEX, KEY_PLUGIN_REVIEWED_MANIFEST, KEY_PLUGIN_REVIEW_REQUIRED,
+    KEY_PLUGIN_SYNC_TIMEOUT, KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS, KEY_SANDBOX_CONFIG_POLL_SECONDS,
+    KEY_SANDBOX_CONFIG_REQUIRE_APPROVAL, KEY_SANDBOX_CONFIG_RETENTION_DAYS,
+    KEY_SANDBOX_CONFIG_STALE_SECONDS, KEY_SCHEDULER_STARVATION_SECONDS, KEY_SESSION_IDLE_MINUTES,
+    KEY_SESSION_TTL_HOURS, KEY_STANDALONE_AUTO_APPROVE,
 };
 
 pub const DEFAULT_SANDBOX_CONFIG_RETENTION_DAYS: u64 = 30;
@@ -38,6 +39,8 @@ pub enum SettingKind {
     Bool,
     Path,
     Number,
+    /// Comma-separated runner names (standalone auto-approve). Empty = none.
+    NameList,
     /// Base64 Ed25519 public key (empty = no trust anchor configured).
     PublicKey,
 }
@@ -60,6 +63,9 @@ pub fn setting_kind(key: &str) -> Option<SettingKind> {
         KEY_GRANTS_REQUIRE_APPROVAL => Some(SettingKind::Bool),
         KEY_SESSION_TTL_HOURS => Some(SettingKind::Number),
         KEY_SESSION_IDLE_MINUTES => Some(SettingKind::Number),
+        KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS => Some(SettingKind::Number),
+        KEY_HEARTBEAT_TIMEOUT_SECONDS => Some(SettingKind::Number),
+        KEY_STANDALONE_AUTO_APPROVE => Some(SettingKind::NameList),
         _ => None,
     }
 }
@@ -180,6 +186,32 @@ pub fn validate_value(key: &str, value: &str) -> Result<(), String> {
                         )
                     }
                 }
+                KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS => {
+                    // Deliberately tolerant: the Runner refreshes its credential
+                    // on schedule either way, so a short TTL (tight security)
+                    // and a very long one (set-and-forget fleets) are both
+                    // legitimate operator choices.
+                    if (1..=87600).contains(&parsed) {
+                        Ok(())
+                    } else {
+                        Err(
+                            "runner_register_token_ttl_hours must be between 1 and 87600 hours"
+                                .into(),
+                        )
+                    }
+                }
+                KEY_HEARTBEAT_TIMEOUT_SECONDS => {
+                    // The sweep does more than flip a status: it FAILS the
+                    // orphaned running/pending jobs of a dead runner and frees
+                    // its slot budget — auto-offline must never be disabled.
+                    // 30s is the heartbeat cadence itself (below it is
+                    // flapping noise); a day is the loosest sane bound.
+                    if (30..=86400).contains(&parsed) {
+                        Ok(())
+                    } else {
+                        Err("heartbeat_timeout_seconds must be between 30 and 86400 seconds".into())
+                    }
+                }
                 KEY_SESSION_TTL_HOURS => {
                     if (1..=720).contains(&parsed) {
                         Ok(())
@@ -200,6 +232,31 @@ pub fn validate_value(key: &str, value: &str) -> Result<(), String> {
                 }
                 _ => Err(format!("unknown numeric setting '{key}'")),
             }
+        }
+        SettingKind::NameList => {
+            // Empty = no auto-approve (valid). Names follow the same loose
+            // rule as the register path: trimmed, non-empty, no inner
+            // whitespace, bounded length — registration matches by equality.
+            let names: Vec<&str> = value.split(',').map(str::trim).collect();
+            if names.len() > 50 {
+                return Err("standalone_auto_approve: at most 50 names".into());
+            }
+            for name in &names {
+                if name.is_empty() {
+                    return Err("standalone_auto_approve: empty name (drop trailing commas)".into());
+                }
+                if name.len() > 100 {
+                    return Err(format!(
+                        "standalone_auto_approve: '{name}' exceeds 100 characters"
+                    ));
+                }
+                if name.split_whitespace().count() != 1 {
+                    return Err(format!(
+                        "standalone_auto_approve: '{name}' must be a single name without spaces"
+                    ));
+                }
+            }
+            Ok(())
         }
     }
 }
@@ -239,6 +296,49 @@ pub async fn effective(pool: &DbPool, key: &str, default: &str) -> String {
 /// Effective user-JWT lifetime in hours. Malformed or out-of-range overrides
 /// fall back to the manager.toml default — writes are validated, this is the
 /// defensive read for rows written by another build.
+/// Effective runner session TTL (hours): the DB override when valid, else the
+/// manager.toml default. Read per registration, so changes apply to the next
+/// enrollment without a restart.
+pub async fn runner_register_token_ttl_hours(pool: &DbPool, fallback_hours: i64) -> i64 {
+    crate::store::platform_settings::get(pool, KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .filter(|hours| (1..=720).contains(hours))
+        .unwrap_or(fallback_hours)
+}
+
+/// Effective offline threshold (seconds). The runner monitor reads this every
+/// sweep, so changes apply on the next 15s tick.
+pub async fn heartbeat_timeout_seconds(pool: &DbPool, fallback_secs: i64) -> i64 {
+    crate::store::platform_settings::get(pool, KEY_HEARTBEAT_TIMEOUT_SECONDS)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .filter(|secs| (30..=86400).contains(secs))
+        .unwrap_or(fallback_secs)
+}
+
+/// Effective standalone auto-approve list. Falls back to the manager.toml
+/// names when no override exists (or when the override is unreadable).
+pub async fn standalone_auto_approve(pool: &DbPool, fallback: &[String]) -> Vec<String> {
+    crate::store::platform_settings::get(pool, KEY_STANDALONE_AUTO_APPROVE)
+        .await
+        .ok()
+        .flatten()
+        .map(|value| {
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_else(|| fallback.to_vec())
+}
+
 pub async fn session_ttl_hours(pool: &DbPool, fallback_hours: i64) -> i64 {
     crate::store::platform_settings::get(pool, KEY_SESSION_TTL_HOURS)
         .await

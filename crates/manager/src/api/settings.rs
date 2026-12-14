@@ -18,10 +18,11 @@ use crate::middleware::PlatformAdmin;
 use crate::services::platform_settings::{
     self, DEFAULT_JOB_LOG_RETENTION_DAYS, DEFAULT_SANDBOX_CONFIG_POLL_SECONDS,
     DEFAULT_SANDBOX_CONFIG_RETENTION_DAYS, DEFAULT_SANDBOX_CONFIG_STALE_SECONDS,
-    KEY_GRANTS_REQUIRE_APPROVAL, KEY_JOB_LOG_RETENTION_DAYS, KEY_PLUGIN_INDEX_LOCAL_DIR,
-    KEY_PLUGIN_REVIEWED_MANIFEST, KEY_PLUGIN_REVIEW_REQUIRED, KEY_PLUGIN_SYNC_TIMEOUT,
-    KEY_SANDBOX_CONFIG_POLL_SECONDS, KEY_SANDBOX_CONFIG_REQUIRE_APPROVAL,
-    KEY_SANDBOX_CONFIG_RETENTION_DAYS, KEY_SANDBOX_CONFIG_STALE_SECONDS,
+    KEY_GRANTS_REQUIRE_APPROVAL, KEY_HEARTBEAT_TIMEOUT_SECONDS, KEY_JOB_LOG_RETENTION_DAYS,
+    KEY_PLUGIN_INDEX_LOCAL_DIR, KEY_PLUGIN_REVIEWED_MANIFEST, KEY_PLUGIN_REVIEW_REQUIRED,
+    KEY_PLUGIN_SYNC_TIMEOUT, KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS, KEY_SANDBOX_CONFIG_POLL_SECONDS,
+    KEY_SANDBOX_CONFIG_REQUIRE_APPROVAL, KEY_SANDBOX_CONFIG_RETENTION_DAYS,
+    KEY_SANDBOX_CONFIG_STALE_SECONDS, KEY_STANDALONE_AUTO_APPROVE,
 };
 use crate::state::AppState;
 
@@ -110,6 +111,29 @@ pub async fn get_settings(
             KEY_JOB_LOG_RETENTION_DAYS,
             "number",
             DEFAULT_JOB_LOG_RETENTION_DAYS.to_string(),
+        ),
+        // Runner lifecycle knobs (Runners page card). Defaults are the
+        // manager.toml values — the effective number is validated into a
+        // bounded range on read, so a wild file value cannot break the
+        // monitor or registrations.
+        item(
+            KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS,
+            "number",
+            state
+                .config
+                .auth
+                .runner_register_token_ttl_hours
+                .to_string(),
+        ),
+        item(
+            KEY_HEARTBEAT_TIMEOUT_SECONDS,
+            "number",
+            state.config.runner.heartbeat_timeout_seconds.to_string(),
+        ),
+        item(
+            KEY_STANDALONE_AUTO_APPROVE,
+            "list",
+            state.config.standalone.auto_approve.join(","),
         ),
     ];
     // Path settings carry existence/readability of the effective value so
@@ -242,9 +266,31 @@ pub async fn update_setting(
             ),
     )
     .await;
+    reapply_standalone_auto_approve(&state, &key).await?;
     Ok(Json(ApiResponse::success(
         json!({ "key": key, "value": value }),
     )))
+}
+
+/// The standalone auto-approve list is consumed by creating runner rows;
+/// re-run the ensure after a web change so newly approved names appear
+/// without a restart. (Removing a name does not delete its row.)
+async fn reapply_standalone_auto_approve(state: &AppState, key: &str) -> Result<(), AppError> {
+    if key != platform_settings::KEY_STANDALONE_AUTO_APPROVE {
+        return Ok(());
+    }
+    let list = crate::services::platform_settings::standalone_auto_approve(
+        &state.db(),
+        &state.config.standalone.auto_approve,
+    )
+    .await;
+    crate::api::runners::ensure_standalone_auto_approve_list(
+        &state.db(),
+        state.config.standalone.enabled,
+        &list,
+    )
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))
 }
 
 /// DELETE /api/v1/admin/settings/{key} — clear the override, fall back to the
@@ -262,6 +308,7 @@ pub async fn reset_setting(
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
     reapply_plugin_index_overrides(&state).await?;
+    reapply_standalone_auto_approve(&state, &key).await?;
     audit::record(
         &state.pool,
         AuditEvent::new(Action::SettingReset, &auth)

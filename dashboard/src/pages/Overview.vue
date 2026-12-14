@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Server, Box, Play } from '@lucide/vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import BuildTrendChart from '@/components/dashboard/BuildTrendChart.vue'
 import BuildStreamCard from '@/components/dashboard/BuildStreamCard.vue'
 import { runnersApi, type Runner } from '@/api/runners'
@@ -74,10 +73,7 @@ onMounted(loadStats)
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Overview"
-      description="System overview and key metrics of your Buz deployment."
-    />
+    <p class="type-meta">System overview and key metrics of your Buz deployment.</p>
 
     <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
       <div class="min-w-0 space-y-6">

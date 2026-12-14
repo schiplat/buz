@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { Plus, Pencil, Trash2, Server, Loader2, Copy, Check } from '@lucide/vue'
@@ -252,18 +251,17 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="SSH Targets"
-      description="SSH targets for pipeline steps. Reference by name or labels (uses: ssh + host / host_labels). Auth: SSH Key / Password / Agent — verify with Test connection."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">SSH targets for pipeline steps. Reference by name or labels (uses: ssh + host / host_labels). Auth: SSH Key / Password / Agent — verify with Test connection.</p>
+      <div class="flex items-center gap-2">
         <UiButton
           v-if="auth.isPlatformAdmin || manageableTeams.length > 0"
           size="sm"
           @click="openCreate"
         ><Plus class="h-4 w-4" /> Add Host</UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <!-- Table -->
     <div v-if="loading" class="text-center py-12 text-muted-foreground text-sm">Loading…</div>
@@ -287,60 +285,60 @@ onMounted(async () => {
         </span>
       </div>
       <div v-if="filteredHosts.length > 0" class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-border/40 bg-muted/40">
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('name')">
+            <tr>
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('name')">
                   Name
-                  <span class="font-mono text-xs">{{ sortIndicator('name') }}</span>
+                  <span class="font-mono">{{ sortIndicator('name') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('host')">
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('host')">
                   Host
-                  <span class="font-mono text-xs">{{ sortIndicator('host') }}</span>
+                  <span class="font-mono">{{ sortIndicator('host') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('port')">
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('port')">
                   Port
-                  <span class="font-mono text-xs">{{ sortIndicator('port') }}</span>
+                  <span class="font-mono">{{ sortIndicator('port') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('username')">
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('username')">
                   User
-                  <span class="font-mono text-xs">{{ sortIndicator('username') }}</span>
+                  <span class="font-mono">{{ sortIndicator('username') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('credential_type')">
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('credential_type')">
                   Auth
-                  <span class="font-mono text-xs">{{ sortIndicator('credential_type') }}</span>
+                  <span class="font-mono">{{ sortIndicator('credential_type') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5">
-                <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('team')">
+              <th class="">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('team')">
                   Team
-                  <span class="font-mono text-xs">{{ sortIndicator('team') }}</span>
+                  <span class="font-mono">{{ sortIndicator('team') }}</span>
                 </button>
               </th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Labels</th>
-              <th class="text-right px-5 py-2.5 w-20" />
+              <th class="">Labels</th>
+              <th class="text-right w-20" />
             </tr>
           </thead>
           <tbody class="divide-y divide-border/20">
             <tr v-for="h in pageItems" :key="h.id" class="hover:bg-muted/40 transition-colors">
-              <td class="px-5 py-3">
+              <td class="">
                 <span
-                  class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                  class="font-mono font-medium leading-snug text-foreground/90 break-all"
                   :title="h.name"
                 >{{ h.name }}</span>
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td class="whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5 max-w-full">
-                  <span class="font-mono text-xs text-muted-foreground" :title="h.host">{{ h.host }}</span>
+                  <span class="font-mono text-muted-foreground" :title="h.host">{{ h.host }}</span>
                   <button
                     type="button"
                     class="shrink-0 inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground/70 hover:bg-muted/40 hover:text-foreground transition-colors"
@@ -352,24 +350,24 @@ onMounted(async () => {
                   </button>
                 </div>
               </td>
-              <td class="px-5 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{{ h.port }}</td>
-              <td class="px-5 py-3 whitespace-nowrap">{{ h.username }}</td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td class="font-mono text-muted-foreground whitespace-nowrap">{{ h.port }}</td>
+              <td class="whitespace-nowrap">{{ h.username }}</td>
+              <td class="whitespace-nowrap">
                 <span class="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide bg-muted/40 text-muted-foreground">{{ h.credential_type }}</span>
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td class="whitespace-nowrap">
                 <span
                   class="inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-medium tracking-wide"
                   :class="h.team_id ? 'bg-primary/10 text-primary' : 'bg-muted/40 text-muted-foreground'"
                 >{{ teamLabel(h.team_id) }}</span>
               </td>
-              <td class="px-5 py-3">
+              <td class="">
                 <div class="flex flex-wrap gap-1">
                   <span v-for="l in h.labels" :key="l" class="mono-chip text-xs">{{ l }}</span>
-                  <span v-if="!h.labels?.length" class="text-muted-foreground/40 text-xs">—</span>
+                  <span v-if="!h.labels?.length" class="text-muted-foreground/40">—</span>
                 </div>
               </td>
-              <td class="px-5 py-3 text-right whitespace-nowrap">
+              <td class="text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1">
                   <UiButton v-if="auth.hasTeamRole(h.team_id, 'maintainer')" variant="ghost" size="sm" @click="openEdit(h)" title="Edit"><Pencil class="h-3.5 w-3.5" /></UiButton>
                   <UiButton v-if="auth.hasTeamRole(h.team_id, 'maintainer')" variant="ghost" size="sm" @click="handleDelete(h)" title="Delete"><Trash2 class="h-3.5 w-3.5 text-destructive" /></UiButton>

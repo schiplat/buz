@@ -205,3 +205,124 @@ async fn unknown_setting_and_invalid_path_are_rejected() {
     let (status, _) = put_setting(&app, &token, "plugin_index_local_dir", "   ").await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+/// The runner-lifecycle knobs are listed with the config defaults, accept
+/// in-range overrides, reject out-of-range values, and reset back to the
+/// manager.toml default.
+#[tokio::test]
+async fn runner_session_settings_write_validate_and_reset() {
+    let _global = SETTINGS_GLOBAL.lock().await;
+    let app = TestApp::boot().await;
+    let token = app.admin_jwt();
+
+    // Listed with the config defaults (24h token TTL, 90s heartbeat).
+    let (status, body) = get_settings(&app, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        setting_value(&body, "runner_register_token_ttl_hours"),
+        "24"
+    );
+    assert_eq!(setting_value(&body, "heartbeat_timeout_seconds"), "90");
+    assert_eq!(setting_value(&body, "standalone_auto_approve"), "");
+
+    // In-range writes land and are flagged overridden.
+    let (status, _) = put_setting(&app, &token, "runner_register_token_ttl_hours", "48").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = put_setting(&app, &token, "heartbeat_timeout_seconds", "120").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body) = get_settings(&app, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        setting_value(&body, "runner_register_token_ttl_hours"),
+        "48"
+    );
+    let item = body["data"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["key"] == "runner_register_token_ttl_hours")
+        .unwrap();
+    assert_eq!(item["overridden"], true);
+
+    // The ranges are deliberately tolerant at the top end and strict at the
+    // bottom: a very long token TTL is a legitimate set-and-forget choice, and
+    // the offline sweep must stay enabled (it also fails orphaned jobs).
+    let (status, _) = put_setting(&app, &token, "runner_register_token_ttl_hours", "87600").await;
+    assert_eq!(status, StatusCode::OK, "10-year TTL is allowed");
+    let (status, _) = put_setting(&app, &token, "heartbeat_timeout_seconds", "86400").await;
+    assert_eq!(status, StatusCode::OK, "a one-day threshold is allowed");
+
+    // Out-of-range writes are rejected.
+    let (status, _) = put_setting(&app, &token, "runner_register_token_ttl_hours", "0").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = put_setting(&app, &token, "runner_register_token_ttl_hours", "87601").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = put_setting(&app, &token, "heartbeat_timeout_seconds", "0").await;
+    assert_eq!(
+        status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "auto-offline can never be disabled — the sweep fails orphaned jobs"
+    );
+    let (status, _) = put_setting(&app, &token, "heartbeat_timeout_seconds", "29").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = put_setting(&app, &token, "heartbeat_timeout_seconds", "86401").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Reset falls back to the file defaults.
+    let status = delete_setting(&app, &token, "runner_register_token_ttl_hours").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body) = get_settings(&app, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        setting_value(&body, "runner_register_token_ttl_hours"),
+        "24"
+    );
+}
+
+/// The register path mints the runner JWT with the web override, not the
+/// manager.toml default.
+#[tokio::test]
+async fn runner_register_token_ttl_override_reaches_the_mint() {
+    let _global = SETTINGS_GLOBAL.lock().await;
+    let app = TestApp::boot().await;
+    let token = app.admin_jwt();
+
+    let (status, _) = put_setting(&app, &token, "runner_register_token_ttl_hours", "720").await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Create a runner and register it: the session JWT must carry the
+    // overridden lifetime (720h), not the config default (24h).
+    let (status, created) = app
+        .post(
+            "/api/v1/runners",
+            Some(&token),
+            serde_json::json!({ "name": "ttl-runner" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let register_token = created["data"]["register_token"].as_str().unwrap();
+
+    let (status, body) = app
+        .post(
+            "/api/v1/runners/register",
+            None,
+            serde_json::json!({
+                "name": "ttl-runner",
+                "register_token": register_token,
+                "labels": [],
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let jwt = body["data"]["token"].as_str().unwrap();
+
+    let claims = shared::auth::TokenManager::new(common::JWT_SECRET)
+        .verify(jwt)
+        .expect("register mints a valid runner JWT");
+    let lifetime = claims.exp - claims.iat;
+    assert_eq!(
+        lifetime,
+        720 * 3600,
+        "the mint must honour the web override, got {lifetime}s"
+    );
+}

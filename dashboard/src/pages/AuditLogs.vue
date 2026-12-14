@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ScrollText, X, Download } from '@lucide/vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { auditApi, type AuditLogItem } from '@/api/audit'
@@ -183,11 +182,10 @@ onMounted(load)
 
 <template>
   <div class="page-stack">
-    <PageHeader
-      title="Audit logs"
-      :description="auth.isSuperAdmin ? 'Super-admin view of all operation audit records. Sensitive fields are redacted.' : 'Platform-admin view of your own operation audit records. Sensitive fields are redacted.'"
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">auth.isSuperAdmin ? 'Super-admin view of all operation audit records. Sensitive fields are redacted.' : 'Platform-admin view of your own operation audit records. Sensitive fields are redacted.'</p>
+      <div class="flex items-center gap-2">
         <UiButton
           variant="ghost"
           size="sm"
@@ -197,8 +195,8 @@ onMounted(load)
           <Download class="h-3.5 w-3.5" />
           {{ exporting ? 'Exporting…' : 'Export CSV' }}
         </UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <div v-if="loading && items.length === 0" class="surface-card p-8 text-center type-meta">
       Loading…
@@ -271,11 +269,11 @@ onMounted(load)
                 class="clickable"
                 @click="openDetail(row)"
               >
-                <td class="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                <td class="text-muted-foreground tabular-nums whitespace-nowrap">
                   {{ formatTime(row.created_at) }}
                 </td>
                 <td class="whitespace-nowrap">
-                  <span class="font-mono text-xs font-medium leading-snug text-foreground/90">{{ row.actor_username || '—' }}</span>
+                  <span class="font-mono font-medium leading-snug text-foreground/90">{{ row.actor_username || '—' }}</span>
                 </td>
                 <td>
                   <div
@@ -289,7 +287,7 @@ onMounted(load)
                 </td>
                 <td>
                   <div
-                    class="font-mono text-xs font-medium leading-snug text-foreground/90 truncate max-w-[18rem]"
+                    class="font-mono font-medium leading-snug text-foreground/90 truncate max-w-[18rem]"
                     :title="row.resource_name || row.resource_id || undefined"
                   >
                     {{ row.resource_name || row.resource_id || '—' }}
@@ -298,7 +296,7 @@ onMounted(load)
                     {{ row.resource_type }}
                   </div>
                 </td>
-                <td class="text-xs text-muted-foreground truncate" :title="row.team_id || undefined">
+                <td class="text-muted-foreground truncate" :title="row.team_id || undefined">
                   {{ row.team_id ? row.team_id.slice(0, 8) : '—' }}
                 </td>
                 <td class="text-right" @click.stop>

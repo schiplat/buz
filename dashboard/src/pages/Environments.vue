@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { Plus, Pencil, Trash2, Layers } from '@lucide/vue'
@@ -169,11 +168,10 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-5">
-    <PageHeader
-      title="Environments"
-      description="Named scopes that override Variable and Secret defaults at Trigger time. Orthogonal to GitHub Sync per-repo overrides."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">Named scopes that override Variable and Secret defaults at Trigger time. Orthogonal to GitHub Sync per-repo overrides.</p>
+      <div class="flex items-center gap-2">
         <UiButton
           v-if="auth.isPlatformAdmin"
           size="sm"
@@ -181,8 +179,8 @@ onMounted(() => {
         >
           <Plus class="h-3.5 w-3.5" /> New environment
         </UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}
@@ -197,17 +195,17 @@ onMounted(() => {
         <p class="text-xs mt-1 text-muted-foreground/60">Create staging / production to override Variable and Secret defaults per run.</p>
       </div>
       <template v-else>
-        <table class="w-full text-sm">
+        <table class="data-table">
           <thead>
-            <tr class="border-b border-border/40 bg-muted/40">
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Name</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Slug</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Protection</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Deploy concurrency</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Hosts</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Overrides</th>
-              <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Updated</th>
-              <th class="text-right px-5 py-2.5 w-28" />
+            <tr>
+              <th class="">Name</th>
+              <th class="">Slug</th>
+              <th class="">Protection</th>
+              <th class="">Deploy concurrency</th>
+              <th class="">Hosts</th>
+              <th class="">Overrides</th>
+              <th class="">Updated</th>
+              <th class="text-right w-28" />
             </tr>
           </thead>
           <tbody class="divide-y divide-border/20">
@@ -217,33 +215,33 @@ onMounted(() => {
               class="hover:bg-muted/40 transition-colors cursor-pointer"
               @click="openDetail(e)"
             >
-              <td class="px-5 py-3">
+              <td class="">
                 <span
-                  class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                  class="font-mono font-medium leading-snug text-foreground/90 break-all"
                   :title="e.name"
                 >{{ e.name }}</span>
               </td>
-              <td class="px-5 py-3 font-mono text-xs">{{ e.slug }}</td>
-              <td class="px-5 py-3">
+              <td class="font-mono">{{ e.slug }}</td>
+              <td class="">
                 <span
                   v-if="e.protection_enabled"
                   class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning dark:text-warning"
                 >Protected</span>
-                <span v-else class="text-xs text-muted-foreground/40">—</span>
+                <span v-else class="text-muted-foreground/40">—</span>
               </td>
-              <td class="px-5 py-3">
+              <td class="">
                 <span class="mono-chip text-xs">{{ e.deployment_concurrency || 'off' }}</span>
               </td>
-              <td class="px-5 py-3 text-xs text-muted-foreground">
+              <td class="text-muted-foreground">
                 {{ e.host_allowlist_count ? `${e.host_allowlist_count} entries` : 'Unrestricted' }}
               </td>
-              <td class="px-5 py-3 text-muted-foreground text-xs">
+              <td class="text-muted-foreground">
                 <span title="Variable overrides">V:{{ e.var_override_count ?? 0 }}</span>
                 <span class="mx-1 text-muted-foreground/40">·</span>
                 <span title="Secret overrides">S:{{ e.secret_override_count ?? 0 }}</span>
               </td>
-              <td class="px-5 py-3 text-muted-foreground text-xs">{{ e.updated_at ? formatLocalDateTime(e.updated_at) : '—' }}</td>
-              <td class="px-5 py-3 text-right" @click.stop>
+              <td class="text-muted-foreground">{{ e.updated_at ? formatLocalDateTime(e.updated_at) : '—' }}</td>
+              <td class="text-right" @click.stop>
                 <div v-if="auth.isPlatformAdmin" class="inline-flex gap-1">
                   <UiButton variant="ghost" size="sm" @click="openEditEnv(e)" title="Environment host allowlist"
               ><Pencil class="h-3.5 w-3.5" /></UiButton>

@@ -43,6 +43,18 @@ pub const KEY_SESSION_TTL_HOURS: &str = "session_ttl_hours";
 /// A convenience, **not** server-side revocation: the JWT keeps its TTL.
 pub const KEY_SESSION_IDLE_MINUTES: &str = "session_idle_minutes";
 
+/// Runner session JWT lifetime in hours (override of
+/// `[auth] runner_register_token_ttl_hours`). Since the Runner refreshes its
+/// credential automatically on 401, this sets the re-auth cadence, not uptime.
+pub const KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS: &str = "runner_register_token_ttl_hours";
+/// A runner whose last heartbeat is older than this many seconds is flipped
+/// offline (override of `[runner] heartbeat_timeout_seconds`).
+pub const KEY_HEARTBEAT_TIMEOUT_SECONDS: &str = "heartbeat_timeout_seconds";
+/// Standalone demo mode only: runner names auto-created at boot and accepted
+/// for tokenless loopback registration (override of
+/// `[standalone] auto_approve`; comma-separated).
+pub const KEY_STANDALONE_AUTO_APPROVE: &str = "standalone_auto_approve";
+
 /// Every key the Manager interprets, in the order the override query binds
 /// them. Rows for retired keys are ignored (forward compatibility).
 pub const OVERRIDE_KEYS: &[&str] = &[
@@ -62,17 +74,20 @@ pub const OVERRIDE_KEYS: &[&str] = &[
     KEY_JOB_LOG_RETENTION_DAYS,
     KEY_SESSION_TTL_HOURS,
     KEY_SESSION_IDLE_MINUTES,
+    KEY_RUNNER_REGISTER_TOKEN_TTL_HOURS,
+    KEY_HEARTBEAT_TIMEOUT_SECONDS,
+    KEY_STANDALONE_AUTO_APPROVE,
 ];
 
 /// Placeholder count in the override query must match [`OVERRIDE_KEYS`].
-const _: () = assert!(OVERRIDE_KEYS.len() == 16);
+const _: () = assert!(OVERRIDE_KEYS.len() == 19);
 
 /// All known-key overrides that have a row.
 pub async fn overrides(pool: &DbPool) -> Result<Vec<(String, String)>, AppError> {
     let binds: Vec<SqlValue> = OVERRIDE_KEYS.iter().map(|k| SqlValue::from(*k)).collect();
     Ok(exec::fetch_all(
         pool,
-        "SELECT key, value FROM platform_settings WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "SELECT key, value FROM platform_settings WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         &binds,
     )
     .await?

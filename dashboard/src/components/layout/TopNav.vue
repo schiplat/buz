@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, KeyRound, LogOut, PanelLeft, User } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { ChevronRight } from '@lucide/vue'
+import { sidebarSectionFor } from './navEntries'
 import UiButton from '@/components/ui/UiButton.vue'
 import TeamSwitcher from '@/components/layout/TeamSwitcher.vue'
 import NotificationBell from '@/components/layout/NotificationBell.vue'
@@ -19,7 +21,44 @@ const pageTitle = computed(() => {
   return (matched?.meta?.title as string) || 'Buz'
 })
 
-const pageSubtitle = 'Lightweight Cross-Network Orchestration'
+/** Section breadcrumb: the sidebar section the page belongs to
+ *  (Infrastructure / Automation / Access), from the nav structure — so it
+ *  exists on every page and never drifts from the sidebar. Nested section
+ *  children (runners-list, secrets, plugin-pool, …) resolve through their
+ *  shell route; standalone pages (Overview) have no section and hide it. */
+const breadcrumb = computed(() => {
+  const name = String(route.name ?? '')
+  if (route.matched.length >= 2) {
+    // Section-shell child: the shell's name is the sidebar link name.
+    const shell = String(route.matched[route.matched.length - 2]?.name ?? '')
+    if (shell) return sidebarSectionFor(shell)
+  }
+  return sidebarSectionFor(name)
+})
+
+/** Full topbar trail: section › (entity layers from the detail page). When a
+ *  detail page supplies an entity trail, it REPLACES the generic meta title —
+ *  "Automation › demo-pipeline › Job #42" instead of "… › Job Detail". */
+type Crumb = { label: string; to?: string }
+
+function toCrumb(seg: string | Crumb): Crumb {
+  return typeof seg === 'string' ? { label: seg } : seg
+}
+
+const crumbSegments = computed(() => {
+  const section = breadcrumb.value
+  const trail = ui.pageCrumb
+  const raw: (string | Crumb)[] = trail.length
+    ? [section, ...trail]
+    : [section, pageTitle.value]
+  return raw.filter(Boolean).map(toCrumb)
+})
+
+// Detail pages own their entity trail; a route change resets it so a stale
+// trail never bleeds into the next page (pages re-set it after loading).
+watch(() => route.name, () => {
+  ui.pageCrumb = []
+})
 
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -132,8 +171,21 @@ onUnmounted(() => {
         <PanelLeft class="h-4 w-4" />
       </UiButton>
       <div class="min-w-0">
-        <p class="truncate text-sm font-medium tracking-tight">{{ pageTitle }}</p>
-        <p class="type-meta truncate">{{ pageSubtitle }}</p>
+        <p class="flex items-center gap-1.5 truncate text-sm font-medium tracking-tight">
+          <template v-for="(seg, i) in crumbSegments" :key="i">
+            <ChevronRight v-if="i" class="h-3 w-3 flex-none text-muted-foreground/60" />
+            <RouterLink
+              v-if="seg.to"
+              :to="seg.to"
+              class="truncate text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
+            >{{ seg.label }}</RouterLink>
+            <span
+              v-else
+              class="truncate"
+              :class="i === crumbSegments.length - 1 ? 'text-foreground' : 'type-meta flex-none'"
+            >{{ seg.label }}</span>
+          </template>
+        </p>
       </div>
     </div>
 

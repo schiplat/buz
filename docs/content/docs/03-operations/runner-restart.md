@@ -125,7 +125,8 @@ Each phase is recorded on the runner's event log (Runners → runner → Events)
 ## Credential expiry and refresh
 
 The Runner's session JWT is issued at registration with
-`auth.runner_register_token_ttl_hours` (default 24). A Runner that runs longer
+`auth.runner_register_token_ttl_hours` (default 24; web-editable on the
+**Runners page → Runner sessions** card). A Runner that runs longer
 than that does **not** go offline: on the next 401 the Runner exchanges its
 cached credential for a fresh one (re-registration with the previous JWT —
 the Manager verifies its signature and ignores expiry) and resumes. The

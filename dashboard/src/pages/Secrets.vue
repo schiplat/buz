@@ -318,54 +318,54 @@ onMounted(loadSecrets)
       </div>
       <template v-if="filteredSecrets.length > 0">
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-4 py-2.5 w-44 min-w-36">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('name')">
+              <tr>
+                <th class="w-44 min-w-36">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('name')">
                     Name
-                    <span class="font-mono text-xs">{{ sortIndicator('name') }}</span>
+                    <span class="font-mono">{{ sortIndicator('name') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5 min-w-[20rem] w-[42%]">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('value')">
+                <th class="min-w-[20rem] w-[42%]">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('value')">
                     Value
-                    <span class="font-mono text-xs">{{ sortIndicator('value') }}</span>
+                    <span class="font-mono">{{ sortIndicator('value') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('team')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('team')">
                     Team
-                    <span class="font-mono text-xs">{{ sortIndicator('team') }}</span>
+                    <span class="font-mono">{{ sortIndicator('team') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('share_with_team')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('share_with_team')">
                     Share
-                    <span class="font-mono text-xs">{{ sortIndicator('share_with_team') }}</span>
+                    <span class="font-mono">{{ sortIndicator('share_with_team') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('github_status')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('github_status')">
                     GitHub Sync
-                    <span class="font-mono text-xs">{{ sortIndicator('github_status') }}</span>
+                    <span class="font-mono">{{ sortIndicator('github_status') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('updated_at')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('updated_at')">
                     Updated
-                    <span class="font-mono text-xs">{{ sortIndicator('updated_at') }}</span>
+                    <span class="font-mono">{{ sortIndicator('updated_at') }}</span>
                   </button>
                 </th>
-                <th class="text-right px-5 py-2.5 w-20" />
+                <th class="text-right w-20" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="s in pageItems" :key="s.id" class="hover:bg-muted/40 transition-colors">
-                <td class="px-4 py-3 w-44 min-w-36">
+                <td class="w-44 min-w-36">
                   <div class="flex flex-col gap-1 min-w-0">
                     <span
-                      class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                      class="font-mono font-medium leading-snug text-foreground/90 break-all"
                       :title="s.name"
                     >{{ s.name }}</span>
                     <span
@@ -385,19 +385,19 @@ onMounted(loadSecrets)
                     >Generic</span>
                   </div>
                 </td>
-                <td class="px-5 py-3 min-w-[20rem] w-[42%]">
+                <td class="min-w-[20rem] w-[42%]">
                   <div class="flex flex-col gap-1 min-w-0">
                     <code class="mono-chip text-xs select-all break-all whitespace-pre-wrap">{{ s.value }}</code>
                     <span
                       v-if="s.reencrypt_required"
-                      class="text-xs font-medium text-warning"
+                      class="font-medium text-warning"
                     >
                       Re-save required (legacy plaintext is no longer accepted)
                     </span>
                   </div>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ s.owner_group || s.team_id || '—' }}</td>
-                <td class="px-5 py-3 text-xs whitespace-nowrap">
+                <td class="text-muted-foreground whitespace-nowrap">{{ s.owner_group || s.team_id || '—' }}</td>
+                <td class="whitespace-nowrap">
                   <span
                     v-if="s.share_with_team"
                     class="inline-flex items-center rounded-lg bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success dark:text-success"
@@ -405,7 +405,7 @@ onMounted(loadSecrets)
                   >Share with team</span>
                   <span v-else class="text-muted-foreground/70" title="Requires explicit bind or step reference">Explicit</span>
                 </td>
-                <td class="px-5 py-3">
+                <td class="">
                   <GitHubBindChips
                     v-if="s.github_binds && s.github_binds.length > 0"
                     :binds="s.github_binds"
@@ -413,8 +413,8 @@ onMounted(loadSecrets)
                   />
                   <span v-else class="text-muted-foreground/50" title="No GitHub repo bound">—</span>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap" :title="s.updated_at || ''">{{ formatLocalDateTime(s.updated_at) }}</td>
-                <td class="px-5 py-3 text-right whitespace-nowrap">
+                <td class="text-muted-foreground whitespace-nowrap" :title="s.updated_at || ''">{{ formatLocalDateTime(s.updated_at) }}</td>
+                <td class="text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1">
                     <UiButton v-if="auth.isPlatformAdmin" variant="ghost" size="sm" @click="openGithub(s)" title="GitHub Actions sync"><GitBranch class="h-3.5 w-3.5" /></UiButton>
                     <UiButton v-if="auth.hasTeamRole(s.team_id, 'maintainer')" variant="ghost" size="sm" @click="openEdit(s)" title="Edit"><Pencil class="h-3.5 w-3.5" /></UiButton>

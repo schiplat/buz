@@ -43,7 +43,7 @@ describe('PluginLibrary shell', () => {
     // Token match: 'hover:bg-background/60' contains 'bg-background' as a
     // substring and would false-positive a naive includes().
     const isActive = (el: HTMLButtonElement) =>
-      el.className.split(/\s+/).includes('bg-background')
+      el.className.split(/\s+/).includes('border-foreground')
     expect(isActive(poolTab)).toBe(true)
     expect(isActive(sourcesTab)).toBe(false)
 

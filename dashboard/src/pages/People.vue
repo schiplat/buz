@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { BookOpen, Clock, Layers, Plus, Trash2, Unlink, Users } from '@lucide/vue'
@@ -593,17 +592,16 @@ onMounted(load)
 
 <template>
   <div class="space-y-5">
-    <PageHeader
-      title="Users &amp; teams"
-      description="Who signs in, and what they may do. SSO is configured under Settings → SSO."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">Who signs in, and what they may do. SSO is configured under Settings → SSO.</p>
+      <div class="flex items-center gap-2">
         <UiButton as="a" :href="DOCS_URL" target="_blank" variant="ghost" size="sm">
           <BookOpen class="h-3.5 w-3.5" />
           Docs
         </UiButton>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <!-- first-use orientation: identity & access in three steps (only when no
          pending approvals and no accounts are waiting for a team) -->
@@ -783,43 +781,43 @@ onMounted(load)
           </div>
           <template v-else>
             <div class="overflow-x-auto">
-              <table class="w-full text-sm">
+              <table class="data-table">
                 <thead>
-                  <tr class="border-y border-border/40 bg-muted/40">
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('username')">
+                  <tr>
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('username')">
                         Account
-                        <span class="font-mono text-xs">{{ sortIndicator('username') }}</span>
+                        <span class="font-mono">{{ sortIndicator('username') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Teams</th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('role')">
+                    <th class="">Teams</th>
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('role')">
                         Role
-                        <span class="font-mono text-xs">{{ sortIndicator('role') }}</span>
+                        <span class="font-mono">{{ sortIndicator('role') }}</span>
                       </button>
                     </th>
-                    <th class="text-left px-4 py-2.5">
-                      <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('status')">
+                    <th class="">
+                      <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('status')">
                         Status
-                        <span class="font-mono text-xs">{{ sortIndicator('status') }}</span>
+                        <span class="font-mono">{{ sortIndicator('status') }}</span>
                       </button>
                     </th>
-                    <th class="text-right px-4 py-2.5 w-32" />
+                    <th class="text-right w-32" />
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/20">
                   <tr v-for="u in pageItems" :key="u.id" class="hover:bg-muted/40">
-                    <td class="px-4 py-2.5">
-                      <span class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
+                    <td class="">
+                      <span class="font-mono font-medium leading-snug text-foreground/90 break-all" :title="u.username">{{ u.username }}</span>
                       <span
                         v-if="ssoBadgeByUser.get(u.id)"
                         class="chip-info ml-2 align-middle"
                         :title="ssoBadgeByUser.get(u.id)?.title"
                       >{{ ssoBadgeByUser.get(u.id)?.label }}</span>
-                      <span v-if="u.display_name" class="ml-2 text-xs text-muted-foreground">{{ u.display_name }}</span>
+                      <span v-if="u.display_name" class="ml-2 text-muted-foreground">{{ u.display_name }}</span>
                     </td>
-                    <td class="px-4 py-2.5 text-xs text-muted-foreground">
+                    <td class="text-muted-foreground">
                       <template v-if="(membershipsByUser.get(u.id) ?? []).length">
                         <span v-for="(m, i) in membershipsByUser.get(u.id)" :key="m.team.id">
                           {{ i ? ', ' : '' }}{{ m.team.name }} · {{ m.role }}
@@ -827,13 +825,13 @@ onMounted(load)
                       </template>
                       <span v-else>no team</span>
                     </td>
-                    <td class="px-4 py-2.5 text-xs">
+                    <td class="">
                       <span v-if="isSuper(u)" class="font-semibold text-warning">super admin</span>
                       <span v-else-if="u.is_platform_admin">platform admin</span>
                       <span v-else>member</span>
                     </td>
-                    <td class="px-4 py-2.5 text-xs">{{ u.is_active ? 'active' : 'disabled' }}</td>
-                    <td class="px-4 py-2.5 text-right space-x-1">
+                    <td class="">{{ u.is_active ? 'active' : 'disabled' }}</td>
+                    <td class="text-right space-x-1">
                       <!-- Promote applies to platform admins (super sits on top of
                            that); only a super admin may do it. Everything on a super
                            admin's row is super-only; others see it read-only. -->
@@ -905,22 +903,22 @@ onMounted(load)
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table class="data-table">
               <thead>
-                <tr class="border-y border-border/40 bg-muted/40">
-                  <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Member</th>
-                  <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Role</th>
-                  <th class="text-right px-4 py-2.5 w-24" />
+                <tr>
+                  <th class="">Member</th>
+                  <th class="">Role</th>
+                  <th class="text-right w-24" />
                 </tr>
               </thead>
               <tbody class="divide-y divide-border/20">
                 <tr v-for="m in membersOf(selectedTeam.id)" :key="m.user_id" class="hover:bg-muted/40">
-                  <td class="px-4 py-2.5">
-                    <span class="font-mono text-xs font-medium text-foreground/90">{{ m.username }}</span>
-                    <span v-if="m.user_id === auth.userId" class="ml-2 text-xs text-muted-foreground">you</span>
-                    <span v-if="m.display_name" class="ml-2 text-xs text-muted-foreground">{{ m.display_name }}</span>
+                  <td class="">
+                    <span class="font-mono font-medium text-foreground/90">{{ m.username }}</span>
+                    <span v-if="m.user_id === auth.userId" class="ml-2 text-muted-foreground">you</span>
+                    <span v-if="m.display_name" class="ml-2 text-muted-foreground">{{ m.display_name }}</span>
                   </td>
-                  <td class="px-4 py-2.5 text-xs">
+                  <td class="">
                     <select
                       v-if="canManageTeam(selectedTeam)"
                       :value="m.role"
@@ -932,7 +930,7 @@ onMounted(load)
                     </select>
                     <span v-else>{{ m.role }}</span>
                   </td>
-                  <td class="px-4 py-2.5 text-right">
+                  <td class="text-right">
                     <UiButton
                       v-if="canManageTeam(selectedTeam)"
                       variant="ghost"
@@ -946,7 +944,7 @@ onMounted(load)
                   </td>
                 </tr>
                 <tr v-if="membersOf(selectedTeam.id).length === 0">
-                  <td colspan="3" class="px-4 py-8 text-center text-xs text-muted-foreground">No members yet.</td>
+                  <td colspan="3" class="px-4 py-8 text-center text-muted-foreground">No members yet.</td>
                 </tr>
               </tbody>
             </table>
@@ -986,18 +984,18 @@ onMounted(load)
             <p class="text-sm">Every account belongs to a team.</p>
           </div>
           <template v-else>
-            <table class="w-full text-sm">
+            <table class="data-table">
               <thead>
-                <tr class="border-y border-border/40 bg-muted/40">
-                  <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Account</th>
-                  <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Status</th>
-                  <th class="text-left px-4 py-2.5 text-[11px] uppercase text-muted-foreground">Assign team</th>
+                <tr>
+                  <th class="">Account</th>
+                  <th class="">Status</th>
+                  <th class="">Assign team</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border/20">
                 <tr v-for="u in ungroupedUsers" :key="u.id" class="hover:bg-muted/40">
-                  <td class="px-4 py-2.5">
-                    <span class="font-mono text-xs font-medium text-foreground/90">{{ u.username }}</span>
+                  <td class="">
+                    <span class="font-mono font-medium text-foreground/90">{{ u.username }}</span>
                     <span
                       v-if="ssoBadgeByUser.get(u.id)"
                       class="chip-info ml-2 align-middle"
@@ -1016,8 +1014,8 @@ onMounted(load)
                       Unlink
                     </UiButton>
                   </td>
-                  <td class="px-4 py-2.5 text-xs">{{ u.is_active ? 'active' : 'disabled' }}</td>
-                  <td class="px-4 py-2.5">
+                  <td class="">{{ u.is_active ? 'active' : 'disabled' }}</td>
+                  <td class="">
                     <div v-if="u.is_active && !u.is_platform_admin" class="flex flex-wrap items-center gap-1.5">
                       <select
                         v-model="grantTeam[u.id]"
@@ -1036,7 +1034,7 @@ onMounted(load)
                       </select>
                       <UiButton size="sm" :disabled="acting || !grantTeam[u.id]" @click="grantAccess(u)">Grant</UiButton>
                     </div>
-                    <span v-else class="text-[11px] text-muted-foreground">—</span>
+                    <span v-else class="text-muted-foreground">—</span>
                   </td>
                 </tr>
               </tbody>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { jobsApi, type Job } from '@/api/jobs'
@@ -44,10 +43,8 @@ async function handleCancel(jobId: string) {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Jobs"
-      description="Execution history for all pipeline runs."
-    />
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <p class="type-meta">Execution history for all pipeline runs.</p>
 
     <div v-if="loading" class="surface-card p-8 text-center type-meta">Loading...</div>
 
@@ -72,7 +69,7 @@ async function handleCancel(jobId: string) {
           </thead>
           <tbody>
             <tr v-for="j in filteredJobs" :key="j.id" class="clickable">
-              <td class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all">
+              <td class="font-mono font-medium leading-snug text-foreground/90 break-all">
                 {{ j.pipeline_name || j.pipeline_id }}
                 <span v-if="j.run_number" class="ml-1 rounded-sm bg-muted px-1 py-0.5 text-xs text-muted-foreground">#{{ j.run_number }}</span>
               </td>
@@ -91,27 +88,27 @@ async function handleCancel(jobId: string) {
                     class="inline-flex items-center gap-1 rounded-lg bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning"
                     title="Debug mode: logs are unredacted, platform-admin-only, and purged after 24h."
                   ><Lock v-if="!auth.isPlatformAdmin" class="h-3 w-3" />Debug</span>
-                  <span v-if="!j.verbose_logs && !j.debug_unredact" class="text-xs text-muted-foreground/40">—</span>
+                  <span v-if="!j.verbose_logs && !j.debug_unredact" class="text-muted-foreground/40">—</span>
                 </div>
               </td>
-              <td class="font-mono text-xs text-muted-foreground">{{ j.runner_id || '—' }}</td>
-              <td class="text-xs text-muted-foreground">{{ j.start_time || '—' }}</td>
-              <td class="text-xs text-muted-foreground">{{ j.end_time || '—' }}</td>
+              <td class="font-mono text-muted-foreground">{{ j.runner_id || '—' }}</td>
+              <td class="text-muted-foreground">{{ j.start_time || '—' }}</td>
+              <td class="text-muted-foreground">{{ j.end_time || '—' }}</td>
               <td class="max-w-[16rem]">
                 <!-- The row's own "why": a pending row shows the last poll
                      round's skip reason (a snapshot, never a live state), a
                      failed row the cause derived at its terminal transition. -->
                 <div
                   v-if="j.status === 'pending' || j.status === 'queued'"
-                  class="truncate text-[11px] text-muted-foreground"
+                  class="truncate text-muted-foreground"
                   :title="j.dispatch_reason || undefined"
                 >{{ j.dispatch_reason || '—' }}</div>
                 <div
                   v-else-if="j.failure_headline"
-                  class="truncate text-[11px] text-destructive"
+                  class="truncate text-destructive"
                   :title="j.failure_headline"
                 >{{ j.failure_headline }}</div>
-                <span v-else class="text-xs text-muted-foreground/40">—</span>
+                <span v-else class="text-muted-foreground/40">—</span>
               </td>
               <td class="text-right">
                 <div class="flex items-center justify-end gap-1">

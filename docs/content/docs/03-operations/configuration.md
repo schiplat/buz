@@ -110,14 +110,14 @@ level = "info"                 # error | warn | info | debug | trace
 | `database` | `path` | SQLite file |
 | `auth` | `jwt_secret` | Signs JWTs + encrypts secrets/hosts. **Required** (≥ 32 chars). Empty / `CHANGE_ME` / `changeme` / `demo-only` placeholders are **refused at startup** unless `BUZ_ALLOW_INSECURE_JWT=1` (local only) |
 | `auth` | `jwt_ttl_hours` | UI/API JWT lifetime (default when no DB override; **Settings → SSO → Access policy** stores `session_ttl_hours` in the database and wins) |
-| `auth` | `runner_register_token_ttl_hours` | Runner JWT lifetime after register |
+| `auth` | `runner_register_token_ttl_hours` | Runner JWT lifetime after register (1–87600) — default when no DB override; **Runners page → Runner sessions** stores `runner_register_token_ttl_hours` (web-editable, hot) |
 | env `BUZ_JWT_SECRET` | — | Overrides `auth.jwt_secret` (same key derivation); takes precedence over the config file |
 | env `BUZ_HTTP_NO_SYSTEM_PROXY` | — | Set (any value except `0`) to skip the OS-level proxy probe in outbound HTTP clients and honor proxy environment variables explicitly (`http_proxy`/`https_proxy`/`all_proxy`/`no_proxy`). On macOS the default probe can stall seconds per process. See `.cargo/config.toml` for the workspace default |
-| `runner` | `heartbeat_timeout_seconds` | Offline threshold for runners |
+| `runner` | `heartbeat_timeout_seconds` | Offline threshold for runners (30–86400; cannot be disabled — the sweep also fails a dead runner's orphaned jobs) — default when no DB override; **Runners page → Runner sessions** stores `heartbeat_timeout_seconds` (web-editable, hot) |
 | `pipeline` | `yaml_scan_*` | Import/export location for pipeline YAML — used by the `buz-manager pipeline import/export` CLI only. **Never watched, never written by the server** (the pipeline row is the authority). `yaml_scan_interval_seconds` is retired: accepted for compatibility, no longer used. **Flat directory only** (basename files; no private subdirs). See [YAML-First Authoring](/docs/01-architecture/authoring/yaml-first-authoring/) |
 | `plugin_index` | `local_dir` | Local plugin specs used to resolve `uses:` references. Empty (the default) uses `<data_dir>/plugins`; Manager reads the selected directory and does not clone or sync it. |
 | `standalone` | `enabled` | Default `false`. When `true`, allow **loopback** Runner register without `register_token` for names in `auto_approve` (or pre-created in UI). Non-loopback register is **rejected**. Dev / `buz-standalone` only — see [Standalone mode](#standalone-mode) |
-| `standalone` | `auto_approve` | Runner names created at Manager boot if missing. Default `["standalone-runner"]` |
+| `standalone` | `auto_approve` | Runner names created at Manager boot if missing. Default `["standalone-runner"]` — web override on the **Runners page → Runner sessions** (`standalone_auto_approve`); newly added names get rows immediately, removed names never delete an existing runner |
 | `logging` | `level` | Default `info`. Overridden by `RUST_LOG` if set |
 | `logging` | `file` | Optional append path; empty = stdout only |
 

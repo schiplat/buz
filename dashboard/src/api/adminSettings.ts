@@ -1,7 +1,7 @@
 import apiClient from './client'
 
-/** Platform-level admin-editable settings (plugin library, formerly "step marketplace", §6.8 Phase 0). */
-export type SettingKind = 'url' | 'bool' | 'path' | 'number'
+/** Platform-level admin-editable settings (plugin library, sandbox host approvals, runner sessions, formerly "step marketplace", §6.8 Phase 0). */
+export type SettingKind = 'url' | 'bool' | 'path' | 'number' | 'list'
 
 export interface PlatformSetting {
   key: string

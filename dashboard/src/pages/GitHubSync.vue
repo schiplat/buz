@@ -380,54 +380,54 @@ onMounted(loadAll)
           <p class="text-sm">No connections yet</p>
         </div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleConnSort('name')">
-                    Name <span class="font-mono text-xs">{{ connSortIndicator('name') }}</span>
+              <tr>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleConnSort('name')">
+                    Name <span class="font-mono">{{ connSortIndicator('name') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleConnSort('api_base_url')">
-                    API Base URL <span class="font-mono text-xs">{{ connSortIndicator('api_base_url') }}</span>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleConnSort('api_base_url')">
+                    API Base URL <span class="font-mono">{{ connSortIndicator('api_base_url') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <span class="text-[11px] uppercase text-muted-foreground">Token</span>
+                <th class="">
+                  <span class="">Token</span>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <span class="text-[11px] uppercase text-muted-foreground">Auto-fetch</span>
+                <th class="">
+                  <span class="">Auto-fetch</span>
                 </th>
-                <th class="text-left px-5 py-2.5"><span class="text-[11px] uppercase text-muted-foreground">Updated</span></th>
-                <th class="text-right px-5 py-2.5 w-24" />
+                <th class=""><span class="">Updated</span></th>
+                <th class="text-right w-24" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="c in connPageItems" :key="c.id" class="hover:bg-muted/40 transition-colors">
-                <td class="px-5 py-3">
+                <td class="">
                   <span
-                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono font-medium leading-snug text-foreground/90 break-all"
                     :title="c.name"
                   >{{ c.name }}</span>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ c.api_base_url }}</td>
-                <td class="px-5 py-3">
+                <td class="text-muted-foreground whitespace-nowrap">{{ c.api_base_url }}</td>
+                <td class="">
                   <span v-if="c.has_token" class="inline-flex items-center rounded-lg bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success dark:text-success">Set</span>
                   <span v-else class="inline-flex items-center rounded-lg bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning dark:text-warning">Missing</span>
                 </td>
-                <td class="px-5 py-3 text-xs">
+                <td class="">
                   <template v-if="connAutoFetch(c).badge != null">
                     <span class="inline-flex items-center rounded-lg bg-info/10 px-1.5 py-0.5 text-[11px] font-medium text-info dark:text-info">{{ connAutoFetch(c).badge }}</span>
                     <span
-                      class="text-xs ml-1"
+                      class="ml-1"
                       :class="connAutoFetch(c).warn ? 'text-warning dark:text-warning' : 'text-muted-foreground'"
                     >{{ connAutoFetch(c).detail }}</span>
                   </template>
-                  <span v-else class="text-xs text-muted-foreground/60">Off</span>
+                  <span v-else class="text-muted-foreground/60">Off</span>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatLocalDateTime(c.updated_at) }}</td>
-                <td class="px-5 py-3 text-right whitespace-nowrap">
+                <td class="text-muted-foreground whitespace-nowrap">{{ formatLocalDateTime(c.updated_at) }}</td>
+                <td class="text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1">
                     <UiButton variant="ghost" size="sm" @click="openTest" title="Test connection"><PlugZap class="h-3.5 w-3.5" /></UiButton>
                     <UiButton variant="ghost" size="sm" @click="openEditConn(c)" title="Edit"><Pencil class="h-3.5 w-3.5" /></UiButton>
@@ -471,40 +471,40 @@ onMounted(loadAll)
           </p>
         </div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleRepoSort('connection')">
-                    Connection <span class="font-mono text-xs">{{ repoSortIndicator('connection') }}</span>
+              <tr>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleRepoSort('connection')">
+                    Connection <span class="font-mono">{{ repoSortIndicator('connection') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleRepoSort('repo')">
-                    Repo <span class="font-mono text-xs">{{ repoSortIndicator('repo') }}</span>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleRepoSort('repo')">
+                    Repo <span class="font-mono">{{ repoSortIndicator('repo') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5"><span class="text-[11px] uppercase text-muted-foreground">Bound</span></th>
-                <th class="text-left px-5 py-2.5"><span class="text-[11px] uppercase text-muted-foreground">Updated</span></th>
-                <th class="text-right px-5 py-2.5 w-20" />
+                <th class=""><span class="">Bound</span></th>
+                <th class=""><span class="">Updated</span></th>
+                <th class="text-right w-20" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="r in repoPageItems" :key="r.id" class="hover:bg-muted/40 transition-colors">
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ r.connection_name }}</td>
-                <td class="px-5 py-3">
+                <td class="text-muted-foreground whitespace-nowrap">{{ r.connection_name }}</td>
+                <td class="">
                   <a
                     :href="r.url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 font-mono text-xs font-medium leading-snug text-foreground/90 hover:text-primary transition-colors break-all"
+                    class="inline-flex items-center gap-1.5 font-mono font-medium leading-snug text-foreground/90 hover:text-primary transition-colors break-all"
                     :title="`Open ${r.owner}/${r.repo} on GitHub`"
                   >
                     {{ r.owner }}/{{ r.repo }}
                     <ExternalLink class="h-3 w-3 shrink-0 text-muted-foreground/50" />
                   </a>
                 </td>
-                <td class="px-5 py-3">
+                <td class="">
                   <div v-if="r.binds && r.binds.length > 0" class="flex flex-wrap gap-1">
                     <span
                       v-for="b in r.binds"
@@ -517,10 +517,10 @@ onMounted(loadAll)
                       {{ b.name }}
                     </span>
                   </div>
-                  <span v-else class="text-[11px] text-muted-foreground/50">—</span>
+                  <span v-else class="text-muted-foreground/50">—</span>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ formatLocalDateTime(r.updated_at) }}</td>
-                <td class="px-5 py-3 text-right whitespace-nowrap">
+                <td class="text-muted-foreground whitespace-nowrap">{{ formatLocalDateTime(r.updated_at) }}</td>
+                <td class="text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1">
                     <UiButton variant="ghost" size="sm" @click="openEditRepo(r)" title="Edit"><Pencil class="h-3.5 w-3.5" /></UiButton>
                     <UiButton variant="ghost" size="sm" @click="deleteRepo(r)" title="Delete"><Trash2 class="h-3.5 w-3.5 text-destructive" /></UiButton>

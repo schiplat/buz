@@ -23,6 +23,21 @@ vi.mock('@/api/runners', () => ({
   },
 }))
 vi.mock('@/api/teams', () => ({ teamsApi: { list: vi.fn() } }))
+const authState = { isPlatformAdmin: true, isOps: false }
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => authState }))
+vi.mock('@/api/adminSettings', () => ({
+  adminSettingsApi: {
+    list: vi.fn(async () => ({
+      items: [
+        { key: 'runner_register_token_ttl_hours', kind: 'number', value: '24', default: '24', overridden: false },
+        { key: 'heartbeat_timeout_seconds', kind: 'number', value: '90', default: '90', overridden: false },
+        { key: 'standalone_auto_approve', kind: 'list', value: '', default: '', overridden: false },
+      ],
+    })),
+    update: vi.fn(async (key: string, value: string) => ({ key, value })),
+    reset: vi.fn(async (key: string) => ({ key })),
+  },
+}))
 vi.mock('@/composables/useAppDialog', () => ({ useAppDialog: () => dialog }))
 
 let app: App | undefined
@@ -359,8 +374,8 @@ describe('Runner detail drawer tabs', () => {
 
     tab('Policy')!.click()
     await nextTick()
-    expect(tab('Policy')!.className).toContain('bg-muted text-foreground')
-    expect(tab('Overview')!.className).not.toContain('bg-muted text-foreground')
+    expect(tab('Policy')!.className).toContain('border-foreground')
+    expect(tab('Overview')!.className).not.toContain('border-foreground')
 
     const policyHeading = [...document.body.querySelectorAll('div')]
       .find((d) => d.textContent?.trim() === 'Runner Policy')

@@ -196,48 +196,48 @@ onMounted(loadVars)
           </span>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('name')">
+              <tr>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('name')">
                     Name
-                    <span class="font-mono text-xs">{{ sortIndicator('name') }}</span>
+                    <span class="font-mono">{{ sortIndicator('name') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('value')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('value')">
                     Default
-                    <span class="font-mono text-xs">{{ sortIndicator('value') }}</span>
+                    <span class="font-mono">{{ sortIndicator('value') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('github_status')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('github_status')">
                     GitHub Sync
-                    <span class="font-mono text-xs">{{ sortIndicator('github_status') }}</span>
+                    <span class="font-mono">{{ sortIndicator('github_status') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('updated_at')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('updated_at')">
                     Updated
-                    <span class="font-mono text-xs">{{ sortIndicator('updated_at') }}</span>
+                    <span class="font-mono">{{ sortIndicator('updated_at') }}</span>
                   </button>
                 </th>
-                <th class="text-right px-5 py-2.5 w-20" />
+                <th class="text-right w-20" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="v in pageItems" :key="v.id" class="hover:bg-muted/40 transition-colors">
-                <td class="px-5 py-3">
+                <td class="">
                   <span
-                    class="font-mono text-xs font-medium leading-snug text-foreground/90 break-all"
+                    class="font-mono font-medium leading-snug text-foreground/90 break-all"
                     :title="v.name"
                   >{{ v.name }}</span>
                 </td>
-                <td class="px-5 py-3">
+                <td class="">
                   <code class="mono-chip text-xs">{{ v.value ?? '••••••' }}</code>
                 </td>
-                <td v-if="auth.isPlatformAdmin" class="px-5 py-3">
+                <td v-if="auth.isPlatformAdmin" class="">
                   <GitHubBindChips
                     v-if="v.github_binds && v.github_binds.length > 0"
                     :binds="v.github_binds"
@@ -245,8 +245,8 @@ onMounted(loadVars)
                   />
                   <span v-else class="text-muted-foreground/50" title="No GitHub repo bound">—</span>
                 </td>
-                <td class="px-5 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ v.updated_at?.slice(0, 10) || '—' }}</td>
-                <td class="px-5 py-3 text-right whitespace-nowrap">
+                <td class="text-muted-foreground whitespace-nowrap">{{ v.updated_at?.slice(0, 10) || '—' }}</td>
+                <td class="text-right whitespace-nowrap">
                   <div class="flex items-center justify-end gap-1">
                     <UiButton v-if="auth.isPlatformAdmin" variant="ghost" size="sm" @click="openGithub(v)" title="GitHub Actions sync"><GitBranch class="h-3.5 w-3.5" /></UiButton>
                     <UiButton v-if="auth.isPlatformAdmin" variant="ghost" size="sm" @click="openEdit(v)" title="Edit"><Pencil class="h-3.5 w-3.5" /></UiButton>

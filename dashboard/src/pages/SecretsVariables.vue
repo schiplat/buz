@@ -2,79 +2,43 @@
 import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { KeyRound, SlidersHorizontal, GitBranch } from '@lucide/vue'
-import { cn } from '@/lib/utils'
+import SectionTabs from '@/components/ui/SectionTabs.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-type Tab = 'secrets' | 'variables' | 'github-sync'
-
-const activeTab = computed<Tab>(() => {
+const activeTab = computed(() => {
   if (route.name === 'variables') return 'variables'
   if (route.name === 'github-sync') return 'github-sync'
   return 'secrets'
 })
 
-function go(tab: Tab) {
-  if (activeTab.value === tab) return
-  void router.push({ name: tab })
+// GitHub Sync is platform-admin only — the segment disappears for everyone else.
+const tabs = computed(() => {
+  const all = [
+    { key: 'secrets', label: 'Secrets', icon: KeyRound },
+    { key: 'variables', label: 'Variables', icon: SlidersHorizontal },
+    { key: 'github-sync', label: 'GitHub Sync', icon: GitBranch },
+  ]
+  return auth.isPlatformAdmin ? all : all.slice(0, 2)
+})
+
+function go(key: string) {
+  if (activeTab.value === key) return
+  void router.push({ name: key })
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-5">
-    <!-- Tab bar -->
-    <div class="inline-flex w-fit items-center gap-0.5 rounded-lg bg-muted/40 p-0.5">
-      <button
-        type="button"
-        :class="
-          cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
-            activeTab === 'secrets'
-              ? 'bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
-          )
-        "
-        @click="go('secrets')"
-      >
-        <KeyRound class="h-3.5 w-3.5" />
-        Secrets
-      </button>
-      <button
-        type="button"
-        :class="
-          cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
-            activeTab === 'variables'
-              ? 'bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
-          )
-        "
-        @click="go('variables')"
-      >
-        <SlidersHorizontal class="h-3.5 w-3.5" />
-        Variables
-      </button>
-      <button
-        v-if="auth.isPlatformAdmin"
-        type="button"
-        :class="
-          cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all cursor-pointer',
-            activeTab === 'github-sync'
-              ? 'bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
-          )
-        "
-        @click="go('github-sync')"
-      >
-        <GitBranch class="h-3.5 w-3.5" />
-        GitHub Sync
-      </button>
-    </div>
-
-    <RouterView :key="route.name" />
+    <SectionTabs
+      aria-label="Secrets and variables sections"
+      :model-value="activeTab"
+      :tabs="tabs"
+      @update:model-value="go"
+    />
+    <RouterView />
   </div>
 </template>

@@ -13,6 +13,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import { useAppDialog } from '@/composables/useAppDialog'
 import { formatApiError } from '@/utils/error'
 import { copyText } from '@/utils/copyText'
@@ -20,6 +21,7 @@ import { copyText } from '@/utils/copyText'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const ui = useUiStore()
 const dialog = useAppDialog()
 const jobId = route.params.id as string
 
@@ -354,6 +356,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  ui.pageCrumb = []
   alive = false
   clearRefreshTimer()
   managedWs?.close()
@@ -396,7 +399,16 @@ async function loadJob() {
   // Job metadata and logs are fetched separately: debug-job logs are
   // platform-admin-only, so a logs 403 must not hide the job itself.
   try {
-    job.value = await jobsApi.get(jobId)
+    const loaded = await jobsApi.get(jobId)
+    job.value = loaded
+    // Topbar trail: Automation › <pipeline> › Job #<n>
+    ui.pageCrumb = [
+      loaded.pipeline_id && {
+        label: loaded.pipeline_name || loaded.pipeline_id,
+        to: `/pipelines/${loaded.pipeline_id}`,
+      },
+      loaded.run_number ? `Job #${loaded.run_number}` : `Job ${jobId}`,
+    ].filter((seg): seg is string | { label: string; to: string } => Boolean(seg))
   } catch (e) { console.error(e) }
   try {
     logs.value = await jobsApi.logs(jobId, { tail: LOG_TAIL })

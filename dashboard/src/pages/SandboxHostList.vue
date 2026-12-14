@@ -583,7 +583,11 @@ const unconfiguredHosts = computed(() => hosts.value.filter((h) => h.desired_ver
 const offlineHosts = computed(() => hosts.value.filter((h) => !h.live))
 
 const setupSteps = computed<{ key: StepKey; short: string; title: string; done: boolean; meta: string; pending: string }[]>(() => {
-  const step1Done = configuredProfileCount.value > 0
+  // "Configured" means the isolation levels were actually decided: at least
+  // one tier envelope image AND the mandatory catalog. The ladder ships
+  // seeded, so profiles alone never mean done — without a tier image every
+  // sandboxed job fails closed.
+  const step1Done = configuredTierCount.value > 0 && configuredProfileCount.value > 0
   const step2Done = hosts.value.length > 0
   const step3Done = step2Done && driftHosts.value.length === 0 && unconfiguredHosts.value.length === 0
   const step4Done = step2Done && offlineHosts.value.length === 0
@@ -594,7 +598,7 @@ const setupSteps = computed<{ key: StepKey; short: string; title: string; done: 
       title: 'Choose tiers & job sizes',
       done: step1Done,
       meta: `${configuredTierCount.value} tiers · ${configuredProfileCount.value} job sizes`,
-      pending: 'Configure the catalog first',
+      pending: 'Set the tier envelope images',
     },
     {
       key: 'enroll',
@@ -1594,14 +1598,11 @@ async function rotateToken(host: SandboxHost) {
     <!-- ── Page head: identity + compact setup progress ── -->
     <div class="flex items-start justify-between gap-6 max-lg:flex-col">
       <div class="min-w-0">
-        <div class="flex items-center gap-2.5">
-          <h1 class="text-xl font-semibold tracking-tight">Sandbox hosts</h1>
+        <p class="type-meta max-w-2xl">
           <span
-            class="inline-flex items-center rounded-lg bg-info/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info dark:text-info"
+            class="mr-2 inline-flex items-center rounded-lg bg-info/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info dark:text-info align-[-2px]"
             title="Optional — Buz runs fully without it; host-mode jobs are unaffected"
           >Optional add-on</span>
-        </div>
-        <p class="type-meta mt-1 max-w-2xl">
           Buz runs fully without this — a plain Runner executes host-mode jobs exactly as before
           (shell, SSH, and step-level Docker all work). Set it up only when workloads need sandboxed
           isolation: <code class="mono-chip text-xs">container</code>
@@ -1655,9 +1656,9 @@ async function rotateToken(host: SandboxHost) {
         <button
           type="button"
           role="tab"
-          class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors"
+          class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors hover:bg-muted/40"
           :class="activeStep === s.key
-            ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border-soft)]'
+            ? 'text-foreground font-semibold'
             : 'text-muted-foreground hover:text-foreground'"
           :aria-selected="activeStep === s.key"
           :title="`Step ${i + 1} of ${setupSteps.length} — ${s.done ? 'done' : 'pending'}`"
@@ -1685,8 +1686,8 @@ async function rotateToken(host: SandboxHost) {
       <button
         type="button"
         role="tab"
-        class="ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors"
-        :class="activeStep === 'fleet' ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--border-soft)]' : 'text-foreground/80 hover:text-foreground'"
+        class="ml-auto flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-muted/40"
+        :class="activeStep === 'fleet' ? 'text-foreground' : 'text-foreground/80 hover:text-foreground'"
         :aria-selected="activeStep === 'fleet'"
         title="After setup — who may run what, and the second-ops approval queue"
         @click="activeStep = 'fleet'"
@@ -2263,17 +2264,17 @@ async function rotateToken(host: SandboxHost) {
     <div v-if="changes.length || historyRows.length" class="notice-warning p-4 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <h3 class="text-sm font-semibold tracking-tight">Grant approvals</h3>
-        <div class="inline-flex rounded-lg bg-muted p-0.5">
+        <div class="inline-flex items-center gap-3">
           <button
             type="button"
-            class="rounded-md px-3 py-1 text-xs font-medium"
-            :class="approvalsTab === 'pending' ? 'bg-muted text-foreground' : 'text-muted-foreground'"
+            class="border-b-2 pb-1 pt-0.5 text-xs font-medium transition-colors"
+            :class="approvalsTab === 'pending' ? 'border-foreground text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'"
             @click="approvalsTab = 'pending'"
           >Pending <span class="mono text-xs">{{ changes.length }}</span></button>
           <button
             type="button"
-            class="rounded-md px-3 py-1 text-xs font-medium"
-            :class="approvalsTab === 'history' ? 'bg-muted text-foreground' : 'text-muted-foreground'"
+            class="border-b-2 pb-1 pt-0.5 text-xs font-medium transition-colors"
+            :class="approvalsTab === 'history' ? 'border-foreground text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'"
             @click="switchHistory"
           >History <span class="mono text-xs">{{ historyTotal }}</span></button>
         </div>

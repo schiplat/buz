@@ -13,7 +13,6 @@ import {
   RotateCcw,
   ShieldCheck,
 } from '@lucide/vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useAppDialog } from '@/composables/useAppDialog'
@@ -467,11 +466,10 @@ async function setPolicy(value: boolean) {
 
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Single sign-on (OIDC)"
-      description="Connect any standard OIDC provider. End-to-end verified with Signet."
-    >
-      <template #actions>
+    <!-- The topbar title is the page name — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta max-w-2xl">Connect any standard OIDC provider. End-to-end verified with Signet.</p>
+      <div class="flex items-center gap-2">
         <a
           class="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
           :href="DOCS_URL"
@@ -481,8 +479,8 @@ async function setPolicy(value: boolean) {
           <BookOpen class="h-3.5 w-3.5" />
           Docs
         </a>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
 
     <div
       v-if="loading"
@@ -996,29 +994,29 @@ async function setPolicy(value: boolean) {
         <p v-if="eventsError" class="field-error mx-5 mt-4">{{ eventsError }}</p>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
               <tr class="border-b border-border/40">
-                <th class="w-40 px-5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
+                <th class="w-40 px-5 py-2.5 text-left font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
                   Time
                 </th>
-                <th class="w-44 px-5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
+                <th class="w-44 px-5 py-2.5 text-left font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
                   Event
                 </th>
-                <th class="px-5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
+                <th class="px-5 py-2.5 text-left font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
                   User
                 </th>
-                <th class="w-36 px-5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
+                <th class="w-36 px-5 py-2.5 text-left font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
                   IP
                 </th>
-                <th class="px-5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
+                <th class="px-5 py-2.5 text-left font-medium uppercase tracking-[0.04em] text-muted-foreground/80">
                   Detail
                 </th>
               </tr>
             </thead>
             <tbody v-if="eventsLoading && events.length === 0">
               <tr v-for="n in 3" :key="n" class="border-b border-border/40 last:border-0">
-                <td colspan="5" class="px-5 py-3">
+                <td colspan="5" class="">
                   <div class="h-4 w-full animate-pulse rounded bg-muted/40"></div>
                 </td>
               </tr>
@@ -1036,15 +1034,15 @@ async function setPolicy(value: boolean) {
                 :key="event.id"
                 class="border-b border-border/40 last:border-0 hover:bg-muted/40"
               >
-                <td class="whitespace-nowrap px-5 py-3 text-xs tabular-nums text-muted-foreground">
+                <td class="whitespace-nowrap tabular-nums text-muted-foreground">
                   {{ formatEventTime(event.created_at) }}
                 </td>
-                <td class="px-5 py-3">
+                <td class="">
                   <span :class="eventChip(event.action)">{{ eventLabel(event.action) }}</span>
                 </td>
-                <td class="px-5 py-3 text-xs">{{ eventUser(event) }}</td>
-                <td class="px-5 py-3 text-xs text-muted-foreground">{{ event.ip || '—' }}</td>
-                <td class="px-5 py-3 text-xs text-muted-foreground">
+                <td class="">{{ eventUser(event) }}</td>
+                <td class="text-muted-foreground">{{ event.ip || '—' }}</td>
+                <td class="text-muted-foreground">
                   <span class="block max-w-[28rem] truncate">
                     {{ eventDetail(event) }}
                   </span>

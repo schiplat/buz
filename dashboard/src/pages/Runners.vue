@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type ComputedRef } from 'vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
-import { Plus, X, Copy, Check, Monitor, Server, Snowflake, Trash2, ScrollText, RotateCcw, KeyRound, ChevronRight, RefreshCw, LoaderCircle, AlertTriangle } from '@lucide/vue'
+import { Plus, X, Copy, Check, Clock, Monitor, Server, Snowflake, Trash2, ScrollText, RotateCcw, KeyRound, ChevronRight, RefreshCw, LoaderCircle, AlertTriangle } from '@lucide/vue'
 import { runnersApi, type Runner, type RunnerExecutionMode } from '@/api/runners'
+import { adminSettingsApi, type PlatformSetting } from '@/api/adminSettings'
 import { teamsApi, type Team } from '@/api/teams'
 import { formatLocalDateTime } from '@/utils/time'
+import { useAuthStore } from '@/stores/auth'
 import { clockSkewInfo, clockToneClass } from '@/utils/runnerClock'
 import { copyText } from '@/utils/copyText'
 import { useClientSort } from '@/composables/useClientSort'
@@ -17,6 +18,7 @@ import { useAppDialog } from '@/composables/useAppDialog'
 const dialog = useAppDialog()
 const runners = ref<Runner[]>([])
 const teams = ref<Team[]>([])
+const auth = useAuthStore()
 const loading = ref(true)
 const searchQuery = ref('')
 const filterStatus = ref('')
@@ -229,7 +231,93 @@ function formatCapabilityTime(value?: string | null) {
 
 onUnmounted(() => { stopReprobePolling() })
 
+/** ── Runner sessions settings (platform admin) ──
+ *  Three platform_settings keys, edited inline: the runner session token
+ *  lifetime, the offline threshold, and the standalone auto-approve list.
+ *  The backend re-reads all three per use, so a save applies without a
+ *  restart. File values (manager.toml) remain the fallback defaults. */
+const RUNNER_SETTING_KEYS = [
+  'runner_register_token_ttl_hours',
+  'heartbeat_timeout_seconds',
+  'standalone_auto_approve',
+] as const
+
+const showRunnerSessions = ref(false)
+const runnerSettings = ref<Record<string, string>>({})
+const runnerSettingDefaults = ref<Record<string, string>>({})
+const runnerSettingsOverridden = ref<Record<string, boolean>>({})
+const savingRunnerSettings = ref(false)
+const runnerSettingsError = ref('')
+
+const isRunnerSessionsDirty = computed(() =>
+  RUNNER_SETTING_KEYS.some((key) => (runnerSettings.value[key] ?? '') !== (runnerSettingDefaults.value[key] ?? '')),
+)
+
+const runnerSessionsOverridden = computed(() =>
+  RUNNER_SETTING_KEYS.some((key) => runnerSettingsOverridden.value[key] === true),
+)
+
+/** One-line collapsed summary, e.g. "24h token · 90s heartbeat · 1 auto-approved". */
+const runnerSessionsSummary = computed(() => {
+  const hours = runnerSettings.value['runner_register_token_ttl_hours'] || '?'
+  const secs = runnerSettings.value['heartbeat_timeout_seconds'] || '?'
+  const names = (runnerSettings.value['standalone_auto_approve'] || '')
+    .split(',')
+    .map((n: string) => n.trim())
+    .filter(Boolean).length
+  return `${hours}h token · ${secs}s heartbeat · ${names} auto-approved`
+})
+
+async function loadRunnerSessions() {
+  if (!auth.isPlatformAdmin) return
+  try {
+    const { items } = await adminSettingsApi.list()
+    const picked = items.filter((i: PlatformSetting) => (RUNNER_SETTING_KEYS as readonly string[]).includes(i.key))
+    runnerSettings.value = Object.fromEntries(picked.map((i) => [i.key, i.value]))
+    runnerSettingDefaults.value = Object.fromEntries(picked.map((i) => [i.key, i.default]))
+    runnerSettingsOverridden.value = Object.fromEntries(picked.map((i) => [i.key, i.overridden]))
+  } catch (e) {
+    console.error(e)
+  }
+}
+
+async function saveRunnerSessions() {
+  if (savingRunnerSettings.value || !isRunnerSessionsDirty.value) return
+  savingRunnerSettings.value = true
+  runnerSettingsError.value = ''
+  try {
+    await Promise.all(
+      RUNNER_SETTING_KEYS.filter(
+        (key) => (runnerSettings.value[key] ?? '') !== (runnerSettingDefaults.value[key] ?? ''),
+      ).map((key) => adminSettingsApi.update(key, runnerSettings.value[key] ?? '')),
+    )
+    await loadRunnerSessions()
+  } catch (e) {
+    runnerSettingsError.value = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
+      || (e as Error)?.message
+      || 'Failed to save the runner session settings'
+    showRunnerSessions.value = true
+  } finally {
+    savingRunnerSettings.value = false
+  }
+}
+
+async function resetRunnerSessions() {
+  if (savingRunnerSettings.value) return
+  savingRunnerSettings.value = true
+  runnerSettingsError.value = ''
+  try {
+    await Promise.all(RUNNER_SETTING_KEYS.map((key) => adminSettingsApi.reset(key)))
+    await loadRunnerSessions()
+  } catch (e) {
+    runnerSettingsError.value = 'Failed to reset the runner session settings'
+  } finally {
+    savingRunnerSettings.value = false
+  }
+}
+
 onMounted(async () => {
+  void loadRunnerSessions()
   await Promise.all([loadRunners(), loadTeams()])
 })
 
@@ -661,11 +749,88 @@ const eventBadge = (t: string) => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Runners" description="Registered runners and their current status.">
-      <template #actions>
-        <UiButton size="sm" @click="openCreate"><Plus class="h-4 w-4" /> New Runner</UiButton>
-      </template>
-    </PageHeader>
+    <!-- The section tab above is the title — no repeated h1 here. -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="type-meta">Registered runners and their current status.</p>
+      <UiButton size="sm" @click="openCreate"><Plus class="h-4 w-4" /> New Runner</UiButton>
+    </div>
+
+    <!-- ── Runner sessions: web-editable lifecycle knobs (platform admin) ── -->
+    <div v-if="auth.isPlatformAdmin" class="surface-card overflow-hidden">
+      <!-- Collapsed by default: one header row with the live summary. -->
+      <button
+        type="button"
+        class="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+        :aria-expanded="showRunnerSessions"
+        @click="showRunnerSessions = !showRunnerSessions"
+      >
+        <span class="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-lg bg-muted/40 text-muted-foreground">
+          <Clock class="h-4 w-4" />
+        </span>
+        <h2 class="type-heading">Runner sessions</h2>
+        <span class="mono-chip text-xs">{{ runnerSessionsSummary }}</span>
+        <span
+          v-if="runnerSessionsOverridden"
+          class="inline-flex items-center rounded-lg bg-info/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-info dark:text-info"
+          title="At least one value is a web override — the manager.toml default no longer applies"
+        >Overridden</span>
+        <ChevronRight
+          class="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform"
+          :class="showRunnerSessions && 'rotate-90'"
+        />
+      </button>
+      <div v-show="showRunnerSessions" class="border-t border-border/40 px-4 pb-4 pt-3">
+        <p class="type-heading-desc">
+          Applies to runners enrolled here. Changing the token lifetime affects registrations
+          afterwards — connected runners re-auth at the next 401 and keep working.
+        </p>
+        <div class="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div class="min-w-0">
+            <label class="type-field-label" for="runner-token-ttl">Runner token lifetime (hours)</label>
+            <input
+              id="runner-token-ttl"
+              v-model="runnerSettings['runner_register_token_ttl_hours']"
+              type="number"
+              min="1"
+              max="720"
+              class="field-input mt-2 w-36"
+            />
+            <p class="type-meta mt-1">1–720. Runners exchange their credential automatically at expiry — this sets the re-auth cadence, not uptime.</p>
+          </div>
+          <div class="min-w-0">
+            <label class="type-field-label" for="runner-heartbeat-timeout">Offline threshold (seconds)</label>
+            <input
+              id="runner-heartbeat-timeout"
+              v-model="runnerSettings['heartbeat_timeout_seconds']"
+              type="number"
+              min="30"
+              max="86400"
+              class="field-input mt-2 w-36"
+            />
+            <p class="type-meta mt-1">30–86400 (beats arrive every 30s). The sweep also fails a dead runner's running jobs as orphaned — a high value delays that, it never disables it.</p>
+          </div>
+          <div class="min-w-0 sm:col-span-2">
+            <label class="type-field-label" for="runner-auto-approve">Standalone auto-approve</label>
+            <input
+              id="runner-auto-approve"
+              v-model="runnerSettings['standalone_auto_approve']"
+              type="text"
+              placeholder="standalone-runner, lab-runner-01"
+              class="field-input mt-2"
+            />
+            <p class="type-meta mt-1">Comma-separated runner names, read only in the standalone demo mode (docker quick-start). Newly added names get their runner rows immediately; removing a name never deletes an existing runner.</p>
+          </div>
+        </div>
+        <p v-if="runnerSettingsError" class="notice-danger mt-3 px-3 py-2 text-xs text-destructive dark:text-destructive">
+          {{ runnerSettingsError }}
+        </p>
+        <div class="mt-4 flex items-center gap-2 border-t border-border/40 pt-3">
+          <UiButton size="sm" :loading="savingRunnerSettings" :disabled="!isRunnerSessionsDirty" @click="saveRunnerSessions">Save</UiButton>
+          <UiButton size="sm" variant="ghost" :loading="savingRunnerSettings" :disabled="!isRunnerSessionsDirty" @click="resetRunnerSessions">Reset to manager.toml defaults</UiButton>
+          <span class="ml-auto text-[11px] text-muted-foreground">Web overrides beat the manager.toml defaults · hot-effective</span>
+        </div>
+      </div>
+    </div>
 
     <div v-if="runners.some((runner) => !runner.team_id)" role="note" class="notice-warning px-4 py-3 text-xs">
       <span class="font-semibold text-warning">Shared Runner trust boundary.</span>
@@ -700,53 +865,53 @@ const eventBadge = (t: string) => {
           </span>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-border/40 bg-muted/40">
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('name')">
+              <tr>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('name')">
                     Name
-                    <span class="font-mono text-xs">{{ sortIndicator('name') }}</span>
+                    <span class="font-mono">{{ sortIndicator('name') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Team</th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('hostname')">
+                <th class="">Team</th>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('hostname')">
                     Hostname
-                    <span class="font-mono text-xs">{{ sortIndicator('hostname') }}</span>
+                    <span class="font-mono">{{ sortIndicator('hostname') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">IP</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Labels</th>
-                <th class="text-left px-5 py-2.5 text-[11px] uppercase text-muted-foreground">Slots</th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('status')">
+                <th class="">IP</th>
+                <th class="">Labels</th>
+                <th class="">Slots</th>
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('status')">
                     Status
-                    <span class="font-mono text-xs">{{ sortIndicator('status') }}</span>
+                    <span class="font-mono">{{ sortIndicator('status') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('version')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('version')">
                     Version
-                    <span class="font-mono text-xs">{{ sortIndicator('version') }}</span>
+                    <span class="font-mono">{{ sortIndicator('version') }}</span>
                   </button>
                 </th>
-                <th class="text-left px-5 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 text-[11px] uppercase text-muted-foreground hover:text-foreground transition-colors" @click="toggleSort('last_seen')">
+                <th class="">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-foreground transition-colors" @click="toggleSort('last_seen')">
                     Last Seen
-                    <span class="font-mono text-xs">{{ sortIndicator('last_seen') }}</span>
+                    <span class="font-mono">{{ sortIndicator('last_seen') }}</span>
                   </button>
                 </th>
-                <th class="text-right px-5 py-2.5 w-20" />
+                <th class="text-right w-20" />
               </tr>
             </thead>
             <tbody class="divide-y divide-border/20">
               <tr v-for="r in pagedRunners" :key="r.id" class="hover:bg-muted/40 transition-colors">
-                <td class="px-5 py-3 whitespace-nowrap">
+                <td class="whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5 max-w-full">
                     <button
                       type="button"
-                      class="font-mono text-xs font-medium leading-snug text-primary hover:underline truncate max-w-full"
+                      class="font-mono font-medium leading-snug text-primary hover:underline truncate max-w-full"
                       :title="`Open ${r.name}`"
                       @click="openDetail(r)"
                     >{{ r.name }}</button>
@@ -759,23 +924,23 @@ const eventBadge = (t: string) => {
                       <Check v-if="copiedNameId === r.id" class="h-3 w-3 text-success" />
                       <Copy v-else class="h-3 w-3" />
                     </button>
-                    <span v-if="r.is_frozen" class="text-xs text-info font-normal">(frozen)</span>
+                    <span v-if="r.is_frozen" class="text-info font-normal">(frozen)</span>
                   </div>
                 </td>
-                <td class="px-5 py-3 text-xs">
+                <td class="">
                   <span v-if="r.team_id" class="text-foreground">{{ teams.find((team) => team.id === r.team_id)?.name || 'Bound team' }}</span>
                   <span v-else class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning dark:text-warning">Shared</span>
                 </td>
-                <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ r.system_info?.hostname || '—' }}</td>
-                <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ r.system_info?.ip_addresses?.[0] || '—' }}</td>
-                <td class="px-5 py-3"><span v-for="l in r.labels" :key="l" class="mono-chip mr-1">{{ l }}</span></td>
-                <td class="px-5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                <td class="font-mono text-muted-foreground">{{ r.system_info?.hostname || '—' }}</td>
+                <td class="font-mono text-muted-foreground">{{ r.system_info?.ip_addresses?.[0] || '—' }}</td>
+                <td class=""><span v-for="l in r.labels" :key="l" class="mono-chip mr-1">{{ l }}</span></td>
+                <td class="font-mono tabular-nums text-muted-foreground">
                   {{ r.running_jobs ?? 0 }}/{{ r.max_concurrent_jobs ?? 1 }}
                 </td>
-                <td class="px-5 py-3"><StatusBadge :status="r.status" /></td>
-                <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ r.version || '—' }}</td>
-                <td class="px-5 py-3 text-xs text-muted-foreground">{{ r.last_seen || '—' }}</td>
-                <td class="px-5 py-3 text-right">
+                <td class=""><StatusBadge :status="r.status" /></td>
+                <td class="font-mono text-muted-foreground">{{ r.version || '—' }}</td>
+                <td class="text-muted-foreground">{{ r.last_seen || '—' }}</td>
+                <td class="text-right">
                   <div class="flex items-center justify-end gap-1">
                     <UiButton variant="ghost" size="sm" @click="handleToggleFreeze(r)" :title="r.is_frozen ? 'Unfreeze' : 'Freeze'">
                       <Snowflake class="h-3.5 w-3.5" :class="r.is_frozen ? 'text-info' : 'text-muted-foreground'" />
@@ -828,25 +993,25 @@ const eventBadge = (t: string) => {
           <!-- Body -->
           <div class="px-6 py-5 space-y-5" v-if="activeRunner">
             <!-- Tabs: rendered even before the first heartbeat so Policy stays reachable -->
-            <div class="flex rounded-xl bg-muted p-1">
+            <div class="flex gap-4 border-b border-border/40">
               <button
-                class="flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors"
-                :class="detailTab === 'overview' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                class="-mb-px flex-1 border-b-2 border-transparent pb-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                :class="detailTab === 'overview' ? 'border-foreground text-foreground font-semibold' : ''"
                 @click="detailTab = 'overview'"
               >Overview</button>
               <button
-                class="flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors"
-                :class="detailTab === 'policy' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                class="-mb-px flex-1 border-b-2 border-transparent pb-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                :class="detailTab === 'policy' ? 'border-foreground text-foreground font-semibold' : ''"
                 @click="detailTab = 'policy'"
               >Policy<span v-if="policyDirty()" class="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-warning" title="Unsaved policy changes"></span></button>
               <button
-                class="flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors"
-                :class="detailTab === 'network' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                class="-mb-px flex-1 border-b-2 border-transparent pb-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                :class="detailTab === 'network' ? 'border-foreground text-foreground font-semibold' : ''"
                 @click="detailTab = 'network'"
               >Network</button>
               <button
-                class="flex-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors"
-                :class="detailTab === 'logs' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                class="-mb-px flex-1 border-b-2 border-transparent pb-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                :class="detailTab === 'logs' ? 'border-foreground text-foreground font-semibold' : ''"
                 @click="detailTab = 'logs'"
               >Log</button>
             </div>

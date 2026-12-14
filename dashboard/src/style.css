@@ -251,11 +251,11 @@
   }
 
   & th {
-    @apply px-3.5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground;
+    @apply px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground/80;
   }
 
   & td {
-    @apply px-3.5 py-3 align-middle text-sm;
+    @apply px-5 py-3 align-middle text-sm;
   }
 
   & tbody tr {
@@ -273,19 +273,6 @@
     @apply rounded-l-xl;
   }
   & tbody tr.clickable td:last-child {
-    @apply rounded-r-xl;
-  }
-}
-
-@utility clickable {
-  .data-table tbody &tr {
-    @apply cursor-pointer hover:bg-muted/40;
-  }
-
-  .data-table tbody &tr td:first-child {
-    @apply rounded-l-xl;
-  }
-  .data-table tbody &tr td:last-child {
     @apply rounded-r-xl;
   }
 }
