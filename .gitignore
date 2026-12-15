@@ -49,3 +49,4 @@ logs/
 signing-key*.json
 *-signing-key.json
 *.ed25519
+原型/
