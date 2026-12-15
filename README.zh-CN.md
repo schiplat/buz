@@ -25,6 +25,11 @@ AI agent 编写自动化的安全落点。详见[与 Drone、GitHub Actions、Je
 - **每个角色一个二进制。** `buz-manager`（控制平面）、`buz-runner`
   （执行代理）、`buz-sandboxd`（可选的主机监督器）。静态 Rust 二进制，
   无运行时依赖，无 agent 框架。
+- **默认 SQLite，需要时上 PostgreSQL。** 开箱零配置——单文件随二进制。
+  官方发布的二进制与镜像仅含 SQLite；生产使用 PostgreSQL 14+ 需以
+  `postgres` feature 构建二进制，`[database] url` 指向数据库，并用
+  `buz-manager migrate-sqlite-to-pg` 原地迁移——同一套 schema，CI 在两个
+  后端跑全量测试矩阵。详见[存储与集群模式](https://buz.docs.sconts.com/docs/03-operations/storage-cluster/)。
 - **管道即 YAML。** 触发器（manual / webhook / cron）、带审批门的环境、
   并发队列、重试、每步超时——全部声明式，不需要在 UI 里配置。
 - **步骤支持 shell、SSH、Docker 或插件。** `uses:` 引用在管道保存时
@@ -163,6 +168,15 @@ scripts/test.sh all            # CI 等效：fmt + clippy + cargo test --all + d
 `all` 与 [.github/workflows/ci.yml](.github/workflows/ci.yml) 完全一致——
 推送前请先运行。其余用法只是开发捷径。
 
+两个存储后端在每次 push 时都保持验证：CI 的 Postgres job 运行语句编译
+门禁、schema parity、SQLite → Postgres 迁移，以及全量双后端 fixture
+矩阵。本地对任意可达的 Postgres 14+ 运行同一验证：
+
+```bash
+BUZ_TEST_DB=pg BUZ_TEST_PG_URL=postgres://user:pass@localhost:5432/buz_test \
+  cargo test -p manager --features postgres
+```
+
 ### 仓库结构
 
 ```text
@@ -186,7 +200,7 @@ buz/
 
 | 层 | 技术 |
 |----|------------|
-| 后端 | Rust、axum、tokio、sqlx、SQLite、russh |
+| 后端 | Rust、axum、tokio、sqlx、SQLite（默认）· PostgreSQL（可选）、russh |
 | 前端 | Vue 3、TypeScript、TailwindCSS、shadcn/ui、Xterm.js |
 | 文档 | Hugo + Hextra 主题 |
 
@@ -210,9 +224,9 @@ buz/
 [buz-plugins](https://github.com/schiplat/buz-plugins/security/advisories/new)
 私下报告。
 
-完整政策——信任模型、已知限制（无限流、JWT secret 即根密钥、Runner 租户
-边界、执行档位的诚实说明等）、依赖通告策略，以及受支持的密钥轮换流程
-（`buz-manager rotate-jwt-key`）——见
+完整政策——信任模型、已知限制（无限流、一钥两用（同时充当 JWT 签名密钥
+与密文加密根密钥）、Runner 租户边界、执行档位的诚实说明等）、依赖通告
+策略，以及受支持的密钥轮换流程（`buz-manager rotate-jwt-key`）——见
 [SECURITY.md](SECURITY.md)。
 
 评估者在对外暴露任何东西之前应该知道的两点：

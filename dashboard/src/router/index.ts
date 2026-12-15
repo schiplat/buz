@@ -4,6 +4,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import { isNavDebugEnabled, navLog } from '@/utils/navigation'
 import { pageTitle } from '@/utils/documentTitle'
 
@@ -230,6 +231,15 @@ router.afterEach((to, from, failure) => {
     navLog('afterEach failure', { to: to.fullPath, failure })
   } else {
     navLog('afterEach ok', { from: from.fullPath, to: to.fullPath })
+  }
+
+  // Detail pages own their entity trail (ui.pageCrumb, rendered by the page's
+  // PageHeader); leaving the page resets it so a stale trail never bleeds into
+  // the next page (pages re-set it after loading). In-page navigation — tab
+  // params (/pipelines/:id/:tab) and query state (?step=) — must KEEP the
+  // trail, so the reset keys on the route name like the old topbar watch did.
+  if (to.name !== from.name) {
+    useUiStore().pageCrumb = []
   }
 
   // Per-route tab title: `{page} · Buz` (falls back to `Buz`).

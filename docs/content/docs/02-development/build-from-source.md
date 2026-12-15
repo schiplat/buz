@@ -25,6 +25,23 @@ cd dashboard && npm ci && npm run build && cd ..
 make build          # = build-dashboard + build-backend
 ```
 
+## PostgreSQL builds
+
+Official release binaries and images are **SQLite-only**. To serve
+PostgreSQL 14+, build the Manager with the `postgres` cargo feature — the
+startup gate fails closed on a `postgres://` url without it:
+
+```bash
+cargo build --release -p manager --features postgres
+```
+
+Then set `[database] url = "postgres://…"` in `manager.toml` — the full
+switch and migration procedure is in
+[Storage & cluster mode](/docs/03-operations/storage-cluster/). The feature
+is verified in CI (statement compile gate, schema parity, the SQLite →
+Postgres migration, and the dual-backend fixture matrix), so the same
+command set from [Tests](#tests) covers it.
+
 ## Run locally
 
 ```bash

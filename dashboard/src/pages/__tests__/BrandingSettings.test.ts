@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createApp, nextTick, type App } from 'vue'
 import BrandingSettings from '@/pages/BrandingSettings.vue'
+import { installShell } from '@/__tests__/shell'
 import { brandingApi, type BrandingInfo } from '@/api/branding'
 
 vi.mock('@/api/branding', async (importOriginal) => {
@@ -52,7 +53,7 @@ async function mountPage() {
   host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp(BrandingSettings)
-  app.use(pinia)
+  installShell(app)
   app.mount(host)
   await nextTick()
   await new Promise((resolve) => setTimeout(resolve, 0))

@@ -52,6 +52,7 @@ pub mod plugin_sources;
 pub mod runners;
 pub mod sandboxd_config;
 pub mod scheduler;
+pub mod search;
 pub mod secrets;
 pub mod sql;
 pub mod sso;

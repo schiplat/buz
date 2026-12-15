@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import Secrets from '@/pages/Secrets.vue'
+import { installShell } from '@/__tests__/shell'
 import { secretsApi, type Secret, type SecretKind } from '@/api/secrets'
 import { teamsApi } from '@/api/teams'
 
@@ -91,6 +92,7 @@ async function mountPage(rows: Secret[] = []) {
   const el = document.createElement('div')
   document.body.appendChild(el)
   app = createApp(Secrets)
+  installShell(app)
   app.mount(el)
   await flush()
 }

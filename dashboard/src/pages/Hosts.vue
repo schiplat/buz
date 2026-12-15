@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { Plus, Pencil, Trash2, Server, Loader2, Copy, Check } from '@lucide/vue'
 import { hostsApi, type Host } from '@/api/hosts'
@@ -251,17 +252,15 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">SSH targets for pipeline steps. Reference by name or labels (uses: ssh + host / host_labels). Auth: SSH Key / Password / Agent — verify with Test connection.</p>
-      <div class="flex items-center gap-2">
+    <PageHeader description="SSH targets for pipeline steps. Reference by name or labels (uses: ssh + host / host_labels). Auth: SSH Key / Password / Agent — verify with Test connection.">
+      <template #actions>
         <UiButton
           v-if="auth.isPlatformAdmin || manageableTeams.length > 0"
           size="sm"
           @click="openCreate"
         ><Plus class="h-4 w-4" /> Add Host</UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- Table -->
     <div v-if="loading" class="text-center py-12 text-muted-foreground text-sm">Loading…</div>

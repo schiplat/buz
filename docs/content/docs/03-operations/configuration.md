@@ -18,10 +18,12 @@ port = 8080
 # tls_key  = "certs/key.pem"
 
 [database]
-path = "./data/buz.db"
-# Explicit target; wins over `path`. `sqlite:` works in the default build,
-# `postgres://…` requires the `postgres` cargo feature.
+# Recommended form: explicit connection target (both backends).
+url = "sqlite:./data/buz.db"
+# `postgres://…` (PostgreSQL 14+) requires the `postgres` cargo feature —
+# official release binaries are SQLite-only.
 # url = "postgres://buz:secret@db.internal:5432/buz"
+# Legacy alias, honored when `url` is absent: path = "./data/buz.db"
 max_connections = 8
 
 [cluster]
@@ -107,7 +109,8 @@ level = "info"                 # error | warn | info | debug | trace
 | `server` | `host` / `port` | Listen address |
 | (top level) | `marketplace_url` | Public plugin-marketplace URL shown in the Dashboard's YAML editor. Default: the public marketplace; override for internal mirrors / air-gapped deployments. Env: `BUZ_MARKETPLACE_URL` |
 | `server` | `tls_cert` + `tls_key` | Optional HTTPS (both required). See [TLS](/docs/03-operations/tls/) |
-| `database` | `path` | SQLite file |
+| `database` | `url` | **Recommended.** Explicit connection target. `sqlite:<path>` works in the default build; `postgres://…` (PostgreSQL 14+) requires a binary built with `--features postgres` — **official release binaries are SQLite-only**. In-place migration: `buz-manager migrate-sqlite-to-pg`. See [Storage & cluster mode](/docs/03-operations/storage-cluster/) |
+| `database` | `path` | Legacy alias — a plain SQLite file path, honored when `url` is absent |
 | `auth` | `jwt_secret` | Signs JWTs + encrypts secrets/hosts. **Required** (≥ 32 chars). Empty / `CHANGE_ME` / `changeme` / `demo-only` placeholders are **refused at startup** unless `BUZ_ALLOW_INSECURE_JWT=1` (local only) |
 | `auth` | `jwt_ttl_hours` | UI/API JWT lifetime (default when no DB override; **Settings → SSO → Access policy** stores `session_ttl_hours` in the database and wins) |
 | `auth` | `runner_register_token_ttl_hours` | Runner JWT lifetime after register (1–87600) — default when no DB override; **Runners page → Runner sessions** stores `runner_register_token_ttl_hours` (web-editable, hot) |

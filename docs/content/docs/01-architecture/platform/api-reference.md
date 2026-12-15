@@ -768,6 +768,16 @@ The export endpoint takes the same filters without paging and answers `text/csv`
 
 **Tiered visibility**: super admins see every record; regular platform admins only see records where they are the actor (`actor_user_id` matches their own id).
 
+## Global search
+
+| Method | Path | Auth |
+|--------|------|------|
+| GET | `/api/v1/search` | JWT — team-scoped like the lists it mirrors |
+
+Query: `q` (minimum 2 characters; shorter answers 422), optional `types` (comma-separated subset of `pipeline,job,environment,runner,host,audit`; default: every type the caller may access).
+
+A shortcut, never a disclosure channel: each type reuses the authorization of its list endpoint (pipelines/jobs team-scoped; runners/hosts/audit platform-admin only), types the caller cannot access are absent from the response, and only names/IDs are matched — never job log contents or secret values. Response `data`: `{ searched: [...types actually searched...], results: [{ type, id, label, sub }] }`, at most 5 hits per type.
+
 ## API Tokens
 
 Long-lived bearer credentials for scripts and tooling (`Authorization: Bearer <token>`), created by platform admins. Only the SHA-256 hash is stored; the plaintext is returned exactly once at creation.

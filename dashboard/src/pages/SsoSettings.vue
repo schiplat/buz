@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import {
   AlertTriangle,
   BookOpen,
@@ -466,10 +467,8 @@ async function setPolicy(value: boolean) {
 
 <template>
   <div class="space-y-6">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">Connect any standard OIDC provider. End-to-end verified with Signet.</p>
-      <div class="flex items-center gap-2">
+    <PageHeader description="Connect any standard OIDC provider. End-to-end verified with Signet.">
+      <template #actions>
         <a
           class="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
           :href="DOCS_URL"
@@ -479,8 +478,8 @@ async function setPolicy(value: boolean) {
           <BookOpen class="h-3.5 w-3.5" />
           Docs
         </a>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div
       v-if="loading"

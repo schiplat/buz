@@ -322,7 +322,14 @@ host = "0.0.0.0"
 port = 8080
 
 [database]
-path = "./data/buz.db"
+# Recommended form: explicit connection target. SQLite needs no extra build.
+url = "sqlite:./data/buz.db"
+# PostgreSQL instead (shared deployments): build the Manager with
+# `--features postgres` (official binaries are SQLite-only), then set
+#   url = "postgres://user:pass@db.internal:5432/buz"
+# In-place migration: `buz-manager migrate-sqlite-to-pg`.
+# Legacy alias, honored when `url` is absent: path = "./data/buz.db"
+# See [Storage & cluster mode](/docs/03-operations/storage-cluster/).
 
 [auth]
 # Prefer env: export BUZ_JWT_SECRET="$(openssl rand -hex 32)"

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import SandboxHostList from '@/pages/SandboxHostList.vue'
+import { installShell } from '@/__tests__/shell'
 import { sandboxHostsApi, type ResourceGrant, type SandboxHost } from '@/api/sandboxHosts'
 import { teamsApi, type Team } from '@/api/teams'
 
@@ -120,6 +121,7 @@ async function mountPage(opts: { grants: ResourceGrant[]; defaults?: unknown; ho
   root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(SandboxHostList)
+  installShell(app)
   app.mount(root)
   await flush()
   return root

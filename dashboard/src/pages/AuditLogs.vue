@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ScrollText, X, Download } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { auditApi, type AuditLogItem } from '@/api/audit'
 import { formatAuditJson, toSqliteDateBound } from '@/utils/auditDisplay'
 import { useAuthStore } from '@/stores/auth'
@@ -182,10 +183,12 @@ onMounted(load)
 
 <template>
   <div class="page-stack">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">auth.isSuperAdmin ? 'Super-admin view of all operation audit records. Sensitive fields are redacted.' : 'Platform-admin view of your own operation audit records. Sensitive fields are redacted.'</p>
-      <div class="flex items-center gap-2">
+    <PageHeader
+      :description="auth.isSuperAdmin
+        ? 'Super-admin view of all operation audit records. Sensitive fields are redacted.'
+        : 'Platform-admin view of your own operation audit records. Sensitive fields are redacted.'"
+    >
+      <template #actions>
         <UiButton
           variant="ghost"
           size="sm"
@@ -195,8 +198,8 @@ onMounted(load)
           <Download class="h-3.5 w-3.5" />
           {{ exporting ? 'Exporting…' : 'Export CSV' }}
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading && items.length === 0" class="surface-card p-8 text-center type-meta">
       Loading…

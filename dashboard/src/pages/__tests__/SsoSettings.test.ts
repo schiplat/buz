@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import SsoSettings from '@/pages/SsoSettings.vue'
+import { installShell } from '@/__tests__/shell'
 import { oidcSettingsApi, type OidcEvent, type OidcSettings } from '@/api/oidcSettings'
 import { oidcIdentitiesApi } from '@/api/oidcIdentities'
 import { sessionPolicyApi } from '@/api/sessionPolicy'
@@ -85,6 +86,7 @@ async function mountPage() {
   const root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(SsoSettings)
+  installShell(app)
   app.mount(root)
   await flush()
   await flush()

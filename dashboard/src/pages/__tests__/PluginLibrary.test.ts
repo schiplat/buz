@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import PluginLibrary from '@/pages/PluginLibrary.vue'
+import { installShell } from '@/__tests__/shell'
 
 const push = vi.fn()
 
@@ -16,6 +17,7 @@ async function mountShell() {
   const root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(PluginLibrary)
+  installShell(app)
   app.mount(root)
   await nextTick()
   return root

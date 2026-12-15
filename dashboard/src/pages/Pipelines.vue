@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import {
@@ -435,16 +436,14 @@ async function handleToggleActive(p: Pipeline) {
 
 <template>
   <div class="space-y-6">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">Create and manage your pipeline workflows.</p>
-      <div class="flex items-center gap-2">
+    <PageHeader description="Create and manage your pipeline workflows.">
+      <template #actions>
         <UiButton v-if="auth.isPlatformAdmin || auth.hasAnyTeamRole('developer')" size="sm" @click="openCreate">
           <Plus class="h-4 w-4" />
           New Pipeline
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- ── Jobs status summary bar (aggregate; click a status to filter) ── -->
     <div

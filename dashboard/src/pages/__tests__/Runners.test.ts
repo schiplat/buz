@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import Runners from '@/pages/Runners.vue'
+import { installShell } from '@/__tests__/shell'
 import { runnersApi, type Runner } from '@/api/runners'
 import { teamsApi } from '@/api/teams'
 
@@ -87,6 +88,7 @@ async function mountPage(rows: Runner[] = []) {
   const root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(Runners)
+  installShell(app)
   app.mount(root)
   await flush()
   return root

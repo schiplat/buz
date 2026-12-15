@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { Package, CloudDownload } from '@lucide/vue'
 import SectionTabs from '@/components/ui/SectionTabs.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,6 +21,9 @@ function go(key: string) {
 
 <template>
   <div class="flex flex-col gap-5">
+    <!-- The trail (section › active tab's page name) sits ABOVE the tabs —
+         the page header leads, the section tabs navigate under it. -->
+    <PageHeader />
     <SectionTabs
       aria-label="Plugin library sections"
       :model-value="activeTab"

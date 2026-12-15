@@ -159,7 +159,7 @@ onMounted(loadVars)
 
 <template>
   <div class="space-y-6">
-    <!-- Toolbar (no PageHeader — the tab bar above is the page header) -->
+    <!-- Toolbar (the trail above the tab bar is the page header) -->
     <div class="flex items-center gap-3 flex-wrap">
       <p class="type-meta min-w-0 basis-full sm:basis-auto sm:max-w-xl">
         Non-sensitive shared config as <code class="mono-chip text-xs">$NAME</code> in steps. Override via Environments or GitHub Sync. Do not store secrets here.

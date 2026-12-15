@@ -62,7 +62,7 @@ Runtime **projection** of pipeline definitions. For `source=yaml`, the file unde
 | trigger_type | TEXT | `manual`, `webhook`, or `cron` |
 | concurrency_group | TEXT | Prevents concurrent execution of same pipeline |
 | ~~owner_group~~ | — | **Removed** in the v8 migration; `team_id` is the only stored owner. API responses derive the slug on read; YAML `owner_group:` remains a deprecated input alias |
-| source | TEXT | Prefer `yaml` (file authority). Legacy `form` until migrated |
+| source | TEXT | `yaml` = current — the pipeline row holds the authoritative YAML, written by the online editor or CLI import (the file itself is never authoritative). `form` is legacy, rows until migrated |
 | yaml_path | TEXT | **Basename only** (e.g. `demo.yml`) when `source=yaml`; flat scan dir — no subdirectories |
 | is_active | INTEGER | Toggle sticks across scanner upserts (not forced back to `1`) |
 

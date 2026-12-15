@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import PluginPool from '@/pages/PluginPool.vue'
+import { installShell } from '@/__tests__/shell'
 import { pluginSourcesApi, type PoolEntry, type PoolEntryMeta } from '@/api/pluginSources'
 
 const { dialog } = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ async function mountPage() {
   const root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(PluginPool)
+  installShell(app)
   app.mount(root)
   await flush()
   return root

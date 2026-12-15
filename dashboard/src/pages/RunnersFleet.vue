@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { Monitor, Boxes } from '@lucide/vue'
 import SectionTabs from '@/components/ui/SectionTabs.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +25,9 @@ function go(tab: string) {
 
 <template>
   <div class="flex flex-col gap-5">
+    <!-- The trail (section › active tab's page name) sits ABOVE the tabs —
+         the page header leads, the section tabs navigate under it. -->
+    <PageHeader />
     <!-- Section navigation (shared component): the domain switch between the
          two sibling pages. The Sandbox hosts page keeps its own numbered
          setup tabs one level down — this bar never duplicates them. -->

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { jobsApi, type Job } from '@/api/jobs'
@@ -44,7 +45,7 @@ async function handleCancel(jobId: string) {
 <template>
   <div class="space-y-6">
     <!-- The topbar title is the page name — no repeated h1 here. -->
-    <p class="type-meta">Execution history for all pipeline runs.</p>
+    <PageHeader description="Execution history for all pipeline runs." />
 
     <div v-if="loading" class="surface-card p-8 text-center type-meta">Loading...</div>
 

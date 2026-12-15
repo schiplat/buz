@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import PluginSources from '@/pages/PluginSources.vue'
+import { installShell } from '@/__tests__/shell'
 import { pluginSourcesApi, type PluginSource } from '@/api/pluginSources'
 import { adminSettingsApi, type PlatformSetting } from '@/api/adminSettings'
 
@@ -47,6 +48,7 @@ async function mountPage() {
   const root = document.createElement('div')
   document.body.appendChild(root)
   app = createApp(PluginSources)
+  installShell(app)
   app.mount(root)
   await flush()
   return root

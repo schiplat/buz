@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type ComputedRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
@@ -19,6 +20,8 @@ const dialog = useAppDialog()
 const runners = ref<Runner[]>([])
 const teams = ref<Team[]>([])
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const loading = ref(true)
 const searchQuery = ref('')
 const filterStatus = ref('')
@@ -319,6 +322,14 @@ async function resetRunnerSessions() {
 onMounted(async () => {
   void loadRunnerSessions()
   await Promise.all([loadRunners(), loadTeams()])
+  // Deep link from global search (?runner=<name>): open the drawer once the
+  // list is loaded, then drop the query so a manual refresh stays a plain list.
+  const wanted = route.query.runner
+  if (typeof wanted === 'string' && wanted) {
+    const hit = runners.value.find((r) => r.name === wanted)
+    if (hit) openDetail(hit)
+    router.replace({ query: {} })
+  }
 })
 
 async function loadTeams() {
@@ -749,7 +760,8 @@ const eventBadge = (t: string) => {
 
 <template>
   <div class="space-y-6">
-    <!-- The section tab above is the title — no repeated h1 here. -->
+    <!-- The trail lives in the shell (above the tab bar); this row is just
+         the page's description + primary action. -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="type-meta">Registered runners and their current status.</p>
       <UiButton size="sm" @click="openCreate"><Plus class="h-4 w-4" /> New Runner</UiButton>

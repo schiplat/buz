@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { ChevronDown, KeyRound, LogOut, PanelLeft, User } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
-import { ChevronRight } from '@lucide/vue'
-import { sidebarSectionFor } from './navEntries'
+import { onMounted, onUnmounted, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TeamSwitcher from '@/components/layout/TeamSwitcher.vue'
 import NotificationBell from '@/components/layout/NotificationBell.vue'
+import GlobalSearch from '@/components/layout/GlobalSearch.vue'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -14,51 +12,6 @@ import { PASSWORD_POLICY_HINT, passwordPolicyError } from '@/utils/password'
 
 const ui = useUiStore()
 const auth = useAuthStore()
-const route = useRoute()
-
-const pageTitle = computed(() => {
-  const matched = route.matched[route.matched.length - 1]
-  return (matched?.meta?.title as string) || 'Buz'
-})
-
-/** Section breadcrumb: the sidebar section the page belongs to
- *  (Infrastructure / Automation / Access), from the nav structure — so it
- *  exists on every page and never drifts from the sidebar. Nested section
- *  children (runners-list, secrets, plugin-pool, …) resolve through their
- *  shell route; standalone pages (Overview) have no section and hide it. */
-const breadcrumb = computed(() => {
-  const name = String(route.name ?? '')
-  if (route.matched.length >= 2) {
-    // Section-shell child: the shell's name is the sidebar link name.
-    const shell = String(route.matched[route.matched.length - 2]?.name ?? '')
-    if (shell) return sidebarSectionFor(shell)
-  }
-  return sidebarSectionFor(name)
-})
-
-/** Full topbar trail: section › (entity layers from the detail page). When a
- *  detail page supplies an entity trail, it REPLACES the generic meta title —
- *  "Automation › demo-pipeline › Job #42" instead of "… › Job Detail". */
-type Crumb = { label: string; to?: string }
-
-function toCrumb(seg: string | Crumb): Crumb {
-  return typeof seg === 'string' ? { label: seg } : seg
-}
-
-const crumbSegments = computed(() => {
-  const section = breadcrumb.value
-  const trail = ui.pageCrumb
-  const raw: (string | Crumb)[] = trail.length
-    ? [section, ...trail]
-    : [section, pageTitle.value]
-  return raw.filter(Boolean).map(toCrumb)
-})
-
-// Detail pages own their entity trail; a route change resets it so a stale
-// trail never bleeds into the next page (pages re-set it after loading).
-watch(() => route.name, () => {
-  ui.pageCrumb = []
-})
 
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -160,7 +113,7 @@ onUnmounted(() => {
   <header
     class="shell-inset sticky top-0 z-10 flex h-14 items-center justify-between gap-4 bg-background backdrop-blur-md"
   >
-    <div class="flex min-w-0 items-center gap-3">
+    <div class="flex min-w-0 flex-1 items-center gap-3">
       <UiButton
         v-if="ui.isCollapsed"
         variant="ghost"
@@ -170,23 +123,9 @@ onUnmounted(() => {
       >
         <PanelLeft class="h-4 w-4" />
       </UiButton>
-      <div class="min-w-0">
-        <p class="flex items-center gap-1.5 truncate text-sm font-medium tracking-tight">
-          <template v-for="(seg, i) in crumbSegments" :key="i">
-            <ChevronRight v-if="i" class="h-3 w-3 flex-none text-muted-foreground/60" />
-            <RouterLink
-              v-if="seg.to"
-              :to="seg.to"
-              class="truncate text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
-            >{{ seg.label }}</RouterLink>
-            <span
-              v-else
-              class="truncate"
-              :class="i === crumbSegments.length - 1 ? 'text-foreground' : 'type-meta flex-none'"
-            >{{ seg.label }}</span>
-          </template>
-        </p>
-      </div>
+      <!-- The page name moved into each page's header trail (PageHeader);
+           the topbar's left side is the global search instead. -->
+      <GlobalSearch />
     </div>
 
     <div v-if="auth.isAuthenticated" class="flex items-center gap-2.5">

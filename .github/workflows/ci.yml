@@ -184,6 +184,17 @@ jobs:
       - name: SQLite → Postgres migration
         run: cargo test -p manager --features postgres --test sqlite_to_pg_migration_test -- --nocapture
 
+      # The dual-backend fixture matrix: every harness suite (mod common;
+      # TestApp::boot) boots against a throwaway Postgres schema. This is the
+      # step that gives recent features (tier protections, SSO unbind,
+      # branding, failure summary, runner sessions, global search, …) their
+      # per-push Postgres verification — the targeted steps above only cover
+      # the hand-written PG bodies and the schema, not feature behavior.
+      - name: Dual-backend fixture matrix (full manager suite)
+        run: cargo test -p manager --features postgres
+        env:
+          BUZ_TEST_DB: pg
+
       - name: Postgres concurrency gates
         run: cargo test -p manager --features postgres --test pg_concurrency_test -- --nocapture
 

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { KeyRound, SlidersHorizontal, GitBranch } from '@lucide/vue'
 import SectionTabs from '@/components/ui/SectionTabs.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -33,6 +34,9 @@ function go(key: string) {
 
 <template>
   <div class="flex flex-col gap-5">
+    <!-- The trail (section › active tab's page name) sits ABOVE the tabs —
+         the page header leads, the section tabs navigate under it. -->
+    <PageHeader />
     <SectionTabs
       aria-label="Secrets and variables sections"
       :model-value="activeTab"

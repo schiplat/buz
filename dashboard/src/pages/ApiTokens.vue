@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { KeyRound, Plus, Trash2, X, Copy, Check } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { apiTokensApi, type ApiToken } from '@/api/apiTokens'
@@ -86,13 +87,11 @@ onMounted(load)
 
 <template>
   <div class="space-y-6">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">Long-lived credentials for scripts and tooling. Tokens are operations-plane credentials: they cannot manage users, other tokens, passwords, or platform governance. Super admins can see all tokens.</p>
-      <div class="flex items-center gap-2">
+    <PageHeader description="Long-lived credentials for scripts and tooling. Tokens are operations-plane credentials: they cannot manage users, other tokens, passwords, or platform governance. Super admins can see all tokens.">
+      <template #actions>
         <UiButton size="sm" @click="openCreate"><Plus class="h-4 w-4" /> New Token</UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading" class="surface-card p-8 text-center type-meta">
       Loading…

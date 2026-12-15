@@ -29,6 +29,13 @@ Jenkins](https://buz.docs.sconts.com/docs/01-architecture/comparison/).
 - **One binary per role.** `buz-manager` (control plane), `buz-runner`
   (execution agent), `buz-sandboxd` (optional host supervisor). Static
   Rust binaries — no runtime dependencies, no agent frameworks.
+- **SQLite by default, PostgreSQL when you need it.** Zero config — a single
+  file next to the binary. Official release binaries and images are
+  SQLite-only; production deployments on PostgreSQL 14+ build with the
+  `postgres` feature, point `[database] url` at the database, and migrate in
+  place with `buz-manager migrate-sqlite-to-pg` — same schema, and both
+  backends run the full test matrix in CI. See
+  [Storage & cluster mode](https://buz.docs.sconts.com/docs/03-operations/storage-cluster/).
 - **Pipelines are YAML.** Triggers (manual / webhook / cron), environments
   with approval gates, concurrency queues, retries, and per-step timeouts —
   declared, not configured in a UI.
@@ -185,6 +192,16 @@ scripts/test.sh all            # CI-equivalent: fmt + clippy + cargo test --all 
 `all` mirrors [.github/workflows/ci.yml](.github/workflows/ci.yml) exactly —
 run it before pushing. Anything else is a development shortcut.
 
+Both storage backends stay verified on every push: the CI Postgres job runs
+the statement compile gate, schema parity, the SQLite → Postgres migration,
+and the full dual-backend fixture matrix. To run the Postgres leg locally
+against any reachable Postgres 14+:
+
+```bash
+BUZ_TEST_DB=pg BUZ_TEST_PG_URL=postgres://user:pass@localhost:5432/buz_test \
+  cargo test -p manager --features postgres
+```
+
 ### Repository layout
 
 ```text
@@ -208,7 +225,7 @@ buz/
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Rust, axum, tokio, sqlx, SQLite, russh |
+| Backend | Rust, axum, tokio, sqlx, SQLite (default) · PostgreSQL (optional), russh |
 | Frontend | Vue 3, TypeScript, TailwindCSS, shadcn/ui, Xterm.js |
 | Docs | Hugo + Hextra theme |
 
@@ -234,9 +251,10 @@ research is covered by a safe harbor. Suspected malicious **step templates**
 are reported the same way in
 [buz-plugins](https://github.com/schiplat/buz-plugins/security/advisories/new).
 
-The full policy — trust model, known limitations (no rate limiting, JWT
-secret as root key, runner tenancy boundary, execution-tier honesty, and
-more), the dependency-advisory policy, and the supported rotation procedure
+The full policy — trust model, known limitations (no rate limiting, one
+secret serving as both the JWT signing key and the secrets-encryption root,
+runner tenancy boundary, execution-tier honesty, and more), the
+dependency-advisory policy, and the supported rotation procedure
 (`buz-manager rotate-jwt-key`) — is documented in
 [SECURITY.md](SECURITY.md).
 

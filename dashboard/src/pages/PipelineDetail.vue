@@ -3,7 +3,8 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { ArrowLeft, Play, Loader2, Plus, Trash2, CheckCircle2, XCircle, Clock, Pencil, X, ChevronDown, ChevronRight, Copy, Check, Zap, Server, Sliders, List, RotateCw, Webhook, MoreHorizontal, Eye, CircleHelp, Bell, AlertTriangle, AlertCircle, Snowflake, FileCode2, Package, Terminal, Layers, Lock, Box } from '@lucide/vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { Play, Loader2, Plus, Trash2, CheckCircle2, XCircle, Clock, Pencil, X, ChevronDown, ChevronRight, Copy, Check, Zap, Server, Sliders, List, RotateCw, Webhook, MoreHorizontal, Eye, CircleHelp, Bell, AlertTriangle, AlertCircle, Snowflake, FileCode2, Package, Terminal, Layers, Lock, Box } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import {
   pipelinesApi,
@@ -1139,7 +1140,9 @@ async function loadData() {
       jobsApi.list(),
     ])
     pipeline.value = p
-    ui.pageCrumb = [p.name]
+    // Page trail entity layer: Automation › Pipelines(link) › <name> — the
+    // list-page link replaces the old back arrow as the way out.
+    ui.pageCrumb = [{ label: 'Pipelines', to: '/pipelines' }, p.name]
     const allJobs: any[] = Array.isArray(j) ? j : []
     jobs.value = allJobs.filter((job: any) => job.pipeline_id === pipelineId.value).map((job: any) => ({
       ...job,
@@ -1292,20 +1295,14 @@ async function handleTrigger() {
 
 <template>
   <div class="flex flex-col h-[calc(100vh-var(--header-h,3.5rem)-2rem)]">
-    <!-- Top bar -->
-    <div class="flex items-center justify-between shrink-0 mb-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <button
-          class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          @click="router.push('/pipelines')"
-        >
-          <ArrowLeft class="h-3.5 w-3.5" />
-        </button>
-        <div class="h-5 w-px bg-border/40 shrink-0" />
-        <h1 class="text-base font-semibold tracking-tight truncate">{{ pipeline?.name || 'Loading…' }}</h1>
+    <!-- Top bar: the trail (Automation › Pipelines › name) carries the
+         navigation back to the list; active-state rides the meta slot and
+         actions sit right. -->
+    <PageHeader class="mb-3 shrink-0">
+      <template #meta>
         <StatusBadge v-if="pipeline" :status="pipeline.is_active ? 'online' : 'offline'" />
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
+      </template>
+      <template #actions>
         <UiButton
           v-if="pipeline && auth.hasTeamRole(pipeline.team_id, 'developer')"
           variant="ghost"
@@ -1323,8 +1320,8 @@ async function handleTrigger() {
           <Play v-else class="h-4 w-4" />
           {{ triggering ? 'Running…' : 'Build Now' }}
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- Trigger Dialog -->
     <Teleport to="body">

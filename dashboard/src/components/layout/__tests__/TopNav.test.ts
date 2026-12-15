@@ -5,7 +5,10 @@ import TopNav from '@/components/layout/TopNav.vue'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
-vi.mock('vue-router', () => ({ useRoute: () => ({ matched: [] }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ matched: [] }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}))
 // The two neighbours load their own data; the menu does not depend on them.
 vi.mock('@/components/layout/TeamSwitcher.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/layout/NotificationBell.vue', () => ({ default: { render: () => null } }))

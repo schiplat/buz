@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
-import { Plus, Pencil, Trash2, ArrowLeft, X } from '@lucide/vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { Plus, Pencil, Trash2, X } from '@lucide/vue'
 import {
   environmentsApi,
   type EnvironmentDetail,
@@ -148,7 +149,9 @@ async function loadDetail() {
       auth.isPlatformAdmin ? secretsApi.list() : Promise.resolve([] as Secret[]),
     ])
     env.value = detail
-    ui.pageCrumb = [detail.name]
+    // Page trail entity layer: Infrastructure › Environments(link) › <name> —
+    // the list-page link replaces the old back arrow as the way out.
+    ui.pageCrumb = [{ label: 'Environments', to: '/environments' }, detail.name]
     allVars.value = vars
     allSecrets.value = secrets
     document.title = pageTitle(detail.name)
@@ -404,42 +407,30 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-5">
-    <!-- Top bar -->
-    <div class="flex items-start justify-between gap-3">
-      <div class="flex items-start gap-2.5 min-w-0">
-        <button
-          class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-1"
-          @click="router.push('/environments')"
-        >
-          <ArrowLeft class="h-3.5 w-3.5" />
-        </button>
-        <div class="h-5 w-px bg-border/40 shrink-0 mt-1.5" />
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <h1 class="text-base font-semibold tracking-tight truncate">{{ env?.name || 'Loading…' }}</h1>
-            <span
-              v-if="env?.protection_enabled"
-              class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning dark:text-warning shrink-0"
-            >Protected</span>
-          </div>
-          <p v-if="env" class="mt-0.5 text-xs text-muted-foreground truncate">
-            <code class="font-mono text-[11px] text-muted-foreground/80">{{ env.slug }}</code>
-            <template v-if="env.description">
-              <span class="mx-1.5 text-muted-foreground/40">·</span>
-              <span :title="env.description">{{ env.description }}</span>
-            </template>
-          </p>
-        </div>
-      </div>
-      <div v-if="auth.isPlatformAdmin && env && !editingEnv" class="flex items-center gap-2 shrink-0 mt-0.5">
-        <UiButton size="sm" variant="outline" @click="startEditEnv">
+    <!-- Top bar: the trail (Infrastructure › Environments › name) carries the
+         navigation back to the list; slug + protection ride the meta slot,
+         actions sit right. -->
+    <PageHeader :description="env?.description">
+      <template #meta>
+        <code
+          v-if="env"
+          class="font-mono text-[11px] text-muted-foreground/80"
+          :title="env.slug"
+        >{{ env.slug }}</code>
+        <span
+          v-if="env?.protection_enabled"
+          class="inline-flex items-center rounded-lg bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning dark:text-warning shrink-0"
+        >Protected</span>
+      </template>
+      <template #actions>
+        <UiButton v-if="auth.isPlatformAdmin && env && !editingEnv" size="sm" variant="outline" @click="startEditEnv">
           <Pencil class="h-3.5 w-3.5" /> Edit
         </UiButton>
-        <UiButton size="sm" variant="ghost" title="Delete" @click="deleteEnv">
+        <UiButton v-if="auth.isPlatformAdmin && env && !editingEnv" size="sm" variant="ghost" title="Delete" @click="deleteEnv">
           <Trash2 class="h-3.5 w-3.5 text-destructive" />
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}

@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, nextTick, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import { ArrowLeft, RefreshCw, ChevronRight, XCircle, Trash2, Loader2, MinusCircle, AlertTriangle, Info, Lock, Clock, CheckCircle2, ScrollText, Copy, Check, Server, List, Sliders, FileCode2 } from '@lucide/vue'
+import { RefreshCw, ChevronRight, XCircle, Trash2, Loader2, MinusCircle, AlertTriangle, Info, Lock, Clock, CheckCircle2, ScrollText, Copy, Check, Server, List, Sliders, FileCode2 } from '@lucide/vue'
 import { jobsApi, type Job, type JobApprovalRecord, type LogChunk, type SnapshotTask } from '@/api/jobs'
 import { parseUtc, formatLogClock, formatLocalDateTime } from '@/utils/time'
 import { formatLogChunkForTerminal } from '@/utils/logFormat'
@@ -401,13 +401,17 @@ async function loadJob() {
   try {
     const loaded = await jobsApi.get(jobId)
     job.value = loaded
-    // Topbar trail: Automation › <pipeline> › Job #<n>
+    // Page trail entity layer: Automation › Pipelines(link) › <pipeline>(link)
+    // › — the page header's `title` prop ("Job #<n>") closes the trail. The
+    // full containment chain, every level clickable: the list, then the
+    // pipeline's build history (the parent view a job is entered from — the
+    // old back arrow's destination).
     ui.pageCrumb = [
+      { label: 'Pipelines', to: '/pipelines' },
       loaded.pipeline_id && {
         label: loaded.pipeline_name || loaded.pipeline_id,
-        to: `/pipelines/${loaded.pipeline_id}`,
+        to: `/pipelines/${loaded.pipeline_id}/history`,
       },
-      loaded.run_number ? `Job #${loaded.run_number}` : `Job ${jobId}`,
     ].filter((seg): seg is string | { label: string; to: string } => Boolean(seg))
   } catch (e) { console.error(e) }
   try {
@@ -1153,28 +1157,24 @@ function terminalTitleStatus(status: string): { dot: string; label: string } {
 
 <template>
   <div class="space-y-5">
-    <!-- Top bar -->
-    <div class="flex items-center gap-3">
-      <button class="inline-flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors" @click="router.push('/pipelines/' + (job?.pipeline_id || '') + '/history')">
-        <ArrowLeft class="h-4 w-4" />
-      </button>
-      <PageHeader :title="job?.run_number ? `Job #${job.run_number}` : `Job ${jobId}`" :description="job?.pipeline_name || 'Loading...'">
-        <template #actions>
-          <UiButton v-if="canRerunJob" variant="outline" size="sm" class="text-xs px-3 py-1.5" :disabled="rerunning" @click="handleRerun">
-            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': rerunning }" /> Re-run
-          </UiButton>
-          <UiButton v-if="canCancelJob" variant="outline" size="sm" class="text-destructive hover:bg-destructive/10 text-xs px-3 py-1.5" @click="handleCancel">
-            <XCircle class="h-3.5 w-3.5" /> Cancel
-          </UiButton>
-          <UiButton v-if="auth.hasTeamRole(job?.team_id, 'developer')" variant="outline" size="sm" class="text-destructive hover:bg-destructive/10 text-xs px-3 py-1.5" @click="handleDelete">
-            <Trash2 class="h-3.5 w-3.5" /> Delete
-          </UiButton>
-          <UiButton variant="outline" size="sm" class="text-xs px-3 py-1.5" @click="loadJob" :disabled="loading">
-            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" /> Refresh
-          </UiButton>
-        </template>
-      </PageHeader>
-    </div>
+    <!-- Top bar: the trail's pipeline link (→ build history) carries the
+         navigation back; the old back arrow retired with it. -->
+    <PageHeader :title="job?.run_number ? `Job #${job.run_number}` : `Job ${jobId}`">
+      <template #actions>
+        <UiButton v-if="canRerunJob" variant="outline" size="sm" class="text-xs px-3 py-1.5" :disabled="rerunning" @click="handleRerun">
+          <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': rerunning }" /> Re-run
+        </UiButton>
+        <UiButton v-if="canCancelJob" variant="outline" size="sm" class="text-destructive hover:bg-destructive/10 text-xs px-3 py-1.5" @click="handleCancel">
+          <XCircle class="h-3.5 w-3.5" /> Cancel
+        </UiButton>
+        <UiButton v-if="auth.hasTeamRole(job?.team_id, 'developer')" variant="outline" size="sm" class="text-destructive hover:bg-destructive/10 text-xs px-3 py-1.5" @click="handleDelete">
+          <Trash2 class="h-3.5 w-3.5" /> Delete
+        </UiButton>
+        <UiButton variant="outline" size="icon" title="Refresh" @click="loadJob" :disabled="loading">
+          <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
+        </UiButton>
+      </template>
+    </PageHeader>
 
     <div v-if="loading && !job" class="flex items-center justify-center py-16">
       <div class="space-y-3 text-center">

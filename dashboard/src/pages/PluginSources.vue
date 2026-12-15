@@ -468,7 +468,7 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6">
     <ReviewGateBanner />
-    <!-- Usage hint (no PageHeader — the tab bar above is the page header) -->
+    <!-- Usage hint (the trail above the tab bar is the page header) -->
     <p class="type-meta max-w-3xl">
       Where plugin templates come from. Syncing stages pool entries; curation happens in the Pool tab. A source may also publish reviews.json beside its index — the review ledger (which content hashes were human-reviewed) — distinct from the index itself (what exists and where).
     </p>

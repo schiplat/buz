@@ -22,14 +22,13 @@ Manager against the same database is refused before it serves a request.
 
 ```toml
 [database]
-# Legacy alias — a plain file path. Used when [database] url is absent.
-path = "data/manager.db"
-
-# Explicit connection target. When set, it wins over `path`.
-# sqlite:<path> works in the default build; postgres://… requires the
-# `postgres` cargo feature.
-# url = "sqlite:data/manager.db"
+# Recommended form: explicit connection target (both backends).
+url = "sqlite:data/manager.db"
+# Postgres (14+) requires a binary built with the `postgres` cargo feature:
 # url = "postgres://buz:secret@db.internal:5432/buz"
+
+# Legacy alias — a plain file path, honored when `url` is absent.
+# path = "data/manager.db"
 
 max_connections = 8
 
@@ -132,7 +131,7 @@ statement that touches a timestamp.
 - **`rotate-jwt-key` is SQLite-only.** It refuses a Postgres config instead of
   rotating a stale SQLite file. Postgres key rotation is not implemented.
 - **CI coverage:** the `postgres` job runs the journey, parity, and statement
-  compile gates, the 47-suite dual-backend fixture matrix, the SQLite→Postgres
+  compile gates, the 62-suite dual-backend fixture matrix, the SQLite→Postgres
   migration test, and the concurrency gates (`pg_concurrency_test`) against a
   real Postgres 14 server.
 
@@ -146,7 +145,7 @@ statement that touches a timestamp.
 3. **Postgres enablement — done.** Shared statements are portable (the
    rewriter only renumbers placeholders), the dual statements carry explicit
    PG bodies, the whole corpus prepares on a real server, and the CI
-   Postgres job is green. The `BUZ_TEST_DB` fixture matrix runs 47 suites on
+   Postgres job is green. The `BUZ_TEST_DB` fixture matrix runs 62 suites on
    Postgres.
 4. **Read-then-write serialisation — done.** Every `BEGIN IMMEDIATE` invariant
    has an explicit Postgres row or advisory lock; see

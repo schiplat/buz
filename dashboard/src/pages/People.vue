@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { BookOpen, Clock, Layers, Plus, Trash2, Unlink, Users } from '@lucide/vue'
 import { usersApi, type User, type UserIdentity } from '@/api/users'
@@ -592,16 +593,14 @@ onMounted(load)
 
 <template>
   <div class="space-y-5">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">Who signs in, and what they may do. SSO is configured under Settings → SSO.</p>
-      <div class="flex items-center gap-2">
+    <PageHeader description="Who signs in, and what they may do. SSO is configured under Settings → SSO.">
+      <template #actions>
         <UiButton as="a" :href="DOCS_URL" target="_blank" variant="ghost" size="sm">
           <BookOpen class="h-3.5 w-3.5" />
           Docs
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- first-use orientation: identity & access in three steps (only when no
          pending approvals and no accounts are waiting for a team) -->

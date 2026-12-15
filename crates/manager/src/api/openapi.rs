@@ -38,6 +38,7 @@ use utoipa::OpenApi;
         crate::api::runners::list_runners,
         crate::api::audit_logs::list,
         crate::api::audit_logs::export,
+        crate::api::search::search,
         crate::api::secrets::list,
         crate::api::variables::list,
         crate::api::hosts::list

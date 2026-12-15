@@ -13,6 +13,7 @@ pub mod oidc_settings;
 pub mod pipeline_yaml_files;
 pub mod pipelines;
 pub mod runners;
+pub mod search;
 // Re-export helper functions for YAML scanner and trigger logic
 pub(crate) use pipelines::{
     do_trigger, insert_env_vars, insert_pipeline_secret_bindings, insert_pipeline_var_bindings,
@@ -167,6 +168,7 @@ pub fn router(state: AppState) -> Router {
         )
         // Users (platform admin)
         .route("/users", get(users::list).post(users::create))
+        .route("/search", get(search::search))
         .route("/users/{id}", put(users::update).delete(users::delete))
         // Teams
         .route("/teams", get(teams::list).post(teams::create))

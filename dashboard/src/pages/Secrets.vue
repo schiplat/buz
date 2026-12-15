@@ -279,8 +279,8 @@ onMounted(loadSecrets)
 
 <template>
   <div class="space-y-6">
-    <!-- Toolbar: usage hint + actions (no PageHeader — the tab bar above is
-         the page header, the TopNav carries the title) -->
+    <!-- Toolbar: usage hint + actions (the trail above the tab bar is the
+         page header — the shell carries it) -->
     <div class="flex items-center gap-3 flex-wrap">
       <p class="type-meta min-w-0 basis-full sm:basis-auto sm:max-w-xl">
         Encrypted credentials. Reference <code class="mono-chip text-xs">{{ SECRET_REFERENCE }}</code> in plugin with, step env, or config.render templates. Share with team is optional; values are masked in logs.

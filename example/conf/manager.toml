@@ -17,7 +17,11 @@ port = 8080
 # public_base_url = "http://127.0.0.1:8080"
 
 [database]
-path = "./data/buz.db"
+# Recommended form: explicit connection target (wins over the legacy `path`).
+url = "sqlite:./data/buz.db"
+# PostgreSQL 14+ needs a binary built with `--features postgres`:
+# url = "postgres://buz:secret@db.internal:5432/buz"
+# Legacy alias, honored when `url` is absent: path = "./data/buz.db"
 max_connections = 8
 
 [auth]

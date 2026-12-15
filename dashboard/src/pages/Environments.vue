@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TablePagination from '@/components/ui/TablePagination.vue'
 import { Plus, Pencil, Trash2, Layers } from '@lucide/vue'
@@ -168,19 +169,13 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-5">
-    <!-- The topbar title is the page name — no repeated h1 here. -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="type-meta max-w-2xl">Named scopes that override Variable and Secret defaults at Trigger time. Orthogonal to GitHub Sync per-repo overrides.</p>
-      <div class="flex items-center gap-2">
-        <UiButton
-          v-if="auth.isPlatformAdmin"
-          size="sm"
-          @click="openCreateEnv"
-        >
+    <PageHeader description="Named scopes that override Variable and Secret defaults at Trigger time. Orthogonal to GitHub Sync per-repo overrides.">
+      <template #actions>
+        <UiButton v-if="auth.isPlatformAdmin" size="sm" @click="openCreateEnv">
           <Plus class="h-3.5 w-3.5" /> New environment
         </UiButton>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="notice-danger px-3 py-2 text-xs text-destructive dark:text-destructive">
       {{ error }}

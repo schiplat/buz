@@ -7,7 +7,9 @@ port = 8080
 # public_base_url = ""
 
 [database]
-path = "./data/buz.db"
+# Recommended form: explicit connection target (wins over the legacy `path`).
+url = "sqlite:./data/buz.db"
+# Legacy alias, honored when `url` is absent: path = "./data/buz.db"
 max_connections = 8
 
 [auth]

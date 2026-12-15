@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import People from '@/pages/People.vue'
+import { installShell } from '@/__tests__/shell'
 import { usersApi, type User, type UserIdentity } from '@/api/users'
 import { teamsApi, type Team, type TeamMember } from '@/api/teams'
 import { oidcIdentitiesApi, type PendingIdentity } from '@/api/oidcIdentities'
@@ -48,6 +49,7 @@ function mount() {
   const host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp(People)
+  installShell(app)
   // RouterLink only appears in the first-use strip; a plain anchor is enough.
   app.component('RouterLink', {
     props: { to: { type: String, required: true } },
