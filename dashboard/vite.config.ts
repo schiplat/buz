@@ -34,5 +34,30 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+    rollupOptions: {
+      output: {
+        // The heavy editor/terminal/graph stacks are shared across routes
+        // (YAML editor, live logs, topology). Pin each stack to one chunk so
+        // every lazy route that pulls it reuses the same download instead of
+        // inlining copies into its own route chunk. (Function form: the
+        // object form was removed in the rolldown-based Vite.)
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@codemirror') || id.includes('/codemirror/') || id.includes('@lezer')) {
+            return 'codemirror'
+          }
+          if (id.includes('@xterm')) return 'xterm'
+          if (id.includes('@vue-flow') || id.includes('/dagre/') || id.includes('@dagrejs')) {
+            return 'flow'
+          }
+          if (
+            /node_modules\/(vue|@vue\/+|vue-router|pinia|axios|radix-vue|@vueuse)\//.test(id)
+          ) {
+            return 'vendor'
+          }
+          return undefined
+        },
+      },
+    },
   },
 })

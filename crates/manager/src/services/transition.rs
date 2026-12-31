@@ -32,18 +32,43 @@ pub(crate) async fn announce_job_status(
     status: &str,
     notify: bool,
 ) {
+    announce_job_status_ctx(
+        &state.db(),
+        &state.config.auth.jwt_secret,
+        &state.config.server.public_base_url,
+        &state.log_broadcast,
+        job_id,
+        status,
+        notify,
+    )
+    .await;
+}
+
+/// The same fan-out for callers outside the API server that hold the pieces
+/// instead of an `AppState` (background services: runner monitor, lease
+/// expiry). One home for the shape, so a new background transition cannot
+/// forget the notify half or hand-build a different payload.
+pub(crate) async fn announce_job_status_ctx(
+    pool: &crate::store::exec::DbPool,
+    jwt_secret: &str,
+    public_base_url: &str,
+    broadcast: &crate::services::log_broadcast::LogBroadcaster,
+    job_id: &str,
+    status: &str,
+    notify: bool,
+) {
     if notify && is_notify_status(status) {
         crate::services::notify::spawn_job_notify(
-            state.db(),
-            state.config.auth.jwt_secret.clone(),
-            state.config.server.public_base_url.clone(),
+            pool.clone(),
+            jwt_secret.to_string(),
+            public_base_url.to_string(),
             job_id.to_string(),
             status.to_string(),
         );
     }
 
     // Broadcast status to WebSocket subscribers.
-    if let Ok(Some(row)) = crate::store::jobs::status_broadcast_row(&state.db(), job_id).await {
+    if let Ok(Some(row)) = crate::store::jobs::status_broadcast_row(pool, job_id).await {
         let payload = serde_json::json!({
             "id": job_id,
             "status": row.status,
@@ -53,7 +78,7 @@ pub(crate) async fn announce_job_status(
             "end_time": row.end_time,
             "debug_unredact": row.debug_unredact,
         });
-        state.log_broadcast.broadcast_status(
+        broadcast.broadcast_status(
             job_id,
             &row.pipeline_id,
             &serde_json::to_string(&payload).unwrap_or_default(),

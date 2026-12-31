@@ -213,33 +213,139 @@ All three are now settled:
 `BUZ_RUNNER_ID` pins a registration to a pre-declared runner row for
 IaC / batch registration; the row is claimed only by that secret.
 
-### 5. SSH engine passes step env in the remote command string — **accepted short-term, fix scoped (2026-11-09)**
+### 5. SSH engine passes step env in the remote command string — **fixed (2026-12-30)**
 
-`build_ssh_env_command` (runner `client/poll/mod.rs`) exports step env —
+`build_ssh_env_command` (runner `client/poll/mod.rs`) used to export step env —
 including claim-time-expanded `${secrets.*}` values — as `export K='v'`
-statements prepended to the command string sent to the target host
-(`ssh.rs::exec` sends one exec request with that string). During the step,
-secret values sit in the remote process's argv: `ps` on the target host shows
-them to root and the owning user. The local engines are unaffected
-(`Command::env` uses the process environment, which argv-inspecting cannot
-read). Any ssh-engine step carrying secrets is exposed — the deploy flow's
-`buz/docker-login` (ssh, registry password) is the prominent case.
+statements prepended to the command string sent to the target host, so during
+the step secret values sat in the remote process's argv (`ps` on the target
+host shows them to root and the owning user). The `buz/docker-login` (ssh,
+registry password) deploy flow was the prominent case. The entry also used to
+claim the local engines were unaffected: that held only for the shell engine
+(`Command::env` populates the process environment, which argv-inspecting
+cannot read) — the **docker engine built `-e K=V` CLI arguments**, the same
+exposure on the runner host where `ps` output is readable by every local user.
 
-Accepted short-term: the target host is already a trust boundary the
-pipeline author controls (it receives the workload and, under the current
-plugin model, the same secrets through other channels if the step needs
-them); same-user argv inspection is an increment on that boundary, not a new
-one. SECURITY.md documents it in the known-limitations list.
+Both channels are fixed:
 
-Medium-term fix, scoped but not scheduled: move the SSH env channel off the
-command string — write the expanded env to a job-scoped temp file on the
-target host over the existing SSH session (`install -m 600`, sourced and
-deleted inside the same command), or feed it via stdin, then exec the run
-block bare. Either keeps `INPUT_*`/`BUZ_*` contracts intact; the temp-file
-variant needs a host-side cleanup guarantee on cancellation. The
-"compute locally, transfer the artifact" pattern (Runner-side
-render/prep + `buz/scp`) avoids the channel entirely and is the recommended
-authoring style today.
+- **Docker engine**: steps pass env through a job-scoped 0600 `--env-file`
+  under the job workspace, removed when the container exits and swept at job
+  end; only values containing an embedded newline — inexpressible in the
+  env-file format — still travel via `-e`.
+- **SSH engine**: `build_ssh_env_command` now returns the command plus an env
+  script that rides the exec channel's **stdin**; the remote shell sources it
+  with `eval "$(cat)"`. The command string carries only infrastructure
+  (`set -e`, the `DOCKER_CONFIG` mkdir — a path, not a secret), so remote
+  `ps` shows no values. `INPUT_*`/`BUZ_*` contracts are unchanged, and the
+  transient-error retry re-feeds stdin, so a reconnected host cannot run the
+  command with an empty env.
+- The SSH private key temp file is a 0600 guard-deleted file scoped to the
+  key parse, closing a world-readable window (and a leak on early exit).
+
+SECURITY.md documents the residual boundary: the remote/target host still
+receives the secrets in the remote shell's environment — it is a trust
+boundary the pipeline author controls; same-user inspection of a running
+process's memory/environ is an increment on that boundary, not a new one. The
+"compute locally, transfer the artifact" pattern (Runner-side render/prep +
+`buz/scp`) remains the recommended authoring style for secrets-bearing work.
+
+### 6. Optimization backlog from the 2026-12 audit sweep — **open, prioritized**
+
+A code audit (2026-12-30/31) produced an optimization backlog; the first
+three sweeps shipped (branch `hardening/optimization-sweeps`: secrets off
+argv, guarded transitions, scheduler/store hot-path sweeps, indexes,
+serving/dashboard quick wins). What remains, in the order it should be
+picked up:
+
+**Needs no product decision — straight technical work:**
+
+- **Runner log chunks upload one HTTP POST per line** (`step_log::
+  stream_chunks` → `client/logs.rs upload_chunk`). The largest remaining
+  runner-side cost: a chatty step pays one request + an ownership SELECT +
+  an INSERT per line. Sketch: manager gains a batch endpoint (same
+  ownership check, per-chunk indices preassigned by the runner's
+  StreamBudget, single-chunk endpoint kept for compatibility); the runner
+  coalesces ~8KB / 16 lines / 200ms linger. Do it together with the next
+  item.
+- **Engine log channels are unbounded** (`mpsc::unbounded_channel` in
+  shell/docker) — a slow Manager with chatty output grows memory without
+  bound. A bounded channel only makes sense once batching (above) removes
+  the per-line request cost that the drain policy protects.
+- **System-initiated cancellations write no audit rows** — approval
+  timeout, queue timeout, runner-lost orphan failures, and the
+  revoked-grant failure at claim (`api/runners.rs`) all deliberately skip
+  `record_in`. Admin-visible timeout cancels are prime audit material for
+  a control plane; the four sites need transition-specific before/after
+  payloads like the operator paths.
+- **SSH output is buffered, not streamed** (`ssh.rs drain_channel`
+  accumulates all stdout/stderr; `merge_ssh_host_outputs` concatenates
+  hosts). Also `from_utf8_lossy` per chunk there can mangle a multi-byte
+  character split across chunks — the same bug shape the shell/docker
+  engines just fixed in their pipe readers.
+- **`connect_all` fan-out is unbounded when `hosts_max_parallel` is unset**
+  (`engine/ssh.rs` `join_all`); the effective width of 5 applies only in
+  the execution path (`effective_hosts_parallel_width`), not at connect.
+- **DAG topological sort is wave-scan O(n³)** (`dag.rs DagPlan::build`,
+  `Vec::contains`); the save-time validator already has a proper DFS.
+- Small dedupes: the capabilities check is duplicated verbatim in
+  `pipeline_yaml.rs` (~976/~1068); the guarded terminal-transition UPDATE
+  string appears 4× (cancel_queued_job / cancel_approval_timeout / reject /
+  fail_pending_job).
+
+**Needs its own batch (correctness-sensitive, design first):**
+
+- **Claim-loop per-candidate transaction churn** (`api/runners.rs`
+  poll_once): each candidate opens BEGIN IMMEDIATE + lock_runner_tx +
+  claim_candidate_tx + the slot decide, then rolls back and writes a
+  dispatch-reason row per skip — dozens of write transactions per poll on a
+  busy host. The eligibility gates that can move outside the transaction
+  (labels are already evaluated there) are the safe half; the slot-budget
+  restructure must not weaken the `reconcile_running_slots_tx` guard that
+  closed the Postgres write skew (see the slot-budget note below) — dual
+  backend concurrency tests are a prerequisite.
+- **Runner row is read twice per poll iteration** (dispatch_gate in
+  poll_once + long_poll_gate in poll_with_wait) and heartbeat is 3-5
+  queries per runner per 30s. Merging was evaluated and deferred: the
+  second gate re-checks state after a wake (its staleness is the point),
+  and folding pending_commands into the heartbeat UPDATE could delay a
+  restart command by one heartbeat cycle.
+- **Platform settings are read per poll with no cache** (`effective()`
+  loads all rows per call, twice per poll). A TTL cache was considered and
+  rejected for now — this area is flake-sensitive (see 0b above), and the
+  settings API is not the only writer (`sandbox_defaults` writes
+  directly), so invalidation needs a design that covers all writers first.
+
+**Needs a maintainer decision:**
+
+- **Jobs list ships 200 full snapshots** (`list_jobs` selects and JSON-
+  parses `snapshot` + `step_statuses` per row) — and the dashboard list
+  pages (Jobs / PipelineDetail / Overview) consume none of it (only
+  JobDetail does, via the single-job endpoint). Dropping the field from
+  the list response is a public-API breaking change; the low-drama shape
+  is `?include=snapshot` defaulting to off.
+- **WS auth uses token-in-query** (`api/logs.rs` stream endpoints) —
+  appears in proxy/access logs. The standard fix is a short-lived one-time
+  ticket endpoint; a design change, not a sweep item.
+- **Secret encryption key shares fate with the JWT secret**
+  (`crypto.rs` derives the AES key as bare `SHA-256(jwt_secret)`; rotating
+  the JWT key invalidates every stored ciphertext). Nonce handling is
+  sound; supporting independent rotation needs a KDF + key-version header
+  + re-encryption migration.
+- **CI coverage** — no llvm-cov/tarpaulin anywhere; adding it consumes
+  Actions minutes on the free plan (the same quota that removed
+  rust-cache, see Tooling above). A nightly or workflow_dispatch-only job
+  would sidestep the per-PR cost.
+- **Dashboard maintainability** — seven SFCs over 1000 lines
+  (SandboxHostList 2791, PipelineDetail 2765, JobDetail 1871, Runners
+  1606, PipelineYamlEditorDialog 1215, People 1169, SsoSettings 1064);
+  ~114 `any`s across ~20 files; 14 pages hand-roll their tables with no
+  shared DataTable; tests use a bespoke mount helper instead of
+  @vue/test-utils. Each is a standalone refactor batch, not sweep work.
+- Minor builds/infra: workspace-wide `tokio` `full` feature (compile time),
+  edition 2021→2024 migration, `buz-plugins/tests/test_scripts.py` is the
+  last Python in a repo whose generators moved to Rust, and i18n (no
+  vue-i18n; bilingual UI would be from-scratch — a feature, not an
+  optimization).
 
 ## Slot-budget gate: write skew under Postgres — RESOLVED (2026-11-14)
 

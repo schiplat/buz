@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -33,6 +32,79 @@ impl ReadGuard {
     }
 }
 
+/// Kill the process group whose leader is `pid` (spawn used
+/// `process_group(0)`, so the group id equals the leader's pid).
+///
+/// The direct-child kill (`Child::kill`) reaches only the `sh`/`sudo` leader;
+/// grandchildren survive and keep running unsupervised. A group-wide SIGKILL
+/// takes the tree. Errors other than ESRCH (group already gone) are logged
+/// and otherwise ignored — the direct-child kill remains the fallback.
+#[cfg(unix)]
+pub fn kill_process_group(pid: u32) {
+    let rc = unsafe { libc::kill(-(pid as i32), libc::SIGKILL) };
+    if rc != 0 {
+        let err = std::io::Error::last_os_error();
+        if err.kind() != std::io::ErrorKind::NotFound {
+            tracing::debug!("kill process group -{pid}: {err}");
+        }
+    }
+}
+
+/// Cap for one unterminated output line held in the tail buffer. Engine
+/// output is chunked by the log pipeline anyway; a pathological stream with
+/// no newlines must not grow memory without bound.
+const LINE_TAIL_CAP: usize = 1024 * 1024;
+
+/// Read a child-output stream to EOF, forwarding each complete line as
+/// `"{line}\n"` — shared by the shell and docker engines (the loops used to
+/// be two verbatim copies).
+///
+/// Lossy UTF-8: a stray invalid byte must degrade that line's rendering, not
+/// end the stream — the strict `BufReader::lines()` loop this replaces
+/// stopped at the first decode error and silently dropped everything the
+/// child printed afterwards. Bytes split across read boundaries are buffered
+/// until their newline arrives; a final unterminated line is still flushed.
+pub(crate) async fn forward_lines<R: tokio::io::AsyncRead + Unpin>(
+    stream: R,
+    tx: mpsc::UnboundedSender<String>,
+) {
+    use tokio::io::AsyncReadExt;
+
+    let mut reader = stream;
+    let mut buf: Vec<u8> = Vec::with_capacity(8 * 1024);
+    let mut chunk = [0u8; 8 * 1024];
+    loop {
+        match reader.read(&mut chunk).await {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                let mut start = 0;
+                while let Some(pos) = buf[start..].iter().position(|b| *b == b'\n') {
+                    let end = start + pos;
+                    let line = String::from_utf8_lossy(&buf[start..end]);
+                    let _ = tx.send(format!("{line}\n"));
+                    start = end + 1;
+                }
+                if start > 0 {
+                    buf.drain(..start);
+                }
+                if buf.len() > LINE_TAIL_CAP {
+                    let tail = String::from_utf8_lossy(&buf);
+                    let _ = tx.send(format!("{tail}\n"));
+                    buf.clear();
+                }
+            }
+            Err(e) => {
+                tracing::debug!("output stream read failed: {e}");
+                break;
+            }
+        }
+    }
+    if !buf.is_empty() {
+        let _ = tx.send(format!("{}\n", String::from_utf8_lossy(&buf)));
+    }
+}
+
 pub async fn execute_streaming(
     command: &str,
     work_dir: Option<&str>,
@@ -44,6 +116,14 @@ pub async fn execute_streaming(
     cmd.stdin(Stdio::null());
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        // Own process group + kill-on-drop: a cancel or timeout must take the
+        // whole tree (`sh -c 'wrapper &'`-style grandchildren included), not
+        // just the `sh`/`sudo` leader — see `kill_process_group`.
+        cmd.process_group(0);
+        cmd.kill_on_drop(true);
+    }
 
     let mut child = cmd.spawn()?;
     let (tx, rx) = mpsc::unbounded_channel();
@@ -54,20 +134,14 @@ pub async fn execute_streaming(
     let tx_out = tx.clone();
     let stdout_handle = tokio::spawn(async move {
         if let Some(stdout) = child_stdout {
-            let mut reader = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                let _ = tx_out.send(format!("{line}\n"));
-            }
+            forward_lines(stdout, tx_out).await;
         }
     });
 
     let tx_err = tx.clone();
     let stderr_handle = tokio::spawn(async move {
         if let Some(stderr) = child_stderr {
-            let mut reader = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                let _ = tx_err.send(format!("{line}\n"));
-            }
+            forward_lines(stderr, tx_err).await;
         }
     });
 

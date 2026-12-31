@@ -46,6 +46,7 @@ pub const PG_MIGRATIONS: &[(i64, &str)] = &[
         include_str!("migrations/pg/009_oidc_settings_claim_auth.sql"),
     ),
     (10, include_str!("migrations/pg/010_failure_summary.sql")),
+    (11, include_str!("migrations/pg/011_jobs_indexes.sql")),
 ];
 
 #[cfg(feature = "postgres")]
@@ -114,9 +115,9 @@ mod tests {
 
     #[test]
     fn migration_chain_is_registered_in_order() {
-        assert_eq!(PG_MIGRATIONS.len(), 10);
+        assert_eq!(PG_MIGRATIONS.len(), 11);
         assert_eq!(PG_MIGRATIONS[0].0, 1);
-        assert_eq!(PG_MIGRATIONS.last().unwrap().0, 10);
+        assert_eq!(PG_MIGRATIONS.last().unwrap().0, 11);
         assert!(PG_MIGRATIONS[0]
             .1
             .trim_start()

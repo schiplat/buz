@@ -194,12 +194,27 @@ pub struct ApproveOutcome {
 /// the status re-check happens inside the transaction so a concurrent
 /// reject/cancel wins. The audit row is best effort after the commit (the
 /// approval already committed; a failed insert only logs).
-pub async fn approve(
+/// Shared gate prologue for approve/reject: load the job+pipeline row,
+/// verify it is still waiting for approval, then apply the team-role gate
+/// and the self-approve ban. The two paths used to run these ~50 lines as
+/// near-identical copies that drifted (approve additionally reads the
+/// concurrency columns for its re-check at promotion).
+struct ApprovalGate {
+    status: String,
+    team_id: String,
+    pipeline_id: String,
+    pipeline_name: String,
+    snapshot: serde_json::Value,
+    concurrency_group: Option<String>,
+    concurrency_mode: String,
+    concurrency_max_queue: i64,
+}
+
+async fn approval_gate(
     pool: &DbPool,
     auth: &crate::middleware::AuthUser,
     job_id: &str,
-    comment: &str,
-) -> Result<ApproveOutcome, AppError> {
+) -> Result<ApprovalGate, AppError> {
     let row = exec::fetch_optional(
         pool,
         "SELECT j.status, j.pipeline_id, j.snapshot, j.trigger_user_id, p.team_id, p.name,
@@ -228,7 +243,7 @@ pub async fn approve(
     let concurrency_mode: String = row.text(7);
     let concurrency_max_queue: i64 = row.i64(8);
 
-    let mut snapshot: serde_json::Value =
+    let snapshot: serde_json::Value =
         serde_json::from_str(&snapshot_raw).unwrap_or(serde_json::json!({}));
     let min_approve = parse_min_approve_role(&snapshot);
     auth.check_team_role(&team_id, min_approve)?;
@@ -241,6 +256,34 @@ pub async fn approve(
             "self-approval is forbidden for this environment".into(),
         ));
     }
+
+    Ok(ApprovalGate {
+        status,
+        team_id,
+        pipeline_id,
+        pipeline_name,
+        snapshot,
+        concurrency_group,
+        concurrency_mode,
+        concurrency_max_queue,
+    })
+}
+
+pub async fn approve(
+    pool: &DbPool,
+    auth: &crate::middleware::AuthUser,
+    job_id: &str,
+    comment: &str,
+) -> Result<ApproveOutcome, AppError> {
+    let gate = approval_gate(pool, auth, job_id).await?;
+    let status = gate.status;
+    let team_id = gate.team_id;
+    let pipeline_id = gate.pipeline_id;
+    let pipeline_name = gate.pipeline_name;
+    let mut snapshot = gate.snapshot;
+    let concurrency_group = gate.concurrency_group;
+    let concurrency_mode = gate.concurrency_mode;
+    let concurrency_max_queue = gate.concurrency_max_queue;
 
     let approval_id = Uuid::new_v4().to_string();
     let mut approval_tx = pool.begin_immediate().await?;
@@ -418,43 +461,10 @@ pub async fn reject(
     job_id: &str,
     comment: &str,
 ) -> Result<(), AppError> {
-    let row = exec::fetch_optional(
-        pool,
-        "SELECT j.status, j.pipeline_id, j.snapshot, j.trigger_user_id, p.team_id, p.name
-         FROM jobs j
-         JOIN pipelines p ON p.id = j.pipeline_id
-         WHERE j.id = ?",
-        &[job_id.into()],
-    )
-    .await?
-    .ok_or_else(|| AppError::NotFound("job not found".into()))?;
-
-    let status: String = row.text(0);
-    if status != "waiting_approval" {
-        return Err(AppError::Conflict(format!(
-            "job is not waiting for approval (status={status})"
-        )));
-    }
-
-    let pipeline_id: String = row.text(1);
-    let snapshot_raw: String = row.text(2);
-    let trigger_user_id: Option<String> = row.opt_text(3);
-    let team_id: String = row.text(4);
-    let pipeline_name: String = row.text(5);
-
-    let snapshot: serde_json::Value =
-        serde_json::from_str(&snapshot_raw).unwrap_or(serde_json::json!({}));
-    let min_approve = parse_min_approve_role(&snapshot);
-    auth.check_team_role(&team_id, min_approve)?;
-
-    if !auth.is_platform_admin
-        && protection_forbid_self_approve(&snapshot)
-        && trigger_user_id.as_deref() == Some(auth.id.as_str())
-    {
-        return Err(AppError::Forbidden(
-            "self-approval is forbidden for this environment".into(),
-        ));
-    }
+    let gate = approval_gate(pool, auth, job_id).await?;
+    let team_id = gate.team_id;
+    let pipeline_id = gate.pipeline_id;
+    let pipeline_name = gate.pipeline_name;
 
     let mut reject_tx = pool.begin_immediate().await?;
     // Same lock order as approve: pipeline first, then the job row.
@@ -1338,11 +1348,17 @@ pub async fn status_broadcast_row(
 /// Ids of debug (unredacted) jobs created before `cutoff` — a SQLite datetime
 /// modifier such as `-24 hours`.
 pub async fn expired_debug_job_ids(pool: &DbPool, cutoff: &str) -> Result<Vec<String>, AppError> {
+    // Bounded like the retention sweep's BATCH, but generous: these rows are
+    // unredacted plaintext, so a backlog must not sit longer than the 5-min
+    // tick — a pathological >2000 backlog catches up next tick instead of
+    // turning one sweep into an unbounded scan.
     Ok(exec::fetch_all(
         pool,
         "SELECT id FROM jobs
          WHERE debug_unredact = 1
-           AND created_at < datetime('now', ?)",
+           AND created_at < datetime('now', ?)
+         ORDER BY created_at ASC
+         LIMIT 2000",
         &[cutoff.into()],
     )
     .await?
@@ -1369,15 +1385,27 @@ pub async fn purge_debug_job_logs(pool: &DbPool, job_id: &str) -> Result<(), App
     Ok(())
 }
 
-/// Mark one orphaned job failed and append the runner-lost log chunk. Both
-/// writes are best effort (the monitor has no caller to report to).
-pub async fn fail_orphaned_job(pool: &DbPool, job_id: &str, log_content: &str) {
-    let _ = exec::execute(
+/// Fail a job orphaned by its runner going offline and append the
+/// runner-lost log chunk. Returns whether the guarded update applied — the
+/// job may have finished in the window between the orphan scan and this
+/// write, and a finished job must not be marked failed afterwards. Errors
+/// propagate (the caller logs them): a swallowed failure would strand the
+/// job in `running` until lease expiry.
+pub async fn fail_orphaned_job(
+    pool: &DbPool,
+    job_id: &str,
+    log_content: &str,
+) -> Result<bool, AppError> {
+    let affected = exec::execute(
         pool,
-        "UPDATE jobs SET status = 'failed', end_time = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+        "UPDATE jobs SET status = 'failed', end_time = datetime('now'), updated_at = datetime('now') \
+         WHERE id = ? AND status IN ('running', 'pending')",
         &[job_id.into()],
     )
-    .await;
+    .await?;
+    if affected == 0 {
+        return Ok(false);
+    }
     let _ = exec::execute(
         pool,
         "INSERT INTO job_logs (id, job_id, chunk_index, step_order, log_content, created_at)
@@ -1389,6 +1417,7 @@ pub async fn fail_orphaned_job(pool: &DbPool, job_id: &str, log_content: &str) {
         ],
     )
     .await;
+    Ok(true)
 }
 
 /// One job row read for a notification payload.

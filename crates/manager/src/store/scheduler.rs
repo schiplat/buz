@@ -90,43 +90,54 @@ pub async fn queued_pipeline_ids(pool: &DbPool) -> Result<Vec<String>, AppError>
     .collect())
 }
 
-/// Pending/running job count for one pipeline (the promotion gate).
-pub async fn active_job_count(pool: &DbPool, pipeline_id: &str) -> Result<i64, AppError> {
-    Ok(exec::fetch_scalar_i64(
-        pool,
-        "SELECT COUNT(*) FROM jobs
-         WHERE pipeline_id = ? AND status IN ('pending', 'running')",
-        &[pipeline_id.into()],
-    )
-    .await?)
-}
-
-/// Oldest queued job id for one pipeline (`None` = none left).
-pub async fn oldest_queued_job(
-    pool: &DbPool,
-    pipeline_id: &str,
-) -> Result<Option<String>, AppError> {
-    Ok(exec::fetch_optional(
-        pool,
-        "SELECT id FROM jobs
-         WHERE pipeline_id = ? AND status = 'queued'
-         ORDER BY created_at ASC LIMIT 1",
-        &[pipeline_id.into()],
-    )
-    .await?
-    .map(|r| r.text(0)))
-}
-
-/// Promote one queued job to pending.
-pub async fn promote_queued_job(pool: &DbPool, job_id: &str) -> Result<(), AppError> {
-    exec::execute(
+/// Promote one queued job to pending. Returns whether the guarded update
+/// applied — a job cancelled (or otherwise re-statused) between the caller's
+/// SELECT and this UPDATE stays cancelled.
+pub async fn promote_queued_job(pool: &DbPool, job_id: &str) -> Result<bool, AppError> {
+    let affected = exec::execute(
         pool,
         "UPDATE jobs SET status = 'pending', updated_at = datetime('now')
-         WHERE id = ?",
+         WHERE id = ? AND status = 'queued'",
         &[job_id.into()],
     )
     .await?;
-    Ok(())
+    Ok(affected > 0)
+}
+
+/// Promote, in one statement, the oldest queued job of every pipeline that
+/// has no pending/running job. Returns the promoted job ids (unordered).
+///
+/// This replaces the per-tick N+1 loop (`queued_pipeline_ids` → per pipeline
+/// `active_job_count` + `oldest_queued_job` + promote — 3 serial queries per
+/// pipeline every scheduler tick). The strict total order (`created_at`,
+/// then the unique `seq`) elects at most one job per pipeline even when
+/// several are queued, and the write-time `status = 'queued'` guard keeps a
+/// cancel that raced this tick from being resurrected.
+pub async fn promote_dispatchable_jobs(pool: &DbPool) -> Result<Vec<String>, AppError> {
+    Ok(exec::fetch_all(
+        pool,
+        "UPDATE jobs SET status = 'pending', updated_at = datetime('now')
+         WHERE status = 'queued'
+           AND NOT EXISTS (
+               SELECT 1 FROM jobs busy
+               WHERE busy.pipeline_id = jobs.pipeline_id
+                 AND busy.status IN ('pending', 'running')
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM jobs older
+               WHERE older.pipeline_id = jobs.pipeline_id
+                 AND older.status = 'queued'
+                 AND (older.created_at < jobs.created_at
+                      OR (older.created_at = jobs.created_at
+                          AND older.seq < jobs.seq))
+           )
+         RETURNING id",
+        &[],
+    )
+    .await?
+    .into_iter()
+    .map(|r| r.text(0))
+    .collect())
 }
 
 /// `(id, snapshot, created_at)` of every job still waiting for approval.

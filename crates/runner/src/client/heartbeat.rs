@@ -186,6 +186,9 @@ async fn send_heartbeat(
             host_id: config.runner.host_id.clone(),
             runner_instance_id: config.runner.instance_id.clone(),
         })
+        // Bounded like every other runtime call — reqwest's default is no
+        // timeout, and a hung Manager connection would stall this loop forever.
+        .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
         .map_err(|e| {
@@ -199,11 +202,20 @@ async fn send_heartbeat(
         anyhow::bail!("heartbeat returned {}", resp.status());
     }
 
-    let body = resp.json::<serde_json::Value>().await?;
-    let mut resp = body
-        .get("data")
-        .and_then(|d| serde_json::from_value::<HeartbeatResponse>(d.clone()).ok())
-        .unwrap_or_default();
+    // A corrupt or shape-changed body must fail the beat, not silently reset
+    // the policy: the caller keeps last-known-good on Err and retries, while
+    // the old `unwrap_or_default` reconfigured the runner (engines,
+    // max_concurrent) from an unparseable response.
+    let body = resp
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|e| anyhow::anyhow!("heartbeat response is not valid JSON: {e}"))?;
+    let data = body.get("data").ok_or_else(|| {
+        anyhow::anyhow!("heartbeat response missing 'data' — keeping last-known-good policy")
+    })?;
+    let mut resp: HeartbeatResponse = serde_json::from_value(data.clone()).map_err(|e| {
+        anyhow::anyhow!("heartbeat response malformed: {e} — keeping last-known-good policy")
+    })?;
     resp.policy.max_concurrent_jobs = resp.policy.max_concurrent_jobs.max(1);
     Ok(resp)
 }

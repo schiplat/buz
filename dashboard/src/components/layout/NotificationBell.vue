@@ -6,6 +6,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { sandboxHostsApi, type PendingChange } from '@/api/sandboxHosts'
 import { useAuthStore } from '@/stores/auth'
 import { formatLocalDateTime as formatDateTime } from '@/utils/time'
+import { usePoll } from '@/composables/usePoll'
 
 /** Pending-approval notifications for ops users: the bell shows the count of
  *  undecided grant/host-config changes; the dropdown lists them and deep-links
@@ -17,7 +18,6 @@ const open = ref(false)
 const loading = ref(false)
 const items = ref<PendingChange[]>([])
 const rootEl = ref<HTMLElement | null>(null)
-let poll: ReturnType<typeof setInterval> | null = null
 
 /** Ops users own approvals; others have nothing to act on. */
 const isOps = computed(() => auth.isOps)
@@ -56,15 +56,15 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') open.value = false
 }
 
+const enabled = computed(() => isOps.value)
+
+usePoll(refresh, 60_000, { enabled, pauseWhenHidden: true })
+
 onMounted(() => {
-  if (!isOps.value) return
-  void refresh()
-  poll = setInterval(refresh, 60_000)
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKeydown)
 })
 onUnmounted(() => {
-  if (poll) clearInterval(poll)
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onKeydown)
 })

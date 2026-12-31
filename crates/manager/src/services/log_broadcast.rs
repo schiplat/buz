@@ -1,9 +1,17 @@
 use chrono::Utc;
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
 use tokio::sync::broadcast;
 
 const REPLAY_CAPACITY: usize = 256;
+/// Sinks nobody subscribes to (headless jobs: cron/webhook triggers with no
+/// viewer) are swept after this idle window — the 256-chunk replay history of
+/// every terminal job would otherwise accumulate until the retention purge.
+/// A late viewer REST-loads the tail; the sink only serves the live stream.
+const SINK_IDLE_TTL: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+/// How often the hot write paths check for sweepable sinks.
+const SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
 /// A single log entry with step metadata for per-step grouping on the frontend.
 #[derive(Clone)]
@@ -42,6 +50,9 @@ impl LogEntry {
 struct JobSink {
     tx: broadcast::Sender<String>,
     history: std::collections::VecDeque<String>,
+    /// Last write — the idle-sweep clock (sweeps remove sinks with no
+    /// subscribers that have been silent past [`SINK_IDLE_TTL`]).
+    last_activity: Instant,
 }
 
 /// Broadcasts log chunks and job-status updates to connected WebSocket clients.
@@ -49,6 +60,9 @@ struct JobSink {
 pub struct LogBroadcaster {
     sinks: Arc<RwLock<HashMap<String, JobSink>>>,
     pipeline_sinks: Arc<RwLock<HashMap<String, JobSink>>>,
+    /// Shared by clones (Mutex is not Clone): every broadcaster handle
+    /// participates in the same sweep clock.
+    last_sweep: Arc<Mutex<Instant>>,
 }
 
 impl Default for LogBroadcaster {
@@ -62,10 +76,14 @@ impl LogBroadcaster {
         Self {
             sinks: Arc::new(RwLock::new(HashMap::new())),
             pipeline_sinks: Arc::new(RwLock::new(HashMap::new())),
+            last_sweep: Arc::new(Mutex::new(Instant::now())),
         }
     }
 
-    /// Get or create a JobSink — ensures history is retained even before any WS client connects.
+    /// Get or create a JobSink — ensures history is retained even before any WS
+    /// client connects. Also lazily sweeps sinks nobody subscribes to and that
+    /// have been idle past [`SINK_IDLE_TTL`] (checked every [`SWEEP_INTERVAL`]
+    /// on these already-hot write paths, so headless jobs cannot leak sinks).
     fn get_or_create(map: &Arc<RwLock<HashMap<String, JobSink>>>, key: &str) {
         let mut m = map.write().unwrap();
         m.entry(key.to_string()).or_insert_with(|| {
@@ -73,8 +91,35 @@ impl LogBroadcaster {
             JobSink {
                 tx,
                 history: std::collections::VecDeque::with_capacity(REPLAY_CAPACITY),
+                last_activity: Instant::now(),
             }
         });
+    }
+
+    /// Remove sinks with zero subscribers whose last write is older than
+    /// [`SINK_IDLE_TTL`]. A viewer connecting right after a sweep gets an
+    /// empty WS replay — they REST-load the log tail, the sink is only the
+    /// live channel.
+    fn sweep_idle_sinks(&self) {
+        let now = Instant::now();
+        let sweep = |map: &Arc<RwLock<HashMap<String, JobSink>>>| {
+            let mut m = map.write().unwrap();
+            m.retain(|_, sink| {
+                sink.tx.receiver_count() > 0
+                    || now.duration_since(sink.last_activity) < SINK_IDLE_TTL
+            });
+        };
+        sweep(&self.sinks);
+        sweep(&self.pipeline_sinks);
+        *self.last_sweep.lock().unwrap() = now;
+    }
+
+    /// Run the idle sweep at most once per [`SWEEP_INTERVAL`] (called on the
+    /// hot write paths — no background task needed).
+    fn maybe_sweep(&self) {
+        if self.last_sweep.lock().unwrap().elapsed() >= SWEEP_INTERVAL {
+            self.sweep_idle_sinks();
+        }
     }
 
     /// Subscribe to log chunks for a given job.
@@ -97,9 +142,11 @@ impl LogBroadcaster {
     /// Push a new log entry to all subscribers of the given job.
     /// Lazily creates the sink so history is retained even before any WS client connects.
     pub fn broadcast(&self, job_id: &str, step_order: i32, level: Option<&str>, content: &str) {
+        self.maybe_sweep();
         Self::get_or_create(&self.sinks, job_id);
         let mut map = self.sinks.write().unwrap();
         if let Some(sink) = map.get_mut(job_id) {
+            sink.last_activity = Instant::now();
             let entry = LogEntry::new(step_order, level, content);
             let json = entry.to_json_string();
             // Keep a bounded history ring for late joiners
@@ -138,11 +185,13 @@ impl LogBroadcaster {
     /// Broadcast a job status update to both job-level and pipeline-level subscribers.
     /// Lazily creates sinks so history is retained even before any WS client connects.
     pub fn broadcast_status(&self, job_id: &str, pipeline_id: &str, status_json: &str) {
+        self.maybe_sweep();
         // ── Job-level subscribers ──
         Self::get_or_create(&self.sinks, job_id);
         {
             let mut map = self.sinks.write().unwrap();
             if let Some(sink) = map.get_mut(job_id) {
+                sink.last_activity = Instant::now();
                 let msg = format!(r#"{{"type":"status","data":{}}}"#, status_json);
                 if sink.history.len() >= REPLAY_CAPACITY {
                     sink.history.pop_front();
@@ -158,6 +207,7 @@ impl LogBroadcaster {
         {
             let mut map = self.pipeline_sinks.write().unwrap();
             if let Some(sink) = map.get_mut(pipeline_id) {
+                sink.last_activity = Instant::now();
                 let msg = format!(
                     r#"{{"type":"status","job_id":"{}","data":{}}}"#,
                     job_id, status_json
@@ -187,5 +237,64 @@ impl LogBroadcaster {
     /// Number of active pipeline-level status sinks (health/observability signal).
     pub fn pipeline_sink_count(&self) -> usize {
         self.pipeline_sinks.read().unwrap().len()
+    }
+}
+
+#[cfg(test)]
+mod idle_sweep_tests {
+    use super::*;
+
+    #[test]
+    fn idle_unsubscribed_sink_is_swept_but_subscribed_one_survives() {
+        let bc = LogBroadcaster::new();
+
+        // A headless job: chunks written, nobody ever subscribes — and its
+        // last write backdated past the TTL.
+        bc.broadcast("headless-job", 0, None, "out\n");
+        bc.broadcast_status("headless-job", "pipe-1", "{}");
+        // A watched job: someone holds a receiver (fresh writes, too).
+        let _rx = bc.subscribe("watched-job");
+        bc.broadcast("watched-job", 0, None, "out\n");
+
+        let stale = Instant::now() - SINK_IDLE_TTL - std::time::Duration::from_secs(1);
+        {
+            let mut sinks = bc.sinks.write().unwrap();
+            sinks.get_mut("headless-job").unwrap().last_activity = stale;
+            sinks.get_mut("watched-job").unwrap().last_activity = stale;
+        }
+        {
+            let mut pipes = bc.pipeline_sinks.write().unwrap();
+            pipes.get_mut("pipe-1").unwrap().last_activity = stale;
+        }
+
+        // Force the sweep through the hot path (interval backdated first).
+        *bc.last_sweep.lock().unwrap() = Instant::now() - SWEEP_INTERVAL;
+        bc.broadcast("watched-job", 1, None, "out\n");
+
+        assert_eq!(bc.job_sink_count(), 1, "only the subscribed sink survives");
+        assert_eq!(bc.pipeline_sink_count(), 0, "idle pipeline sink swept");
+
+        // A fresh write to the swept job re-creates its sink lazily.
+        bc.broadcast("headless-job", 1, None, "more\n");
+        assert_eq!(bc.job_sink_count(), 2);
+    }
+
+    #[test]
+    fn sweep_respects_sweep_interval_without_forcing() {
+        let bc = LogBroadcaster::new();
+        bc.broadcast("j", 0, None, "x\n");
+        // Backdate the sink but leave the sweep interval fresh — the hot path
+        // must not sweep yet.
+        {
+            let mut sinks = bc.sinks.write().unwrap();
+            sinks.get_mut("j").unwrap().last_activity =
+                Instant::now() - SINK_IDLE_TTL - std::time::Duration::from_secs(1);
+        }
+        bc.broadcast("j", 1, None, "y\n");
+        assert_eq!(
+            bc.job_sink_count(),
+            1,
+            "no sweep before the interval elapses"
+        );
     }
 }

@@ -838,16 +838,14 @@ async fn heartbeat_monitor_and_cron_queue() {
         .execute(&pg)
         .await
         .expect("dispatch job");
-    let stale = runners::stale_online_runners(&db, 90)
+    // One statement flips and reports the same rows.
+    let stale = runners::retire_stale_runners(&db, 90)
         .await
-        .expect("stale list");
+        .expect("stale sweep");
     assert_eq!(
         stale,
         vec![("runner-x".to_string(), "runner-x".to_string())]
     );
-    runners::mark_stale_runners_offline(&db, 90)
-        .await
-        .expect("sweep");
     let orphans = runners::orphaned_job_ids(&db, "runner-x")
         .await
         .expect("orphans");

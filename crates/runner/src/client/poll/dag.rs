@@ -198,22 +198,12 @@ pub(super) async fn execute(
         crate::config::DockerConfigIsolation::Shared => None,
     };
 
-    let pipeline_secret_keys: std::collections::HashSet<String> = task
-        .get("secrets")
-        .and_then(|v| v.as_object())
-        .map(|obj| obj.keys().cloned().collect())
-        .unwrap_or_default();
-    let secret_mask_values: Vec<String> = task
-        .get("secrets")
-        .and_then(|v| v.as_object())
-        .map(|obj| {
-            obj.values()
-                .filter_map(|v| v.as_str())
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    // Same redaction inputs as the sequential loop (`job_secret_mask_inputs`):
+    // catalog keys, values, and the job-level `secret_env_keys` /
+    // `masking_input_keys` (+ `INPUT_*` forms). Building these inline here
+    // once dropped the latter two — masking:true trigger inputs echoed
+    // unmasked in `needs:` pipelines.
+    let (pipeline_secret_keys, secret_mask_values) = super::job_secret_mask_inputs(task);
 
     // Job base env: trigger inputs + expanded pipeline env + BUZ_* metadata
     // (same construction as the sequential loop).

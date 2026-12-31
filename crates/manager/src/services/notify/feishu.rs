@@ -14,9 +14,7 @@ impl FeishuChannel {
     pub fn from_webhook(webhook_url: String) -> Self {
         Self {
             webhook_url,
-            client: crate::http_util::client_builder()
-                .build()
-                .expect("reqwest client build cannot fail"),
+            client: super::shared_notify_client(),
         }
     }
 }

@@ -20,9 +20,7 @@ impl WebhookChannel {
     pub fn from_url(url: String) -> Self {
         Self {
             url,
-            client: crate::http_util::client_builder()
-                .build()
-                .expect("reqwest client build cannot fail"),
+            client: super::shared_notify_client(),
         }
     }
 }

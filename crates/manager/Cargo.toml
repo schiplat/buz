@@ -21,7 +21,9 @@ axum = { version = "0.8", features = ["ws"] }
 utoipa = { version = "5", features = ["axum_extras"] }
 axum-server = { version = "0.7", features = ["tls-rustls"] }
 tokio.workspace = true
-tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+# compression-gzip: the SPA is served through CompressionLayer (wire gzip
+# with Vary; Accept-Encoding handled by the layer — see frontend.rs).
+tower-http = { version = "0.6", features = ["cors", "trace", "fs", "compression-gzip"] }
 futures-util = "0.3"
 rust-embed = "8"
 mime_guess = "2"

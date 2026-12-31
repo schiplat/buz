@@ -1,11 +1,19 @@
 use crate::config::RunnerConfig;
+use crate::services::log_broadcast::LogBroadcaster;
 use crate::store::exec::DbPool;
 use std::time::Duration;
 use tokio::time;
 
 /// Periodically scan for runners whose last heartbeat is older than
-/// `heartbeat_timeout_seconds` and mark them as `offline`.
-pub fn spawn_monitor(pool: DbPool, runner_config: RunnerConfig) {
+/// `heartbeat_timeout_seconds` and mark them as `offline`, failing their
+/// orphaned jobs through the same terminal fan-out as the API paths.
+pub fn spawn_monitor(
+    pool: DbPool,
+    runner_config: RunnerConfig,
+    jwt_secret: String,
+    public_base_url: String,
+    broadcast: LogBroadcaster,
+) {
     let default_secs = runner_config.heartbeat_timeout_seconds;
     tokio::spawn(async move {
         tracing::info!(
@@ -23,9 +31,11 @@ pub fn spawn_monitor(pool: DbPool, runner_config: RunnerConfig) {
                 crate::services::platform_settings::heartbeat_timeout_seconds(&pool, default_secs)
                     .await;
 
-            // Fetch the runners that should be marked offline
+            // Mark stale runners offline atomically, and get the rows that
+            // actually flipped (id, name) — one statement instead of the old
+            // SELECT + UPDATE pair that could disagree with itself.
             let stale_rows =
-                match crate::store::runners::stale_online_runners(&pool, timeout_secs).await {
+                match crate::store::runners::retire_stale_runners(&pool, timeout_secs).await {
                     Ok(r) => r,
                     Err(e) => {
                         tracing::error!("Runner monitor query failed: {e}");
@@ -37,18 +47,10 @@ pub fn spawn_monitor(pool: DbPool, runner_config: RunnerConfig) {
                 continue;
             }
 
-            // Mark them offline
-            let count = match crate::store::runners::mark_stale_runners_offline(&pool, timeout_secs)
-                .await
-            {
-                Ok(n) => n,
-                Err(e) => {
-                    tracing::error!("Runner monitor update failed: {e}");
-                    continue;
-                }
-            };
-
-            tracing::info!("Runner monitor: marked {count} runner(s) as offline");
+            tracing::info!(
+                "Runner monitor: marked {} runner(s) as offline",
+                stale_rows.len()
+            );
 
             // Log an event for each stale runner
             for (id, name) in &stale_rows {
@@ -61,19 +63,52 @@ pub fn spawn_monitor(pool: DbPool, runner_config: RunnerConfig) {
                 .await;
 
                 // ── Fail any running/pending jobs left behind by this runner ──
-                let orphaned = crate::store::runners::orphaned_job_ids(&pool, id)
-                    .await
-                    .unwrap_or_default();
+                // A failed read here must not strand jobs in "running" forever
+                // (they hold lease budget until expiry), so errors are logged,
+                // never swallowed.
+                let orphaned = match crate::store::runners::orphaned_job_ids(&pool, id).await {
+                    Ok(jobs) => jobs,
+                    Err(e) => {
+                        tracing::error!(
+                            "Runner monitor: orphan scan for runner '{name}' failed: {e}"
+                        );
+                        continue;
+                    }
+                };
 
                 for job_id in &orphaned {
-                    crate::store::jobs::fail_orphaned_job(
+                    match crate::store::jobs::fail_orphaned_job(
                         &pool,
                         job_id,
                         &format!(
                             "==> RUNNER LOST\nRunner '{name}' went offline while executing this job. The job has been marked as failed.\n"
                         ),
                     )
-                    .await;
+                    .await
+                    {
+                        Ok(applied) => {
+                            if applied {
+                                // Same terminal-state fan-out as the API paths:
+                                // notify channels + a WS status broadcast, so
+                                // watchers see the runner-lost failure live.
+                                crate::services::transition::announce_job_status_ctx(
+                                    &pool,
+                                    &jwt_secret,
+                                    &public_base_url,
+                                    &broadcast,
+                                    job_id,
+                                    "failed",
+                                    true,
+                                )
+                                .await;
+                            }
+                        }
+                        Err(e) => {
+                            tracing::error!(
+                                "Runner monitor: failed to fail orphaned job {job_id}: {e}"
+                            );
+                        }
+                    }
                 }
 
                 if !orphaned.is_empty() {

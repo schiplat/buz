@@ -56,43 +56,6 @@ pub async fn log_runner_event(pool: &DbPool, runner_id: &str, event_type: &str, 
     }
 }
 
-/// `(id, name)` of online, unfrozen runners whose last heartbeat is older
-/// than `timeout_secs` — the monitor's stale set.
-pub async fn stale_online_runners(
-    pool: &DbPool,
-    timeout_secs: i64,
-) -> Result<Vec<(String, String)>, AppError> {
-    let cutoff = format!("-{timeout_secs} seconds");
-    Ok(exec::fetch_all(
-        pool,
-        "SELECT id, name FROM runners
-         WHERE status = 'online'
-           AND is_frozen = 0
-           AND last_seen < datetime('now', ?)",
-        &[cutoff.into()],
-    )
-    .await?
-    .into_iter()
-    .map(|r| (r.text(0), r.text(1)))
-    .collect())
-}
-
-/// Flip the stale set to `offline`; returns the rows affected.
-pub async fn mark_stale_runners_offline(pool: &DbPool, timeout_secs: i64) -> Result<u64, AppError> {
-    let cutoff = format!("-{timeout_secs} seconds");
-    Ok(exec::execute(
-        pool,
-        "UPDATE runners
-         SET status = 'offline',
-             updated_at = datetime('now')
-         WHERE status = 'online'
-           AND is_frozen = 0
-           AND last_seen < datetime('now', ?)",
-        &[cutoff.into()],
-    )
-    .await?)
-}
-
 /// Ids of jobs still running/pending on a runner that just went offline.
 pub async fn orphaned_job_ids(pool: &DbPool, runner_id: &str) -> Result<Vec<String>, AppError> {
     Ok(exec::fetch_all(
@@ -957,14 +920,15 @@ pub async fn update_claim_strategy(
 }
 
 /// Concurrency budget of one runner (`max_concurrent_jobs`, at least 1).
+/// DB errors propagate — defaulting to a budget on failure would fail the
+/// capacity gate open (runners oversell while the store is unhealthy).
 pub async fn max_concurrent_of(pool: &DbPool, id: &str) -> Result<i64, AppError> {
     Ok(exec::fetch_scalar_i64(
         pool,
         "SELECT max_concurrent_jobs FROM runners WHERE id = ?",
         &[id.into()],
     )
-    .await
-    .unwrap_or(1)
+    .await?
     .max(1))
 }
 
@@ -982,14 +946,15 @@ pub async fn running_job_count_tx(tx: &mut DbTx<'_>, id: &str) -> Result<i64, Ap
 }
 
 /// Jobs currently running on this runner — the capacity gate's occupancy.
+/// DB errors propagate: a 0 on failure would report an idle runner and let
+/// it claim past its budget.
 pub async fn running_job_count(pool: &DbPool, id: &str) -> Result<i64, AppError> {
     Ok(exec::fetch_scalar_i64(
         pool,
         "SELECT COUNT(*) FROM jobs WHERE runner_id = ? AND status = 'running'",
         &[id.into()],
     )
-    .await
-    .unwrap_or(0))
+    .await?)
 }
 
 /// `(is_frozen, restart_requested)` — the poll dispatch gate.
@@ -1017,26 +982,26 @@ pub async fn long_poll_gate(pool: &DbPool, id: &str) -> Result<(i64, i64), AppEr
 }
 
 /// `(team_id, labels-json)` — the claim path's dispatch boundary and label set.
+/// One SELECT (this used to be two round-trips against the same row on every
+/// poll). A missing row is an error, not a default: deletion must stop the
+/// runner from claiming, and this read is the claim path's last chance to
+/// notice the row is gone (`dispatch_gate` treats a missing row as "not
+/// frozen" and would let the poll proceed).
 pub async fn team_and_labels(
     pool: &DbPool,
     id: &str,
 ) -> Result<(Option<String>, String), AppError> {
-    let team_id = exec::fetch_optional(
+    let row = exec::fetch_optional(
         pool,
-        "SELECT team_id FROM runners WHERE id = ?",
+        "SELECT team_id, labels FROM runners WHERE id = ?",
         &[id.into()],
     )
     .await?
-    .ok_or(sqlx::Error::RowNotFound)?
-    .opt_text(0);
-    let labels_raw = exec::fetch_optional(
-        pool,
-        "SELECT labels FROM runners WHERE id = ?",
-        &[id.into()],
-    )
-    .await?
-    .map(|r| r.text(0));
-    Ok((team_id, labels_raw.unwrap_or_else(|| "[]".into())))
+    .ok_or(sqlx::Error::RowNotFound)?;
+    Ok((
+        row.opt_text(0),
+        row.opt_text(1).unwrap_or_else(|| "[]".into()),
+    ))
 }
 
 /// `(execution_mode, host_id, sandbox_instance_id, claim_strategy)` — the
@@ -1170,6 +1135,35 @@ pub async fn claim_candidates(
             })
             .collect(),
     )
+}
+
+/// Mark stale runners offline in one atomic step, returning the rows that
+/// flipped (`id`, `name`) for event logging and orphan cleanup.
+///
+/// This replaces the SELECT + UPDATE pair that re-ran the same WHERE on
+/// every 15s monitor tick: between the two statements a heartbeat could
+/// land and un-stale the runner, marking it offline with no stale rows
+/// logged — or vice versa. One statement flips and reports the same rows.
+pub async fn retire_stale_runners(
+    pool: &DbPool,
+    timeout_secs: i64,
+) -> Result<Vec<(String, String)>, AppError> {
+    let cutoff = format!("-{timeout_secs} seconds");
+    Ok(exec::fetch_all(
+        pool,
+        "UPDATE runners
+         SET status = 'offline',
+             updated_at = datetime('now')
+         WHERE status = 'online'
+           AND is_frozen = 0
+           AND last_seen < datetime('now', ?)
+         RETURNING id, name",
+        &[cutoff.into()],
+    )
+    .await?
+    .into_iter()
+    .map(|r| (r.text(0), r.text(1)))
+    .collect())
 }
 
 /// True when the team row exists — the runner team binding check.
@@ -1564,15 +1558,24 @@ pub async fn acknowledge_cancelled(
     runner_id: &str,
     ids: &[String],
 ) -> Result<(), AppError> {
-    for id in ids {
-        exec::execute(
-            pool,
-            "UPDATE jobs SET cancel_ack_pending = 0 \
-             WHERE id = ? AND runner_id = ? AND status = 'cancelled' AND cancel_ack_pending = 1",
-            &[id.as_str().into(), runner_id.into()],
-        )
-        .await?;
+    if ids.is_empty() {
+        return Ok(());
     }
+    // One statement: `id IN (…)` with one bind per id (the delivery list is
+    // bounded at 32 — see pending_cancelled_for_delivery).
+    let placeholders: Vec<String> = (0..ids.len()).map(|_| "?".to_string()).collect();
+    let sql = format!(
+        "UPDATE jobs SET cancel_ack_pending = 0 \
+         WHERE runner_id = ? AND status = 'cancelled' AND cancel_ack_pending = 1 \
+           AND id IN ({})",
+        placeholders.join(", ")
+    );
+    let mut binds: Vec<SqlValue> = Vec::with_capacity(ids.len() + 1);
+    binds.push(runner_id.into());
+    for id in ids {
+        binds.push(id.as_str().into());
+    }
+    exec::execute(pool, &sql, &binds).await?;
     Ok(())
 }
 

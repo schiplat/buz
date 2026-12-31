@@ -77,11 +77,20 @@ fn ssh_env_command_drops_buz_env_path() {
     let mut env = HashMap::new();
     env.insert("BUZ_ENV".into(), "/tmp/buz-runner/job/.buz/env".into());
     env.insert("APP_VERSION".into(), "1.2.3".into());
-    let cmd = build_ssh_env_command("deploy", &env);
+    let (cmd, script) = build_ssh_env_command("deploy", &env);
+    // BUZ_ENV never crosses; other vars ride the stdin script, not the argv.
+    assert!(script.is_some());
+    let script = script.unwrap();
     assert!(!cmd.contains("BUZ_ENV="), "{cmd}");
+    assert!(!script.contains("BUZ_ENV="), "{script}");
+    assert!(!cmd.contains("export APP_VERSION="), "{cmd}");
     // Dynamic values still reach the remote host as ordinary vars.
-    assert!(cmd.contains("export APP_VERSION='1.2.3'"), "{cmd}");
-    assert!(cmd.contains("export INPUT_APP_VERSION='1.2.3'"), "{cmd}");
+    assert!(script.contains("export APP_VERSION='1.2.3'"), "{script}");
+    assert!(
+        script.contains("export INPUT_APP_VERSION='1.2.3'"),
+        "{script}"
+    );
+    assert!(cmd.contains("eval \"$(cat)\"; deploy"), "{cmd}");
 }
 
 #[test]
@@ -151,29 +160,38 @@ fn ssh_env_command_prepends_set_e_and_exports_both_forms() {
     env.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
     env.insert("deploy_token".into(), "tok-secret-value".into());
 
-    let cmd = build_ssh_env_command("echo hi\n", &env);
+    let (cmd, script) = build_ssh_env_command("echo hi\n", &env);
     assert!(cmd.starts_with("set -e; "), "{cmd}");
-    assert!(cmd.contains("export GIT_TERMINAL_PROMPT='0'"), "{cmd}");
+    // Secret values stay off the command string: only the stdin script
+    // carries the exports (`ps` on the target host reads argv, not stdin).
+    assert!(!cmd.contains("tok-secret-value"), "{cmd}");
+    let script = script.expect("env script for non-empty env");
     assert!(
-        cmd.contains("export INPUT_GIT_TERMINAL_PROMPT='0'"),
-        "{cmd}"
+        script.contains("export GIT_TERMINAL_PROMPT='0'"),
+        "{script}"
     );
     assert!(
-        cmd.contains("export deploy_token='tok-secret-value'"),
-        "{cmd}"
+        script.contains("export INPUT_GIT_TERMINAL_PROMPT='0'"),
+        "{script}"
     );
     assert!(
-        cmd.contains("export INPUT_DEPLOY_TOKEN='tok-secret-value'"),
-        "{cmd}"
+        script.contains("export deploy_token='tok-secret-value'"),
+        "{script}"
     );
+    assert!(
+        script.contains("export INPUT_DEPLOY_TOKEN='tok-secret-value'"),
+        "{script}"
+    );
+    assert!(cmd.contains("eval \"$(cat)\"; echo hi\n"), "{cmd}");
     assert!(cmd.ends_with("echo hi\n"), "{cmd}");
 }
 
 #[test]
 fn ssh_env_command_empty_env_skips_exports() {
     let env = HashMap::new();
-    let cmd = build_ssh_env_command("true\n", &env);
+    let (cmd, script) = build_ssh_env_command("true\n", &env);
     assert_eq!(cmd, "set -e; true\n");
+    assert!(script.is_none(), "no eval/read for an empty env: {cmd}");
 }
 
 #[test]
@@ -822,15 +840,20 @@ fn ssh_env_command_creates_docker_config_dir_before_exports() {
         "DOCKER_CONFIG".to_string(),
         "/tmp/buz-docker-job-1".to_string(),
     );
-    let cmd = build_ssh_env_command("docker pull reg.example/app:1\n", &env);
+    let (cmd, script) = build_ssh_env_command("docker pull reg.example/app:1\n", &env);
     assert!(cmd.starts_with("set -e; "), "{cmd}");
+    // The mkdir stays on the command string (a path, not a secret) and runs
+    // before the stdin-sourced exports assign DOCKER_CONFIG.
     let mkdir_pos = cmd
         .find("mkdir -p '/tmp/buz-docker-job-1'")
         .expect("mkdir prefix");
-    let export_pos = cmd
-        .find("export DOCKER_CONFIG=")
-        .expect("docker config export");
-    assert!(mkdir_pos < export_pos, "mkdir must precede exports: {cmd}");
+    let eval_pos = cmd.find("eval \"$(cat)\"").expect("stdin source point");
+    let script = script.as_deref().expect("env script");
+    assert!(
+        script.contains("export DOCKER_CONFIG="),
+        "docker config export present: {script}"
+    );
+    assert!(mkdir_pos < eval_pos, "mkdir must precede the source: {cmd}");
 }
 
 // ── Cancel delivery over the claim channel ──
@@ -963,4 +986,64 @@ fn active_runner_uses_short_poll_to_refresh_capacity_snapshot() {
     assert_eq!(runner::client::poll::poll_wait_seconds(0), 45);
     assert_eq!(runner::client::poll::poll_wait_seconds(1), 2);
     assert_eq!(runner::client::poll::poll_wait_seconds(8), 2);
+}
+
+// ── job redaction inputs: one builder for both execution paths ──
+
+#[test]
+fn job_secret_mask_inputs_covers_catalog_env_and_masking_keys() {
+    let task = serde_json::json!({
+        "job_id": "j1",
+        "secrets": { "registry_password": "pw-value", "empty_one": "" },
+        "secret_env_keys": ["ACR_PERSONAL", "DB_URL"],
+        "masking_input_keys": ["deploy_token"]
+    });
+
+    let (keys, values) = runner::client::poll::job_secret_mask_inputs(&task);
+
+    // Catalog keys (and raw values) from `secrets`...
+    assert!(keys.contains("registry_password"));
+    assert!(values.iter().any(|v| v == "pw-value"));
+    // ...empty values are not mask needles.
+    assert!(!values.iter().any(|v| v.is_empty()));
+    // Manager-marked secret-sourced env keys.
+    assert!(keys.contains("ACR_PERSONAL"));
+    assert!(keys.contains("DB_URL"));
+    // Trigger inputs marked masking: true, in both key forms.
+    assert!(keys.contains("deploy_token"));
+    assert!(keys.contains("INPUT_DEPLOY_TOKEN"));
+}
+
+#[test]
+fn job_secret_mask_inputs_tolerates_missing_fields() {
+    let (keys, values) = runner::client::poll::job_secret_mask_inputs(&serde_json::json!({}));
+    assert!(keys.is_empty());
+    assert!(values.is_empty());
+}
+
+// ── docker env-file sweep ──
+
+#[test]
+fn clean_job_docker_env_files_removes_only_env_fragments() {
+    let dir = tempfile::tempdir().unwrap();
+    let buz = dir.path().join(".buz");
+    std::fs::create_dir_all(&buz).unwrap();
+    std::fs::write(buz.join("docker-env-0"), "TOKEN=x\n").unwrap();
+    std::fs::write(buz.join("docker-env-3"), "TOKEN=y\n").unwrap();
+    std::fs::write(buz.join("env"), "STEP_OUT=1\n").unwrap();
+    std::fs::write(buz.join("env-1"), "KEEP=1\n").unwrap();
+
+    runner::client::poll::clean_job_docker_env_files(dir.path().to_str().unwrap());
+
+    assert!(!buz.join("docker-env-0").exists());
+    assert!(!buz.join("docker-env-3").exists());
+    assert!(buz.join("env").exists(), "$BUZ_ENV file untouched");
+    assert!(buz.join("env-1").exists(), "dag fragment untouched");
+}
+
+#[test]
+fn clean_job_docker_env_files_tolerates_missing_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    // No .buz dir at all — must be a no-op, not an error.
+    runner::client::poll::clean_job_docker_env_files(dir.path().to_str().unwrap());
 }

@@ -153,3 +153,38 @@ pub fn mask_secrets_forced(text: &str, secrets: &[String]) -> String {
         None => text.to_string(),
     }
 }
+
+/// Prebuilt two-pass masker for a step's **fixed** secret lists.
+///
+/// [`mask_secrets`] / [`mask_secrets_forced`] rebuild their Aho–Corasick
+/// automata on every call — fine for one-shot summaries, wasteful for chatty
+/// output where the lists never change between chunks (the automata were
+/// recompiled per log chunk). Build once per step, reuse per chunk.
+pub struct Masker {
+    normal: Option<(aho_corasick::AhoCorasick, usize)>,
+    forced: Option<(aho_corasick::AhoCorasick, usize)>,
+}
+
+impl Masker {
+    /// `secrets` use the 3-char floor; `forced` is length-independent
+    /// (rendered `.env` values).
+    pub fn new(secrets: &[String], forced: &[String]) -> Self {
+        Self {
+            normal: build_masker(secrets, false),
+            forced: build_masker(forced, true),
+        }
+    }
+
+    /// Value masking first, then forced masking — the same two passes as
+    /// `mask_secrets_forced(mask_secrets(..))`.
+    pub fn mask(&self, text: &str) -> String {
+        let masked = match &self.normal {
+            Some((ac, count)) => ac.replace_all(text, &vec!["***"; *count]),
+            None => text.to_string(),
+        };
+        match &self.forced {
+            Some((ac, count)) => ac.replace_all(&masked, &vec!["***"; *count]),
+            None => masked,
+        }
+    }
+}
