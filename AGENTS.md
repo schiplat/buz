@@ -32,6 +32,7 @@ gaps on this list, not from CI.
 | SSH fan-out e2e | `BUZ_SSH_E2E=1` on Linux + sshd | **CI-only** (skipped locally by design, see the test header) |
 | Dashboard build | `(cd dashboard && npm run build)` | Runs `vue-tsc` **typecheck + vite** — rerun after ANY `.vue`/`.ts` edit |
 | Dashboard tests | `(cd dashboard && npm test)` | vitest does **not** typecheck and only compiles files its tests import — a page with no direct test import can hold a syntax error that only the build catches |
+| npm audit | `(cd dashboard && npm audit --omit=dev --audit-level=high)` | **Release-gate only** — CI does not run it, the release preflight does (the v2.1.22 tag failed here on an axios high advisory that CI never saw). Run before tagging |
 
 Ordering rules learned from misses:
 
