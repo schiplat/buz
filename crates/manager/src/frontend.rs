@@ -1,5 +1,9 @@
 //! Serve the Vue SPA from assets embedded in the binary (rust-embed).
 //! Optional disk override via `--frontend` / `BUZ_FRONTEND_DIR` for local UI work.
+//!
+//! Wire compression is the router's `CompressionLayer` (see main.rs); this
+//! module only moves the embedded bytes into the response without an extra
+//! heap copy.
 
 use axum::{
     body::Body,
@@ -20,19 +24,28 @@ pub async fn embedded_handler(uri: Uri) -> impl IntoResponse {
     let path = if path.is_empty() { "index.html" } else { path };
 
     match EmbeddedAssets::get(path) {
-        Some(file) => asset_response(path, file.data.as_ref()),
+        Some(file) => asset_response(path, &file),
         None => match EmbeddedAssets::get("index.html") {
-            Some(file) => asset_response("index.html", file.data.as_ref()),
+            Some(file) => asset_response("index.html", &file),
             None => (StatusCode::NOT_FOUND, "frontend not embedded").into_response(),
         },
     }
 }
 
-fn asset_response(path: &str, data: &[u8]) -> Response<Body> {
+/// Move embedded bytes into a body without an extra heap copy. Embedded
+/// assets come back as `Cow::Borrowed` (a slice of the static binary) —
+/// `Body::from` consumes it directly instead of the `to_vec()` heap copy
+/// per request this used to pay.
+fn asset_response(path: &str, file: &rust_embed::EmbeddedFile) -> Response<Body> {
     let mime = mime_guess::from_path(path)
         .first_or_octet_stream()
         .to_string();
-    let mut res = Response::new(Body::from(data.to_vec()));
+    let mut res = Response::new(match &file.data {
+        // Borrowed: a slice of the static binary — zero copy.
+        std::borrow::Cow::Borrowed(bytes) => Body::from(*bytes),
+        // Owned: the debug/disk-live path — one unavoidable copy.
+        std::borrow::Cow::Owned(bytes) => Body::from(bytes.clone()),
+    });
     *res.status_mut() = StatusCode::OK;
     if let Ok(v) = HeaderValue::from_str(&mime) {
         res.headers_mut().insert(header::CONTENT_TYPE, v);

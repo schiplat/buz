@@ -54,7 +54,7 @@ async fn fresh_database_applies_baseline_and_records_it() {
     assert_eq!(indexed, 1, "definition-name uniqueness must be enforced");
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
 }
 
@@ -75,7 +75,7 @@ async fn recorded_version_is_not_replayed() {
     .unwrap();
     sqlx::query(
         "INSERT INTO schema_migrations (version) VALUES
-            (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11)",
+            (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12)",
     )
     .execute(&pool)
     .await
@@ -89,7 +89,7 @@ async fn recorded_version_is_not_replayed() {
     );
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
 }
 
@@ -168,7 +168,7 @@ async fn second_run_changes_nothing() {
 
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
 }
 
@@ -184,6 +184,10 @@ async fn v8_backfills_owner_group_and_normalizes_bindings() {
         )",
         "INSERT INTO schema_migrations (version) VALUES (1), (2), (3), (4), (5), (6), (7)",
         "CREATE TABLE teams (id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE)",
+        // The v1 baseline owns these tables, so any real pre-v8 database has
+        // them — later index migrations (v12) create indexes on them.
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+        "CREATE TABLE job_logs (id TEXT PRIMARY KEY, job_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, step_order INTEGER NOT NULL DEFAULT 0)",
         "CREATE TABLE pipelines (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, team_id TEXT NOT NULL DEFAULT '',
             owner_group TEXT NOT NULL DEFAULT ''
@@ -274,6 +278,6 @@ async fn v8_backfills_owner_group_and_normalizes_bindings() {
     }
     assert_eq!(
         recorded_versions(&pool).await,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
 }

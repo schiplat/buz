@@ -343,6 +343,10 @@ async fn postgres_statements_are_declared() {
 /// Each entry is the *shape* that must stay present in `src/store/`. Keeping the
 /// list exhaustive is the point: the test fails when the two sets differ.
 const EXPECTED_DYNAMIC_SHAPES: &[&str] = &[
+    // runners.rs acknowledge_cancelled — the delivery list is bounded at 32,
+    // one bind per id.
+    "UPDATE jobs SET cancel_ack_pending = 0 WHERE runner_id = ? AND status = 'cancelled' AND cancel_ack_pending = 1 AND id IN ({})",
+
     "SELECT COUNT(*) FROM audit_logs {where_sql}",
     "SELECT id, created_at, actor_user_id, actor_username, action, resource_type, resource_id, resource_name, team_id, before_json, after_json, meta_json, ip FROM audit_logs {where_sql}",
     "SELECT id, created_at, actor_user_id, actor_username, action, resource_type, resource_id, resource_name, team_id, before_json, after_json, meta_json, ip FROM audit_logs WHERE action IN ({placeholders}) ORDER BY created_at DESC LIMIT ? OFFSET ?",

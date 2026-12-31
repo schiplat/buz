@@ -26,10 +26,10 @@ pub async fn purge_expired_debug_logs(
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))?;
         // Drop the in-memory sink: `broadcast()` retained up to 256 unredacted
-        // chunks per job regardless of WS clients, and `cleanup()` normally
-        // only runs on WS disconnect — so without this a non-admin could
-        // replay the plaintext chunks via the job log stream after the DB rows
-        // (and the admin-only gate) are gone.
+        // chunks per job regardless of WS clients — the idle sweep (15 min,
+        // log_broadcast) removes ordinary sinks, but unredacted debug chunks
+        // must never survive the DB purge (a non-admin could replay them via
+        // the job log stream after the admin-only gate is gone).
         broadcaster.cleanup(job_id);
     }
 

@@ -46,6 +46,7 @@ pub const PG_MIGRATIONS: &[(i64, &str)] = &[
         include_str!("migrations/pg/009_oidc_settings_claim_auth.sql"),
     ),
     (10, include_str!("migrations/pg/010_failure_summary.sql")),
+    (11, include_str!("migrations/pg/011_jobs_indexes.sql")),
 ];
 
 #[cfg(feature = "postgres")]

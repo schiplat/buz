@@ -19,6 +19,23 @@ use crate::store::exec::DbPool;
 pub use feishu::{build_feishu_card, FeishuChannel};
 pub use webhook::{build_webhook_payload, WebhookChannel};
 
+/// HTTP client shared by every notify channel send.
+///
+/// Channels are constructed per event, but the client is static config and
+/// `reqwest::Client` wraps a connection pool meant to be reused — one client
+/// per event would drop every keep-alive connection and re-initialize the
+/// TLS backend each time.
+pub(crate) fn shared_notify_client() -> reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            crate::http_util::client_builder()
+                .build()
+                .expect("static notify client config")
+        })
+        .clone()
+}
+
 /// Job context passed to every notify channel.
 #[derive(Debug, Clone)]
 pub struct NotifyEvent {
@@ -221,18 +238,7 @@ async fn load_team_secret_value(
 fn duration_secs_from_sqlite(start: Option<&str>, end: Option<&str>) -> Option<i64> {
     let start = start?;
     let end = end?;
-    let start_dt = parse_sqlite_datetime(start)?;
-    let end_dt = parse_sqlite_datetime(end)?;
+    let start_dt = crate::services::scheduler::parse_sqlite_datetime(start)?;
+    let end_dt = crate::services::scheduler::parse_sqlite_datetime(end)?;
     Some((end_dt - start_dt).num_seconds().max(0))
-}
-
-fn parse_sqlite_datetime(raw: &str) -> Option<chrono::DateTime<chrono::Utc>> {
-    let s = raw.trim();
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
-        return Some(dt.with_timezone(&chrono::Utc));
-    }
-    // SQLite `datetime('now')` → "YYYY-MM-DD HH:MM:SS"
-    chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
-        .ok()
-        .map(|ndt| ndt.and_utc())
 }

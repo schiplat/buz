@@ -473,7 +473,7 @@ async fn migrate_host_whitelists_to_runners(pool: &SqlitePool) {
 /// dispatch below, and **never edit or reorder an existing entry** — its
 /// version is already recorded on deployed databases, so an edited body would
 /// silently never run. New bodies need not be idempotent: they run once.
-const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /// Highest SQLite schema version this build applies. The SQLite → Postgres
 /// migration tool requires its source to be at this version: the copy
@@ -536,6 +536,7 @@ async fn apply_migration(pool: &SqlitePool, jwt_secret: &str, version: i64) -> a
         9 => apply_v9_branding(pool).await,
         10 => apply_v10_oidc_settings_claim_auth(pool).await,
         11 => apply_v11_failure_summary(pool).await,
+        12 => apply_v12_job_list_indexes(pool).await,
         other => anyhow::bail!("unknown migration version {other}"),
     }
 }
@@ -2605,5 +2606,27 @@ pub async fn allocate_run_number(
 /// dashboard falls back to the first failed step.
 async fn apply_v11_failure_summary(pool: &SqlitePool) -> anyhow::Result<()> {
     add_column_if_missing(pool, "jobs", "failure_summary TEXT NOT NULL DEFAULT ''").await;
+    Ok(())
+}
+
+/// v12: the two unindexed dashboard read paths.
+///
+/// - `idx_jobs_created_at` — the jobs list (`ORDER BY created_at DESC LIMIT
+///   200`), `recent_rows`, and the trend bucket scans all sorted/scanned the
+///   table; only pipeline/status/runner/seq/environment indexes existed.
+/// - `idx_job_logs_step` — windowed log reads order by
+///   `(step_order, chunk_index)` while the only job index was
+///   `UNIQUE(job_id, chunk_index)` from the init baseline, so every tail read
+///   sorted after the index seek.
+async fn apply_v12_job_list_indexes(pool: &SqlitePool) -> anyhow::Result<()> {
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at)")
+        .execute(pool)
+        .await?;
+    sqlx::query(
+        "CREATE INDEX IF NOT EXISTS idx_job_logs_step \
+         ON job_logs(job_id, step_order, chunk_index)",
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }

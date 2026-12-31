@@ -351,13 +351,22 @@ async fn main() -> anyhow::Result<()> {
         );
     }
 
-    services::runner_monitor::spawn_monitor(db.clone(), config.runner.clone());
-
     // Shared log broadcaster: cleanup needs the same instance the log upload
     // path writes into so expired debug chunks are dropped from memory too.
     let log_broadcast = manager::services::log_broadcast::LogBroadcaster::new();
     services::debug_log_cleanup::spawn_debug_log_cleanup(db.clone(), log_broadcast.clone());
     services::job_log_retention::spawn_job_log_retention(db.clone(), log_broadcast.clone());
+
+    // The runner monitor announces orphaned-job failures through the same
+    // notify/broadcast fan-out as the API paths — it needs the broadcaster
+    // and the notify-channel inputs.
+    services::runner_monitor::spawn_monitor(
+        db.clone(),
+        config.runner.clone(),
+        config.auth.jwt_secret.clone(),
+        config.server.public_base_url.clone(),
+        log_broadcast.clone(),
+    );
 
     // Definitions live in the database (`pipelines.yaml_source`). Rows created
     // before that change are backfilled once here; the legacy directory is
@@ -374,9 +383,25 @@ async fn main() -> anyhow::Result<()> {
     .await;
 
     let cors = CorsLayer::new()
+        // Origin stays permissive on purpose: auth is header-bearer only
+        // (never cookies), so a foreign origin cannot ride a browser session,
+        // and the API is legitimately consumed cross-origin by CI scripts and
+        // internal tools; the shipped dashboard is same-origin (rust-embed).
+        // Methods and headers are pinned to what the API actually accepts.
         .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+            axum::http::Method::OPTIONS,
+        ])
+        .allow_headers([
+            axum::http::header::AUTHORIZATION,
+            axum::http::header::CONTENT_TYPE,
+            axum::http::header::ACCEPT,
+        ]);
 
     // OIDC sign-in runtime: resolved from the database row only. The legacy
     // `[auth.oidc]` file section is imported into the row once (and then
@@ -458,6 +483,7 @@ async fn main() -> anyhow::Result<()> {
                 .nest("/api/v1", api::router(app_state.clone()))
                 .fallback_service(frontend::disk_fallback(dir))
                 .layer(axum::middleware::from_fn(add_instance_header))
+                .layer(tower_http::compression::CompressionLayer::new())
                 .layer(TraceLayer::new_for_http())
                 .layer(cors)
         }
@@ -486,6 +512,7 @@ async fn main() -> anyhow::Result<()> {
                 .nest("/api/v1", api::router(app_state.clone()))
                 .fallback(frontend::embedded_handler)
                 .layer(axum::middleware::from_fn(add_instance_header))
+                .layer(tower_http::compression::CompressionLayer::new())
                 .layer(TraceLayer::new_for_http())
                 .layer(cors)
         }

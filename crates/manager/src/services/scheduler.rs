@@ -45,6 +45,15 @@ use uuid::Uuid;
 /// How often the leader attempts to dispatch queued jobs.
 const DISPATCH_INTERVAL_SECS: u64 = 5;
 
+/// How often the timeout expiry scans run (every `EXPIRY_INTERVAL_TICKS`th
+/// dispatch tick). Approval and queue timeouts are minutes-to-hours-scale
+/// (defaults 24h / 30m; save-time minimum is 1s), so firing a timeout a
+/// minute late changes nothing a user can notice — while the scan itself
+/// loads every waiting/queued job row and parses its snapshot JSON. Running
+/// it on the 5s dispatch cadence bought nothing but 12× the steady-state
+/// read load.
+const EXPIRY_INTERVAL_TICKS: u32 = 12; // 12 × 5s = every 60s
+
 /// How long a lease lives before another instance can take over.
 const LEASE_TTL_SECS: i64 = 15;
 
@@ -54,6 +63,7 @@ pub fn start_scheduler(pool: DbPool) {
     let instance_id = Uuid::new_v4().to_string();
     tokio::spawn(async move {
         tracing::info!("Scheduler starting: instance={instance_id}");
+        let mut tick: u32 = 0;
         loop {
             // ── Try to become the leader ─────────────────────────────────
             match try_acquire_lease(&pool, JOB_DISPATCH_LEASE_ID, &instance_id).await {
@@ -63,11 +73,14 @@ pub fn start_scheduler(pool: DbPool) {
                     if let Err(e) = dispatch_queued_jobs(&pool).await {
                         tracing::error!("Scheduler dispatch error: {e}");
                     }
-                    if let Err(e) = expire_approval_timeouts(&pool).await {
-                        tracing::error!("Scheduler approval-timeout error: {e}");
-                    }
-                    if let Err(e) = expire_queue_timeouts(&pool).await {
-                        tracing::error!("Scheduler queue-timeout error: {e}");
+                    tick += 1;
+                    if tick.is_multiple_of(EXPIRY_INTERVAL_TICKS) {
+                        if let Err(e) = expire_approval_timeouts(&pool).await {
+                            tracing::error!("Scheduler approval-timeout error: {e}");
+                        }
+                        if let Err(e) = expire_queue_timeouts(&pool).await {
+                            tracing::error!("Scheduler queue-timeout error: {e}");
+                        }
                     }
                 }
                 Ok(false) => {
@@ -106,38 +119,19 @@ pub async fn try_acquire_lease(
         .map_err(|e| sqlx::Error::Configuration(Box::new(e)))
 }
 
-/// Find and dispatch one queued job per pipeline that is ready to run.
+/// Promote the oldest queued job of every pipeline that is ready to run —
+/// one statement per tick (see `promote_dispatchable_jobs`; it replaces the
+/// per-pipeline N+1 loop this tick used to run every 5 seconds).
 async fn dispatch_queued_jobs(pool: &DbPool) -> anyhow::Result<()> {
-    // For each pipeline with queued jobs, check if any job is running.
-    // If not, promote the oldest queued job to pending.
-    let pipelines = crate::store::scheduler::queued_pipeline_ids(pool)
+    let promoted = crate::store::scheduler::promote_dispatchable_jobs(pool)
         .await
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-
-    for pipeline_id in &pipelines {
-        // Check if this pipeline has a running job
-        let running = crate::store::scheduler::active_job_count(pool, pipeline_id)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
-
-        if running > 0 {
-            continue; // pipeline busy, wait
-        }
-
-        // Find the oldest queued job
-        let queued_job = crate::store::scheduler::oldest_queued_job(pool, pipeline_id)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
-
-        if let Some(job_id) = queued_job {
-            crate::store::scheduler::promote_queued_job(pool, &job_id)
-                .await
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
-            crate::services::poll_events::wake_all();
+    if !promoted.is_empty() {
+        crate::services::poll_events::wake_all();
+        for job_id in &promoted {
             tracing::info!("Scheduler: dispatched queued job {job_id} → pending");
         }
     }
-
     Ok(())
 }
 
@@ -275,7 +269,11 @@ pub async fn expire_queue_timeouts(pool: &DbPool) -> anyhow::Result<()> {
 }
 
 /// Parse SQLite `datetime('now')` ("YYYY-MM-DD HH:MM:SS") or RFC 3339.
+///
+/// Single home for this parser (it was duplicated in the notify service and
+/// drifted in shape); both services share it.
 pub(crate) fn parse_sqlite_datetime(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    let s = s.trim();
     // SQLite datetime('now') → "YYYY-MM-DD HH:MM:SS"
     chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
         .ok()
