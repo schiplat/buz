@@ -41,6 +41,7 @@ import { useUiStore } from '@/stores/ui'
 import PipelineYamlEditorDialog from '@/components/pipeline/PipelineYamlEditorDialog.vue'
 import PipelineYamlCodeEditor from '@/components/pipeline/PipelineYamlCodeEditor.vue'
 import { useAppDialog } from '@/composables/useAppDialog'
+import { usePoll } from '@/composables/usePoll'
 
 const route = useRoute()
 const router = useRouter()
@@ -839,9 +840,6 @@ function getHistoryLogs(jobId: string): LogChunk[] {
 // Pipeline-level WS only pushes job *status*; log chunks are per-job. Poll the
 // logs endpoint for live jobs the user has already expanded so their step
 // terminals stream instead of freezing at first load.
-let historyLogPoll: ReturnType<typeof setInterval> | null = null
-let historyLogPollBusy = false
-
 function liveLoadedJobIds(): string[] {
   return jobs.value
     .filter((j) => j.status === 'running' || j.status === 'pending')
@@ -849,30 +847,25 @@ function liveLoadedJobIds(): string[] {
     .filter((id) => historyLogs.value.has(id))
 }
 
-function startHistoryLogPoll() {
-  if (historyLogPoll) return
-  historyLogPoll = setInterval(async () => {
-    if (!alive || historyLogPollBusy) return
-    if (liveLoadedJobIds().length === 0) return
-    historyLogPollBusy = true
-    try {
-      for (const id of liveLoadedJobIds()) {
-        const job = jobs.value.find((j) => j.id === id)
-        if (job?.debug_unredact && !auth.isPlatformAdmin) continue
-        try {
-          const logs = await jobsApi.logs(id, { timeout: 5000 })
-          if (alive) historyLogs.value.set(id, logs)
-        } catch { /* ignore */ }
-      }
-    } finally {
-      historyLogPollBusy = false
+const { start: startHistoryLogPoll, stop: stopHistoryLogPoll } = usePoll(
+  async () => {
+    for (const id of liveLoadedJobIds()) {
+      const job = jobs.value.find((j) => j.id === id)
+      if (job?.debug_unredact && !auth.isPlatformAdmin) continue
+      try {
+        const logs = await jobsApi.logs(id, { timeout: 5000 })
+        if (alive) historyLogs.value.set(id, logs)
+      } catch { /* ignore */ }
     }
-  }, 3000)
-}
-
-function stopHistoryLogPoll() {
-  if (historyLogPoll) { clearInterval(historyLogPoll); historyLogPoll = null }
-  historyLogPollBusy = false
+  },
+  3000,
+  {
+    // Idle when nothing is expanded-and-live: the tick becomes a cheap no-op
+    // instead of spinning the loop body.
+    enabled: () => alive && liveLoadedJobIds().length > 0,
+    pauseWhenHidden: true,
+  },
+)
 }
 
 function runNum(job: Job, paged: Job[]) {
