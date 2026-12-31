@@ -131,6 +131,33 @@ pub async fn run_poll_loop(
                 );
                 if let Err(e) = std::fs::create_dir_all(&job_ws) {
                     tracing::error!("Failed to create job workspace {job_ws}: {e}");
+                    // The job is already "running" on the Manager — dropping the
+                    // claim silently would leave it hanging until lease expiry.
+                    // Report it failed the same way run_one_job does, then keep
+                    // polling.
+                    let t = session.token().await;
+                    let _ = super::logs::upload_chunk(
+                        &c,
+                        &job_config,
+                        &t,
+                        &job_id,
+                        LogChunk {
+                            chunk_index: -1,
+                            step_order: -1,
+                            content: format!(
+                                "==> ERROR\nfailed to create job workspace {job_ws}: {e:#}\n"
+                            ),
+                            level: Some(LogLevel::Error),
+                        },
+                    )
+                    .await;
+                    if let Err(se) =
+                        update_job_status(&c, &job_config, &t, &job_id, "failed", None).await
+                    {
+                        tracing::error!(
+                            "CRITICAL: Failed to report failed status for job {job_id}: {se}"
+                        );
+                    }
                     continue;
                 }
                 restrict_job_workspace(&job_ws, config.engine.run_as_user.as_deref());
@@ -162,6 +189,7 @@ pub async fn run_poll_loop(
                     // the job — independent of clean_workspace_after_job (which
                     // defaults to false).
                     clean_job_docker_config(&job_ws);
+                    clean_job_docker_env_files(&job_ws);
                     if clean {
                         tracing::info!("Cleaning job workspace: {job_ws}");
                         clean_workspace(&job_ws);
@@ -323,6 +351,64 @@ pub async fn cancel_triggered(rx: &mut watch::Receiver<bool>) -> bool {
             return std::future::pending().await;
         }
     }
+}
+
+/// Kill a step child: its whole process group first (spawn used
+/// `process_group(0)`, so grandchildren — daemons, wrappers — die with the
+/// tree), then the direct child as the fallback/reap. Callers still
+/// `child.wait()` afterwards.
+fn kill_step_child(child: &mut tokio::process::Child) {
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        engine::shell::kill_process_group(pid);
+    }
+    let _ = child.start_kill();
+}
+
+/// Per-step cancellation watcher.
+///
+/// The `select!` arms in each step runner fire on cancel for the sequential
+/// path, but the DAG runner aborts step futures outright (`abort_all`) — the
+/// arms never run again, and a dropped future only kills the direct child
+/// (`kill_on_drop`); grandchildren would survive. This watcher group-kills
+/// the tree the moment cancellation arrives, regardless of which future is
+/// being polled.
+///
+/// The returned sender shuts the watcher down on normal step exit. If the
+/// step future is dropped mid-flight instead, the sender dies with it and the
+/// watcher treats that as a mid-flight death — same tree kill as cancel.
+///
+/// `pid` is the step child's pid at spawn (the process-group leader). The
+/// kill window is bounded to the step's own lifetime: a normally-completed
+/// step shuts its watcher down before returning, so a later cancel cannot
+/// reach a recycled pid.
+#[must_use = "dropping the sender kills the step tree — hold it until the step exits"]
+fn spawn_step_cancel_watcher(
+    pid: u32,
+    cancel_rx: watch::Receiver<bool>,
+) -> tokio::sync::oneshot::Sender<()> {
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let mut cancel_rx = cancel_rx;
+        let kill_tree = || {
+            #[cfg(unix)]
+            engine::shell::kill_process_group(pid);
+            #[cfg(not(unix))]
+            let _ = pid;
+        };
+        tokio::select! {
+            _ = cancel_triggered(&mut cancel_rx) => kill_tree(),
+            // Normal exit — the step outlived any cancel; do not kill.
+            // Sender dropped without shutdown: the step future died
+            // mid-flight (DAG abort_all, early error) — kill what remains.
+            shutdown = shutdown_rx => {
+                if shutdown.is_err() {
+                    kill_tree();
+                }
+            }
+        }
+    });
+    shutdown_tx
 }
 
 /// Idle runners can hold one long poll for the full client timeout budget.
@@ -541,8 +627,9 @@ fn build_base_env(
 }
 
 /// Secret catalog keys + raw mask values for the whole job (log redaction
-/// only — never process env injection).
-fn job_secret_mask_inputs(task: &serde_json::Value) -> (HashSet<String>, Vec<String>) {
+/// only — never process env injection). Shared by the sequential loop and the
+/// DAG runner — a divergence here reintroduces the DAG masking gap.
+pub fn job_secret_mask_inputs(task: &serde_json::Value) -> (HashSet<String>, Vec<String>) {
     let mut pipeline_secret_keys: HashSet<String> = HashSet::new();
     let mut secret_mask_values: Vec<String> = Vec::new();
     if let Some(secrets_obj) = task.get("secrets").and_then(|v| v.as_object()) {
@@ -1341,6 +1428,12 @@ pub(super) async fn run_shell_step(
         Err(e) => return Err(e),
     };
 
+    // Tree kill on cancel even when this future is aborted mid-flight
+    // (the DAG runner's `abort_all`) — see `spawn_step_cancel_watcher`.
+    let mut watcher_shutdown = child
+        .id()
+        .map(|pid| spawn_step_cancel_watcher(pid, cancel_rx.clone()));
+
     // Background task: stream output chunks to the manager in real time.
     // It returns the next free chunk index so a retry can append after this
     // attempt instead of overwriting it.
@@ -1369,20 +1462,26 @@ pub(super) async fn run_shell_step(
         }
         _ = cancel_triggered(&mut cancel_rx_step) => {
             tracing::warn!("Job {jid} cancelled during step '{sname}' — killing");
-            let _ = child.kill().await;
+            kill_step_child(&mut child);
             let _ = child.wait().await;
             upload_task.abort();
             (-1, true, false, step_log::StreamOutcome { next_index: run.stream_start, omitted: None })
         }
         _ = tokio::time::sleep(run.spec.timeout.unwrap_or(Duration::from_secs(3600))), if run.spec.timeout.is_some() => {
             tracing::warn!("Step '{sname}' timed out after {}s — killing process", run.spec.timeout_secs);
-            let _ = child.kill().await;
+            kill_step_child(&mut child);
             let _ = child.wait().await;
             let _ = read_guard.join().await;
             upload_task.abort();
             (-1, false, true, step_log::StreamOutcome { next_index: run.stream_start, omitted: None })
         }
     };
+
+    // Normal exit: shut the watcher down so a later cancel cannot reach the
+    // (now recycled) pid. A dropped future skips this and the watcher kills.
+    if let Some(tx) = watcher_shutdown.take() {
+        let _ = tx.send(());
+    }
 
     Ok(StepExecution {
         output: engine::shell::ShellOutput {
@@ -1539,6 +1638,16 @@ pub(super) async fn run_docker_step(
     let sname = run.spec.name.to_string();
 
     let container_name = format!("buz-{}-{}", run.log.job_id, run.spec.idx);
+    // Step env (with claim-time `${secrets.*}` expansions) travels in a 0600
+    // env file under the job workspace, never in the docker argv — `ps` on
+    // the runner host exposes command lines to every local user, while the
+    // job workspace is 0700. Removed after the run; the job-end sweep
+    // (`clean_job_docker_env_files`) catches crash paths.
+    let env_file_path = format!(
+        "{}/.buz/docker-env-{}",
+        run.config.runner.workspace_dir.trim_end_matches('/'),
+        run.spec.idx
+    );
     let exec_result = engine::docker::execute_streaming_with_socket(
         image,
         Path::new(&run.config.runner.workspace_dir),
@@ -1550,6 +1659,7 @@ pub(super) async fn run_docker_step(
         run.docker_config_dir,
         docker_socket_path,
         Some(&container_name),
+        Some(Path::new(&env_file_path)),
     )
     .await;
 
@@ -1557,6 +1667,12 @@ pub(super) async fn run_docker_step(
         Ok(v) => v,
         Err(e) => return Err(e),
     };
+
+    // Tree kill on cancel even when this future is aborted mid-flight
+    // (the DAG runner's `abort_all`) — see `spawn_step_cancel_watcher`.
+    let mut watcher_shutdown = child
+        .id()
+        .map(|pid| spawn_step_cancel_watcher(pid, cancel_rx.clone()));
 
     let upload_task = {
         let logger = run.log.clone();
@@ -1581,7 +1697,7 @@ pub(super) async fn run_docker_step(
         }
         _ = cancel_triggered(&mut cancel_rx_step) => {
             tracing::warn!("Job {jid} cancelled during docker step '{sname}' — killing container process");
-            let _ = child.kill().await;
+            kill_step_child(&mut child);
             let _ = child.wait().await;
             engine::docker::stop_container(&container_name, run.docker_config_dir).await;
             upload_task.abort();
@@ -1589,7 +1705,7 @@ pub(super) async fn run_docker_step(
         }
         _ = tokio::time::sleep(run.spec.timeout.unwrap_or(Duration::from_secs(3600))), if run.spec.timeout.is_some() => {
             tracing::warn!("Docker step '{sname}' timed out after {}s — killing container", run.spec.timeout_secs);
-            let _ = child.kill().await;
+            kill_step_child(&mut child);
             let _ = child.wait().await;
             engine::docker::stop_container(&container_name, run.docker_config_dir).await;
             let _ = read_guard.join().await;
@@ -1597,6 +1713,16 @@ pub(super) async fn run_docker_step(
             (-1, false, true, step_log::StreamOutcome { next_index: run.stream_start, omitted: None })
         }
     };
+
+    // Normal exit: shut the watcher down so a later cancel cannot reach the
+    // (now recycled) pid. A dropped future skips this and the watcher kills.
+    if let Some(tx) = watcher_shutdown.take() {
+        let _ = tx.send(());
+    }
+
+    // The container has exited (or been killed) — the docker CLI read the env
+    // file at container create, so it can go now.
+    let _ = std::fs::remove_file(&env_file_path);
 
     Ok(StepExecution {
         output: engine::shell::ShellOutput {
@@ -1727,6 +1853,9 @@ pub struct SandboxOutputMasker {
     max_secret_bytes: usize,
     secret_values: Vec<String>,
     forced_values: Vec<String>,
+    /// Prebuilt automata — the secret lists are fixed per masker, so each
+    /// `push` must not recompile them.
+    masker: crate::masker::Masker,
 }
 
 impl SandboxOutputMasker {
@@ -1742,6 +1871,7 @@ impl SandboxOutputMasker {
             max_secret_bytes,
             secret_values: secret_values.to_vec(),
             forced_values: forced_values.to_vec(),
+            masker: crate::masker::Masker::new(secret_values, forced_values),
         }
     }
 
@@ -1780,17 +1910,10 @@ impl SandboxOutputMasker {
         }
         let remainder = self.pending.split_off(safe_bytes);
         let ready = std::mem::replace(&mut self.pending, remainder);
-        let masked = crate::masker::mask_secrets_forced(
-            &crate::masker::mask_secrets(&ready, &self.secret_values),
-            &self.forced_values,
-        );
+        let masked = self.masker.mask(&ready);
         if flush {
             let tail = std::mem::take(&mut self.pending);
-            masked
-                + &crate::masker::mask_secrets_forced(
-                    &crate::masker::mask_secrets(&tail, &self.secret_values),
-                    &self.forced_values,
-                )
+            masked + &self.masker.mask(&tail)
         } else {
             masked
         }
@@ -2031,22 +2154,34 @@ pub fn buz_metadata_env(
     out
 }
 
-/// Build an SSH command string with environment variable exports prepended.
-/// Follows the same INPUT_* convention as the shell and docker engines,
-/// and also exports step-level secret values.
+/// Build an SSH step's remote bootstrap: the command string plus the env
+/// script to feed through the exec channel's **stdin**.
+///
+/// Step env — including claim-time-expanded `${secrets.*}` values — must not
+/// sit in the remote command string: `ps` on the target host exposes argv to
+/// root and the owning user, while shell variables and `/proc/PID/environ`
+/// are owner-only. The exports therefore travel on stdin and the remote shell
+/// sources them with `eval "$(cat)"`; the command string carries only
+/// infrastructure (`set -e`, the `DOCKER_CONFIG` mkdir — a path, not a
+/// secret). `INPUT_*`/`BUZ_*` contracts are unchanged: the same exports
+/// happen, on a different channel. Follows the same INPUT_* convention as the
+/// shell and docker engines.
+///
+/// Returns `(command, env_script)`; `env_script` is `None` when there is
+/// nothing to export, and then no `eval` is prepended. `BUZ_ENV` is never
+/// exported — it is a Runner-host workspace path remote hosts do not have;
+/// its dynamic values still flow as ordinary exported vars.
 pub fn build_ssh_env_command(
     command: &str,
     env: &std::collections::HashMap<String, String>,
-) -> String {
+) -> (String, Option<String>) {
     let mut prefix = String::from("set -e; ");
     // DOCKER_CONFIG target dir may not exist on the remote host yet — docker
     // reads it on every command, and a missing dir misbehaves on older CLIs.
     if let Some(dir) = env.get("DOCKER_CONFIG") {
         prefix.push_str(&format!("mkdir -p {} && ", shell_escape(dir)));
     }
-    if env.is_empty() {
-        return format!("{prefix}{command}");
-    }
+    let mut script = String::new();
     for (k, v) in env {
         // $BUZ_ENV is a Runner-host workspace path; remote hosts have no such
         // file. Dynamic values still flow as ordinary exported vars below.
@@ -2055,12 +2190,24 @@ pub fn build_ssh_env_command(
         }
         // Export the raw variable
         let safe_v = shell_escape(v);
-        prefix.push_str(&format!("export {k}={safe_v} && "));
+        script.push_str(&format!("export {k}={safe_v}; "));
         // Also export as INPUT_* for consistency (pipeline inputs convention)
         let input_key = shared::protocol::input_env_key(k);
-        prefix.push_str(&format!("export {input_key}={safe_v} && "));
+        script.push_str(&format!("export {input_key}={safe_v}; "));
     }
-    format!("{}{}", prefix, command)
+    let command = if script.is_empty() {
+        format!("{prefix}{command}")
+    } else {
+        format!("{prefix}eval \"$(cat)\"; {command}")
+    };
+    (
+        command,
+        if script.is_empty() {
+            None
+        } else {
+            Some(script)
+        },
+    )
 }
 
 /// Minimal shell-escaping of values in single-quoted `export` statements.
@@ -2152,7 +2299,11 @@ pub async fn execute_ssh_step(
     max_parallel: Option<usize>,
 ) -> anyhow::Result<engine::shell::ShellOutput> {
     let multi = sessions.len() > 1;
-    let ssh_cmd = build_ssh_env_command(command, env);
+    let (ssh_cmd, env_script) = build_ssh_env_command(command, env);
+    // Env rides the exec channel's stdin, never the command string (see
+    // build_ssh_env_command). `exec` re-feeds stdin after a transient-error
+    // reconnect, so the retry cannot run the command with an empty env.
+    let env_stdin = env_script.as_deref().map(str::as_bytes);
     let width = shared::pipeline_yaml::effective_hosts_parallel_width(
         parallel && multi,
         max_parallel.map(|v| v as u32),
@@ -2169,7 +2320,7 @@ pub async fn execute_ssh_step(
             let ssh_cmd = ssh_cmd.clone();
             async move {
                 let host_label = session.host_label().to_string();
-                let result = session.exec(&ssh_cmd, None, step_timeout).await;
+                let result = session.exec(&ssh_cmd, env_stdin, step_timeout).await;
                 (idx, host_label, result)
             }
         });
@@ -2187,7 +2338,7 @@ pub async fn execute_ssh_step(
         let mut results = Vec::with_capacity(sessions.len());
         for mut session in sessions {
             let host_label = session.host_label().to_string();
-            let result = session.exec(&ssh_cmd, None, step_timeout).await;
+            let result = session.exec(&ssh_cmd, env_stdin, step_timeout).await;
             results.push((host_label, result));
         }
         results
@@ -2401,6 +2552,29 @@ pub fn clean_job_docker_config(job_ws: &str) {
     if let Err(e) = std::fs::remove_dir_all(&dir) {
         if e.kind() != std::io::ErrorKind::NotFound {
             tracing::warn!("Failed to clean job docker config dir '{dir}': {e}");
+        }
+    }
+}
+
+/// Remove the job's docker `--env-file` fragments (`{job_ws}/.buz/docker-env-*`).
+/// Each step deletes its file when the container exits; this job-end sweep
+/// catches the paths that skip that (spawn failure, runner crash recovery).
+/// Unconditional, like [`clean_job_docker_config`] — env-file contents
+/// (`${secrets.*}` expansions) never outlive the job.
+pub fn clean_job_docker_env_files(job_ws: &str) {
+    let dir = format!("{}/.buz", job_ws.trim_end_matches('/'));
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with("docker-env-"))
+        {
+            if let Err(e) = std::fs::remove_file(entry.path()) {
+                tracing::warn!("Failed to clean docker env file {:?}: {e}", entry.path());
+            }
         }
     }
 }

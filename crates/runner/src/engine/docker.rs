@@ -5,7 +5,6 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 
@@ -14,6 +13,61 @@ use crate::config::{DockerMountPolicy, RunnerSection};
 
 /// Fixed mount point / working directory inside the container (design).
 pub const CONTAINER_WORKSPACE: &str = "/buz/workspace";
+
+/// Env entries forwarded into the container, after the docker-socket filter.
+/// When the authorized local socket is mounted, caller-selected `DOCKER_HOST`
+/// / `DOCKER_CONTEXT` are dropped so the in-container CLI uses the socket;
+/// every remaining key is duplicated under the shell engine's `INPUT_*`
+/// convention for trigger-style vars.
+fn docker_env_entries(
+    env: &HashMap<String, String>,
+    docker_socket_path: Option<&Path>,
+) -> Vec<(String, String)> {
+    let mut entries = Vec::with_capacity(env.len() * 2);
+    for (k, v) in env {
+        if docker_socket_path.is_some() && matches!(k.as_str(), "DOCKER_HOST" | "DOCKER_CONTEXT") {
+            continue;
+        }
+        entries.push((k.clone(), v.clone()));
+        let input_key = shared::protocol::input_env_key(k);
+        if !env.contains_key(&input_key) {
+            entries.push((input_key, v.clone()));
+        }
+    }
+    entries
+}
+
+/// Write the container env to `path` in docker `--env-file` format (one
+/// `KEY=VALUE` per line, values literal, no quote processing), created 0600 on
+/// unix. Values containing an embedded newline cannot be represented in the
+/// env-file format — the args builder forwards those via `-e` instead, so
+/// neither side may drop or duplicate them.
+pub fn write_docker_env_file(
+    path: &Path,
+    env: &HashMap<String, String>,
+    docker_socket_path: Option<&Path>,
+) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Mode applies at create time — no readable-by-others window.
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+
+    for (k, v) in docker_env_entries(env, docker_socket_path) {
+        if v.contains('\n') {
+            continue;
+        }
+        writeln!(file, "{k}={v}")?;
+    }
+    file.flush()?;
+    Ok(())
+}
 
 /// Build `docker run` argv (without the `docker` binary name).
 ///
@@ -26,7 +80,8 @@ pub const CONTAINER_WORKSPACE: &str = "/buz/workspace";
 /// Order: global flags → volumes → env → image → shell + script.
 ///
 /// Convenience wrapper over [`build_docker_run_args_with_socket`] using the
-/// default socket path (the integration tests exercise this shape).
+/// default socket path and no env file (the integration tests exercise this
+/// shape).
 pub fn build_docker_run_args(
     image: &str,
     runner_workspace_dir: &str,
@@ -46,6 +101,7 @@ pub fn build_docker_run_args(
         privileged,
         None,
         None,
+        None,
     )
 }
 
@@ -60,6 +116,7 @@ pub fn build_docker_run_args_with_socket(
     privileged: bool,
     docker_socket_path: Option<&Path>,
     container_name: Option<&str>,
+    env_file: Option<&Path>,
 ) -> Vec<String> {
     let mut args = vec!["run".into(), "--rm".into()];
 
@@ -81,19 +138,27 @@ pub fn build_docker_run_args_with_socket(
     };
     args.push(wd);
 
-    for (k, v) in env {
-        // When the authorized local socket is mounted, force the in-container
-        // Docker CLI to use it rather than a caller-selected remote endpoint.
-        if docker_socket_path.is_some() && matches!(k.as_str(), "DOCKER_HOST" | "DOCKER_CONTEXT") {
-            continue;
+    match env_file {
+        Some(file) => {
+            // Step env — including claim-time `${secrets.*}` expansions — must
+            // not sit in argv: `ps` on the runner host exposes command lines to
+            // every local user, while /proc/PID/environ is owner-only. The
+            // 0600 env file carries the values; only newline-containing
+            // entries (inexpressible in the env-file format) fall back to -e.
+            args.push("--env-file".into());
+            args.push(file.to_string_lossy().into_owned());
+            for (k, v) in docker_env_entries(env, docker_socket_path) {
+                if v.contains('\n') {
+                    args.push("-e".into());
+                    args.push(format!("{k}={v}"));
+                }
+            }
         }
-        args.push("-e".into());
-        args.push(format!("{k}={v}"));
-        // Match shell engine's INPUT_* convention for trigger-style vars.
-        let input_key = shared::protocol::input_env_key(k);
-        if !env.contains_key(&input_key) {
-            args.push("-e".into());
-            args.push(format!("{input_key}={v}"));
+        None => {
+            for (k, v) in docker_env_entries(env, docker_socket_path) {
+                args.push("-e".into());
+                args.push(format!("{k}={v}"));
+            }
         }
     }
 
@@ -359,6 +424,7 @@ pub async fn execute_streaming(
         docker_config_dir,
         None,
         None,
+        None,
     )
     .await
 }
@@ -375,6 +441,7 @@ pub async fn execute_streaming_with_socket(
     docker_config_dir: Option<&str>,
     docker_socket_path: Option<&Path>,
     container_name: Option<&str>,
+    env_file: Option<&Path>,
 ) -> anyhow::Result<(Child, mpsc::UnboundedReceiver<String>, ReadGuard)> {
     std::fs::create_dir_all(runner_workspace_dir).map_err(|e| {
         anyhow::anyhow!(
@@ -382,6 +449,22 @@ pub async fn execute_streaming_with_socket(
             runner_workspace_dir.display()
         )
     })?;
+
+    if let Some(file) = env_file {
+        // Fail the step rather than degrade to `-e` argv: a file write failure
+        // would otherwise silently reintroduce the argv exposure.
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                anyhow::anyhow!("failed to create env-file dir {}: {e}", parent.display())
+            })?;
+        }
+        write_docker_env_file(file, env, docker_socket_path).map_err(|e| {
+            anyhow::anyhow!(
+                "failed to write docker env file {}: {e} — refusing to pass step env on the command line",
+                file.display()
+            )
+        })?;
+    }
 
     let runner_wd_str = runner_workspace_dir.to_string_lossy();
     let args = build_docker_run_args_with_socket(
@@ -394,6 +477,7 @@ pub async fn execute_streaming_with_socket(
         privileged,
         docker_socket_path,
         container_name,
+        env_file,
     );
     let mut cmd = Command::new("docker");
     cmd.args(&args);
@@ -403,6 +487,14 @@ pub async fn execute_streaming_with_socket(
     cmd.stdin(Stdio::null());
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        // Own process group + kill-on-drop: the `docker run` CLI dies with its
+        // tree on cancel/timeout (container workloads are handled separately
+        // by `stop_container`). Mirrors the shell engine.
+        cmd.process_group(0);
+        cmd.kill_on_drop(true);
+    }
 
     let mut child = cmd.spawn().map_err(|e| {
         anyhow::anyhow!(
@@ -417,20 +509,14 @@ pub async fn execute_streaming_with_socket(
     let tx_out = tx.clone();
     let stdout_handle = tokio::spawn(async move {
         if let Some(stdout) = child_stdout {
-            let mut reader = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                let _ = tx_out.send(format!("{line}\n"));
-            }
+            super::shell::forward_lines(stdout, tx_out).await;
         }
     });
 
     let tx_err = tx.clone();
     let stderr_handle = tokio::spawn(async move {
         if let Some(stderr) = child_stderr {
-            let mut reader = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = reader.next_line().await {
-                let _ = tx_err.send(format!("{line}\n"));
-            }
+            super::shell::forward_lines(stderr, tx_err).await;
         }
     });
 

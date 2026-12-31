@@ -23,6 +23,52 @@ pub struct SshOutput {
     pub exit_code: u32,
 }
 
+/// A 0600 temp file holding secret key material, removed on drop.
+///
+/// The file exists only inside the scope that parses it: a parse or auth
+/// failure — or an early process exit — cannot leave the key behind, and no
+/// world-readable file is ever created (`fs::write` defaults to 0644).
+struct SecretTempFile {
+    path: std::path::PathBuf,
+}
+
+impl SecretTempFile {
+    fn write(data: &[u8]) -> std::io::Result<Self> {
+        let path = std::env::temp_dir().join(format!("buz_ssh_key_{}", uuid::Uuid::new_v4()));
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            // Mode applies at create time — no readable window.
+            options.mode(0o600);
+        }
+        let mut file = options.open(&path)?;
+        {
+            use std::io::Write;
+            file.write_all(data)?;
+        }
+        Ok(Self { path })
+    }
+
+    fn path_str(&self) -> std::borrow::Cow<'_, str> {
+        self.path.to_string_lossy()
+    }
+}
+
+impl Drop for SecretTempFile {
+    fn drop(&mut self) {
+        if let Err(e) = std::fs::remove_file(&self.path) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(
+                    "Failed to remove SSH key temp file {}: {e}",
+                    self.path.display()
+                );
+            }
+        }
+    }
+}
+
 /// Connection parameters for an SSH remote host.
 #[derive(Clone)]
 pub struct SshConnectionParams {
@@ -461,29 +507,22 @@ async fn connect_authenticated(conn: &SshConnectionParams) -> anyhow::Result<Ssh
                 key_data.len()
             );
 
-            let tmp_path = std::env::temp_dir()
-                .join(format!("buz_ssh_key_{}", uuid::Uuid::new_v4()));
-            std::fs::write(&tmp_path, key_data).map_err(|e| {
-                anyhow::anyhow!(
-                    "failed to write SSH key to temp file {}: {e}",
-                    tmp_path.display()
-                )
-            })?;
-            let path_str = tmp_path.to_string_lossy().to_string();
-            let path_for_cleanup = tmp_path.clone();
-            tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                let _ = std::fs::remove_file(path_for_cleanup);
-            });
-            let key_pair = load_secret_key(&path_str, conn.credential_passphrase.as_deref())
-                .map_err(|e| {
-                    anyhow::anyhow!(
-                        "failed to parse SSH private key for host '{}': {e}\n\
-                         → Make sure you pasted a valid private key (not a public key) in the Host form.\n\
-                         → If your key requires a passphrase, enter it in the 'Key Passphrase' field.",
-                        conn.host
-                    )
+            // The file is only needed while the key is parsed — scope it so
+            // deletion happens right after loading, on every exit path.
+            let key_pair = {
+                let key_file = SecretTempFile::write(key_data.as_bytes()).map_err(|e| {
+                    anyhow::anyhow!("failed to write SSH key temp file: {e}")
                 })?;
+                load_secret_key(key_file.path_str().as_ref(), conn.credential_passphrase.as_deref())
+                    .map_err(|e| {
+                        anyhow::anyhow!(
+                            "failed to parse SSH private key for host '{}': {e}\n\
+                             → Make sure you pasted a valid private key (not a public key) in the Host form.\n\
+                             → If your key requires a passphrase, enter it in the 'Key Passphrase' field.",
+                            conn.host
+                        )
+                    })?
+            };
 
             let key_alg = key_pair.algorithm();
             let key_type_name = key_type_display(&key_alg);
@@ -1078,4 +1117,46 @@ pub fn resolve_known_hosts_path(configured: Option<&str>) -> anyhow::Result<std:
     Ok(std::path::PathBuf::from(home)
         .join(".ssh")
         .join("known_hosts"))
+}
+
+#[cfg(test)]
+mod secret_temp_file_tests {
+    use super::SecretTempFile;
+
+    #[test]
+    fn write_creates_owner_only_file_and_drop_removes_it() {
+        let file = SecretTempFile::write(b"-----BEGIN OPENSSH PRIVATE KEY-----\n")
+            .expect("write temp key file");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&file.path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "key temp file must be owner-only");
+        }
+        assert!(file.path.exists());
+        assert!(file
+            .path
+            .to_string_lossy()
+            .starts_with(std::env::temp_dir().to_string_lossy().as_ref()));
+
+        let path = file.path.clone();
+        drop(file);
+        assert!(!path.exists(), "drop must remove the key file");
+    }
+
+    #[test]
+    fn distinct_paths_and_drop_tolerates_missing_file() {
+        // Unique names: two writes never share a path (no clobbering).
+        let a = SecretTempFile::write(b"a").unwrap();
+        let b = SecretTempFile::write(b"b").unwrap();
+        assert_ne!(a.path, b.path);
+
+        // A file already gone behind the guard's back must not warn/panic.
+        let b_path = b.path.clone();
+        std::fs::remove_file(&a.path).unwrap();
+        drop(a);
+        drop(b);
+        assert!(!b_path.exists());
+    }
 }

@@ -1,7 +1,8 @@
 use runner::config::{DockerMountPolicy, RunnerSection};
 use runner::engine::docker::{
     build_docker_run_args, build_docker_run_args_with_socket, preflight,
-    pull_image_with_program_and_timeout, validate_step_policy, CONTAINER_WORKSPACE,
+    pull_image_with_program_and_timeout, validate_step_policy, write_docker_env_file,
+    CONTAINER_WORKSPACE,
 };
 use std::collections::HashMap;
 use std::time::Duration;
@@ -147,6 +148,7 @@ fn socket_mount_is_added_once_and_remote_docker_env_is_not_forwarded() {
         None,
         false,
         Some(socket_path.as_path()),
+        None,
         None,
     );
     assert_eq!(args.iter().filter(|a| a.as_str() == "-v").count(), 2);
@@ -418,4 +420,127 @@ async fn dropping_pull_future_kills_child() {
         .status()
         .unwrap();
     assert!(!result.success(), "pull child process should be terminated");
+}
+
+// ── env-file: step env (secrets) off the docker argv ──
+
+#[test]
+fn env_file_moves_env_off_argv_and_keeps_newline_fallback() {
+    let mut env = HashMap::new();
+    env.insert("TOKEN".into(), "s3cr3t".into());
+    env.insert("MULTI".into(), "line1\nline2".into());
+    let file = std::path::Path::new("/job/ws/.buz/docker-env-0");
+
+    let args = build_docker_run_args_with_socket(
+        "alpine:3.20",
+        "/tmp/ws",
+        "echo hi",
+        &env,
+        &[],
+        None,
+        false,
+        None,
+        None,
+        Some(file),
+    );
+
+    let ef_pos = args
+        .iter()
+        .position(|a| a == "--env-file")
+        .expect("--env-file present");
+    assert_eq!(args[ef_pos + 1], file.to_string_lossy());
+
+    // Single-line values (and their INPUT_* twins) never appear on argv...
+    assert!(
+        !args
+            .iter()
+            .any(|a| a == "TOKEN=s3cr3t" || a == "INPUT_TOKEN=s3cr3t"),
+        "secret values must not sit in argv"
+    );
+    // ...while the newline-containing entry falls back to -e (docker's
+    // env-file format cannot express it).
+    assert!(
+        args.iter().any(|a| a == "MULTI=line1\nline2"),
+        "newline values fall back to -e"
+    );
+}
+
+#[test]
+fn env_file_entries_match_minus_e_semantics() {
+    let mut env = HashMap::new();
+    env.insert("TOKEN".into(), "s3cr3t".into());
+    env.insert("QUOTED".into(), "'\"quoted\"'".into());
+    env.insert("HASH".into(), "#not-a-comment".into());
+    env.insert("EMPTY".into(), "".into());
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(".buz").join("docker-env-3");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+
+    write_docker_env_file(&file, &env, None).expect("write env file");
+
+    let contents = std::fs::read_to_string(&file).unwrap();
+    let lines: Vec<&str> = contents.lines().collect();
+    // Literal values — docker env-file does no quote processing, same as -e.
+    for expected in [
+        "TOKEN=s3cr3t",
+        "INPUT_TOKEN=s3cr3t",
+        "QUOTED='\"quoted\"'",
+        "INPUT_QUOTED='\"quoted\"'",
+        "HASH=#not-a-comment",
+        "INPUT_HASH=#not-a-comment",
+        "EMPTY=",
+        "INPUT_EMPTY=",
+    ] {
+        assert!(
+            lines.contains(&expected),
+            "missing line {expected:?} in {contents:?}"
+        );
+    }
+    // MULTI (newline) is absent — it travels via -e instead.
+    assert!(
+        !contents.contains("MULTI"),
+        "newline values stay off the env file"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn env_file_is_created_0600() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut env = HashMap::new();
+    env.insert("TOKEN".into(), "s3cr3t".into());
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("docker-env-0");
+
+    write_docker_env_file(&file, &env, None).expect("write env file");
+
+    let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "env file must be owner-only");
+}
+
+#[test]
+fn env_file_filters_socket_env_and_drops_newline_entries() {
+    let mut env = HashMap::new();
+    env.insert("DOCKER_HOST".into(), "tcp://attacker:2375".into());
+    env.insert("TOKEN".into(), "s3cr3t".into());
+    env.insert("MULTI".into(), "a\nb".into());
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("docker-env-0");
+
+    // The filter only keys off the presence of a socket path — a plausible
+    // path is enough, no real socket needed.
+    write_docker_env_file(
+        &file,
+        &env,
+        Some(std::path::Path::new("/var/run/docker.sock")),
+    )
+    .expect("write env file");
+    let contents = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        !contents.contains("DOCKER_HOST"),
+        "socket-authorized runs must not forward caller DOCKER_HOST"
+    );
+    assert!(contents.contains("TOKEN=s3cr3t"));
+    assert!(!contents.contains("MULTI"));
 }

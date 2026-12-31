@@ -400,8 +400,11 @@ impl StepLogger {
         start: i32,
     ) -> StreamOutcome {
         let mut budget = StreamBudget::new_at(self.log_base, start);
+        // The secret lists are fixed for this step — compile the masking
+        // automata once, not once per chunk.
+        let masker = crate::masker::Masker::new(secret_values, forced_values);
         while let Some(chunk) = output_rx.recv().await {
-            let masked = mask_output(&chunk, secret_values, forced_values);
+            let masked = masker.mask(&chunk);
             match budget.take() {
                 Some(chunk_num) => {
                     if let Err(error) = self.emit_at(chunk_num, masked).await {

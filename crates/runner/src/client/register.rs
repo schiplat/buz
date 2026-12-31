@@ -32,6 +32,7 @@ pub async fn refresh_registration(
         .post(&url)
         .bearer_auth(&previous)
         .json(&req)
+        .timeout(std::time::Duration::from_secs(30))
         .send()
         .await
         .map_err(|e| {
@@ -203,9 +204,13 @@ pub async fn register_with_center(
     if let Some(bearer) = cached.as_deref() {
         builder = builder.bearer_auth(bearer);
     }
-    let resp = builder.send().await.map_err(|e| {
-        super::friendly_reqwest_error(e, &config.runner.manager_url, "Registration failed")
-    })?;
+    let resp = builder
+        .timeout(std::time::Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|e| {
+            super::friendly_reqwest_error(e, &config.runner.manager_url, "Registration failed")
+        })?;
 
     let status = resp.status();
     let body = resp.text().await?;
