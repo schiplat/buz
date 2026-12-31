@@ -1,0 +1,33 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# docker-compose@1.0.0
+# expect: boundary — engine=ssh -> needs a remote ssh target; no cluster on this box
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-docker-compose
+environments: [default]
+description: 'plugin verification docker-compose (boundary)'
+team: default
+
+on:
+  manual:
+    inputs:
+      target:
+        description: Target host name (hosts registry)
+        required: true
+        type: string
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: seed-compose
+    run: |
+      ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new user@127.0.0.1 "mkdir -p /tmp/buz-compose-verify && printf 'services:\n  app:\n    image: alpine:3.20\n    command: sleep 2\n' > /tmp/buz-compose-verify/docker-compose.yml"
+  - name: verify
+    engine: ssh
+    host: $target
+    uses: buz/docker-compose@1.0.0
+    with:
+      project_dir: /tmp/buz-compose-verify

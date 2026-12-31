@@ -1,0 +1,28 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# archive@1.1.0
+# expect: pass — 1) shell step creates files; 2) pack them
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-archive
+environments: [default]
+description: 'plugin verification archive (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-files
+    run: |
+      mkdir -p docs && echo one > docs/a.txt && echo two > docs/b.txt
+  - name: verify
+    uses: buz/archive@1.1.0
+    with:
+      mode: pack
+      paths: docs
+      output: docs.tar.gz

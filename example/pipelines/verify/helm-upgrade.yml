@@ -1,0 +1,30 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# helm-upgrade@1.0.0
+# expect: boundary — dummy kubeconfig -> helm fails at cluster
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-helm-upgrade
+environments: [default]
+description: 'plugin verification helm-upgrade (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-chart
+    run: |
+      mkdir -p chart/templates
+      printf 'apiVersion: v2\nname: buz-verify\nversion: 0.1.0\n' > chart/Chart.yaml
+      printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: buz-verify\ndata: {}\n' > chart/templates/cm.yaml
+  - name: verify
+    uses: buz/helm-upgrade@1.0.0
+    with:
+      kubeconfig: ${secrets.BUZ_VERIFY_KUBECONFIG}
+      release: buz-verify
+      chart: chart

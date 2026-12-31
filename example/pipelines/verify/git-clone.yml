@@ -1,0 +1,25 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# git-clone@1.1.0
+# expect: pass — public repo
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-git-clone
+environments: [default]
+description: 'plugin verification git-clone (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/git-clone@1.1.0
+    with:
+      repo: https://github.com/schiplat/buz-plugins.git
+      depth: "1"
+      into: repo-clone

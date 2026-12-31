@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# http-check@1.1.0
+# expect: pass — polls the manager health endpoint
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-http-check
+environments: [default]
+description: 'plugin verification http-check (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/http-check@1.1.0
+    with:
+      url: http://127.0.0.1:8080/health
