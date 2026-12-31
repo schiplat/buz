@@ -1,4 +1,5 @@
-import { getCurrentInstance, onMounted, onUnmounted } from 'vue'
+import { getCurrentInstance, onMounted, onUnmounted, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 /**
  * One shared polling loop for the "fetch every N seconds while mounted"
@@ -25,8 +26,9 @@ export interface UsePollOptions {
   overlapGuard?: boolean
   /** Pause while the tab is hidden; one catch-up tick on return (default false). */
   pauseWhenHidden?: boolean
-  /** Ticks run only while this returns true (re-evaluated per tick). */
-  enabled?: () => boolean
+  /** Ticks run only while this is truthy (re-evaluated per tick; a ref,
+   *  computed, or getter all work). */
+  enabled?: MaybeRefOrGetter<boolean>
 }
 
 export function usePoll(
@@ -39,7 +41,7 @@ export function usePoll(
   let inFlight = false
   let visibilityHandler: (() => void) | null = null
 
-  const isActive = () => enabled?.() ?? true
+  const isActive = () => (enabled === undefined ? true : toValue(enabled))
 
   async function tick(): Promise<void> {
     if (!isActive() || (overlapGuard && inFlight)) return

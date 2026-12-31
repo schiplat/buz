@@ -866,7 +866,6 @@ const { start: startHistoryLogPoll, stop: stopHistoryLogPoll } = usePoll(
     pauseWhenHidden: true,
   },
 )
-}
 
 function runNum(job: Job, paged: Job[]) {
   // Show the global run number (1-based from oldest)
