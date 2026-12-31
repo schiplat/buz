@@ -249,6 +249,104 @@ process's memory/environ is an increment on that boundary, not a new one. The
 "compute locally, transfer the artifact" pattern (Runner-side render/prep +
 `buz/scp`) remains the recommended authoring style for secrets-bearing work.
 
+### 6. Optimization backlog from the 2026-12 audit sweep — **open, prioritized**
+
+A code audit (2026-12-30/31) produced an optimization backlog; the first
+three sweeps shipped (branch `hardening/optimization-sweeps`: secrets off
+argv, guarded transitions, scheduler/store hot-path sweeps, indexes,
+serving/dashboard quick wins). What remains, in the order it should be
+picked up:
+
+**Needs no product decision — straight technical work:**
+
+- **Runner log chunks upload one HTTP POST per line** (`step_log::
+  stream_chunks` → `client/logs.rs upload_chunk`). The largest remaining
+  runner-side cost: a chatty step pays one request + an ownership SELECT +
+  an INSERT per line. Sketch: manager gains a batch endpoint (same
+  ownership check, per-chunk indices preassigned by the runner's
+  StreamBudget, single-chunk endpoint kept for compatibility); the runner
+  coalesces ~8KB / 16 lines / 200ms linger. Do it together with the next
+  item.
+- **Engine log channels are unbounded** (`mpsc::unbounded_channel` in
+  shell/docker) — a slow Manager with chatty output grows memory without
+  bound. A bounded channel only makes sense once batching (above) removes
+  the per-line request cost that the drain policy protects.
+- **System-initiated cancellations write no audit rows** — approval
+  timeout, queue timeout, runner-lost orphan failures, and the
+  revoked-grant failure at claim (`api/runners.rs`) all deliberately skip
+  `record_in`. Admin-visible timeout cancels are prime audit material for
+  a control plane; the four sites need transition-specific before/after
+  payloads like the operator paths.
+- **SSH output is buffered, not streamed** (`ssh.rs drain_channel`
+  accumulates all stdout/stderr; `merge_ssh_host_outputs` concatenates
+  hosts). Also `from_utf8_lossy` per chunk there can mangle a multi-byte
+  character split across chunks — the same bug shape the shell/docker
+  engines just fixed in their pipe readers.
+- **`connect_all` fan-out is unbounded when `hosts_max_parallel` is unset**
+  (`engine/ssh.rs` `join_all`); the effective width of 5 applies only in
+  the execution path (`effective_hosts_parallel_width`), not at connect.
+- **DAG topological sort is wave-scan O(n³)** (`dag.rs DagPlan::build`,
+  `Vec::contains`); the save-time validator already has a proper DFS.
+- Small dedupes: the capabilities check is duplicated verbatim in
+  `pipeline_yaml.rs` (~976/~1068); the guarded terminal-transition UPDATE
+  string appears 4× (cancel_queued_job / cancel_approval_timeout / reject /
+  fail_pending_job).
+
+**Needs its own batch (correctness-sensitive, design first):**
+
+- **Claim-loop per-candidate transaction churn** (`api/runners.rs`
+  poll_once): each candidate opens BEGIN IMMEDIATE + lock_runner_tx +
+  claim_candidate_tx + the slot decide, then rolls back and writes a
+  dispatch-reason row per skip — dozens of write transactions per poll on a
+  busy host. The eligibility gates that can move outside the transaction
+  (labels are already evaluated there) are the safe half; the slot-budget
+  restructure must not weaken the `reconcile_running_slots_tx` guard that
+  closed the Postgres write skew (see the slot-budget note below) — dual
+  backend concurrency tests are a prerequisite.
+- **Runner row is read twice per poll iteration** (dispatch_gate in
+  poll_once + long_poll_gate in poll_with_wait) and heartbeat is 3-5
+  queries per runner per 30s. Merging was evaluated and deferred: the
+  second gate re-checks state after a wake (its staleness is the point),
+  and folding pending_commands into the heartbeat UPDATE could delay a
+  restart command by one heartbeat cycle.
+- **Platform settings are read per poll with no cache** (`effective()`
+  loads all rows per call, twice per poll). A TTL cache was considered and
+  rejected for now — this area is flake-sensitive (see 0b above), and the
+  settings API is not the only writer (`sandbox_defaults` writes
+  directly), so invalidation needs a design that covers all writers first.
+
+**Needs a maintainer decision:**
+
+- **Jobs list ships 200 full snapshots** (`list_jobs` selects and JSON-
+  parses `snapshot` + `step_statuses` per row) — and the dashboard list
+  pages (Jobs / PipelineDetail / Overview) consume none of it (only
+  JobDetail does, via the single-job endpoint). Dropping the field from
+  the list response is a public-API breaking change; the low-drama shape
+  is `?include=snapshot` defaulting to off.
+- **WS auth uses token-in-query** (`api/logs.rs` stream endpoints) —
+  appears in proxy/access logs. The standard fix is a short-lived one-time
+  ticket endpoint; a design change, not a sweep item.
+- **Secret encryption key shares fate with the JWT secret**
+  (`crypto.rs` derives the AES key as bare `SHA-256(jwt_secret)`; rotating
+  the JWT key invalidates every stored ciphertext). Nonce handling is
+  sound; supporting independent rotation needs a KDF + key-version header
+  + re-encryption migration.
+- **CI coverage** — no llvm-cov/tarpaulin anywhere; adding it consumes
+  Actions minutes on the free plan (the same quota that removed
+  rust-cache, see Tooling above). A nightly or workflow_dispatch-only job
+  would sidestep the per-PR cost.
+- **Dashboard maintainability** — seven SFCs over 1000 lines
+  (SandboxHostList 2791, PipelineDetail 2765, JobDetail 1871, Runners
+  1606, PipelineYamlEditorDialog 1215, People 1169, SsoSettings 1064);
+  ~114 `any`s across ~20 files; 14 pages hand-roll their tables with no
+  shared DataTable; tests use a bespoke mount helper instead of
+  @vue/test-utils. Each is a standalone refactor batch, not sweep work.
+- Minor builds/infra: workspace-wide `tokio` `full` feature (compile time),
+  edition 2021→2024 migration, `buz-plugins/tests/test_scripts.py` is the
+  last Python in a repo whose generators moved to Rust, and i18n (no
+  vue-i18n; bilingual UI would be from-scratch — a feature, not an
+  optimization).
+
 ## Slot-budget gate: write skew under Postgres — RESOLVED (2026-11-14)
 
 - **Found by**: the BUZ_TEST_DB=pg fixture matrix (`slot_scheduling_test`,
