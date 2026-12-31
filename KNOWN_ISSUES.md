@@ -213,33 +213,41 @@ All three are now settled:
 `BUZ_RUNNER_ID` pins a registration to a pre-declared runner row for
 IaC / batch registration; the row is claimed only by that secret.
 
-### 5. SSH engine passes step env in the remote command string — **accepted short-term, fix scoped (2026-11-09)**
+### 5. SSH engine passes step env in the remote command string — **fixed (2026-12-30)**
 
-`build_ssh_env_command` (runner `client/poll/mod.rs`) exports step env —
+`build_ssh_env_command` (runner `client/poll/mod.rs`) used to export step env —
 including claim-time-expanded `${secrets.*}` values — as `export K='v'`
-statements prepended to the command string sent to the target host
-(`ssh.rs::exec` sends one exec request with that string). During the step,
-secret values sit in the remote process's argv: `ps` on the target host shows
-them to root and the owning user. The local engines are unaffected
-(`Command::env` uses the process environment, which argv-inspecting cannot
-read). Any ssh-engine step carrying secrets is exposed — the deploy flow's
-`buz/docker-login` (ssh, registry password) is the prominent case.
+statements prepended to the command string sent to the target host, so during
+the step secret values sat in the remote process's argv (`ps` on the target
+host shows them to root and the owning user). The `buz/docker-login` (ssh,
+registry password) deploy flow was the prominent case. The entry also used to
+claim the local engines were unaffected: that held only for the shell engine
+(`Command::env` populates the process environment, which argv-inspecting
+cannot read) — the **docker engine built `-e K=V` CLI arguments**, the same
+exposure on the runner host where `ps` output is readable by every local user.
 
-Accepted short-term: the target host is already a trust boundary the
-pipeline author controls (it receives the workload and, under the current
-plugin model, the same secrets through other channels if the step needs
-them); same-user argv inspection is an increment on that boundary, not a new
-one. SECURITY.md documents it in the known-limitations list.
+Both channels are fixed:
 
-Medium-term fix, scoped but not scheduled: move the SSH env channel off the
-command string — write the expanded env to a job-scoped temp file on the
-target host over the existing SSH session (`install -m 600`, sourced and
-deleted inside the same command), or feed it via stdin, then exec the run
-block bare. Either keeps `INPUT_*`/`BUZ_*` contracts intact; the temp-file
-variant needs a host-side cleanup guarantee on cancellation. The
-"compute locally, transfer the artifact" pattern (Runner-side
-render/prep + `buz/scp`) avoids the channel entirely and is the recommended
-authoring style today.
+- **Docker engine**: steps pass env through a job-scoped 0600 `--env-file`
+  under the job workspace, removed when the container exits and swept at job
+  end; only values containing an embedded newline — inexpressible in the
+  env-file format — still travel via `-e`.
+- **SSH engine**: `build_ssh_env_command` now returns the command plus an env
+  script that rides the exec channel's **stdin**; the remote shell sources it
+  with `eval "$(cat)"`. The command string carries only infrastructure
+  (`set -e`, the `DOCKER_CONFIG` mkdir — a path, not a secret), so remote
+  `ps` shows no values. `INPUT_*`/`BUZ_*` contracts are unchanged, and the
+  transient-error retry re-feeds stdin, so a reconnected host cannot run the
+  command with an empty env.
+- The SSH private key temp file is a 0600 guard-deleted file scoped to the
+  key parse, closing a world-readable window (and a leak on early exit).
+
+SECURITY.md documents the residual boundary: the remote/target host still
+receives the secrets in the remote shell's environment — it is a trust
+boundary the pipeline author controls; same-user inspection of a running
+process's memory/environ is an increment on that boundary, not a new one. The
+"compute locally, transfer the artifact" pattern (Runner-side render/prep +
+`buz/scp`) remains the recommended authoring style for secrets-bearing work.
 
 ## Slot-budget gate: write skew under Postgres — RESOLVED (2026-11-14)
 
