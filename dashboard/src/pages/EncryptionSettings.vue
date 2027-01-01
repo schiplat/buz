@@ -164,12 +164,9 @@ async function rotate() {
       </p>
     </section>
 
-    <section class="surface-card p-6" data-testid="crypto-unreadable">
+    <section v-if="hasUnreadable" class="surface-card p-6" data-testid="crypto-unreadable">
       <div class="flex items-center gap-3">
-        <span
-          :class="hasUnreadable ? 'bg-warning/15 text-warning' : 'bg-muted/40 text-muted-foreground'"
-          class="flex h-8 w-8 flex-none items-center justify-center rounded-lg"
-        >
+        <span class="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-warning/15 text-warning">
           <TriangleAlert class="h-4 w-4" />
         </span>
         <div class="min-w-0">
@@ -178,30 +175,25 @@ async function rotate() {
         </div>
       </div>
 
-      <template v-if="hasUnreadable">
-        <p class="mt-4 text-sm text-warning" data-testid="crypto-unreadable-total">
-          {{ unreadable.total }} value(s) are not loaded. Secrets, host credentials and tokens among
-          them fail with a clear error wherever they are used; a job that references one of them is
-          failed at dispatch with the reason in its log instead of running without it.
-        </p>
-        <ul class="mt-2 space-y-1 text-sm">
-          <li v-for="s in unreadable.surfaces" :key="s.surface" class="flex gap-2">
-            <code class="mono-chip text-xs">{{ s.surface }}</code>
-            <span class="text-muted-foreground">{{ s.rows }} value(s)</span>
-          </li>
-          <li v-if="unreadable.trigger_param_jobs > 0" class="flex gap-2">
-            <code class="mono-chip text-xs">jobs.trigger_params</code>
-            <span class="text-muted-foreground">{{ unreadable.trigger_param_jobs }} job(s)</span>
-          </li>
-        </ul>
-        <p class="type-meta mt-3">
-          Fix: stop the Manager and run
-          <code class="mono-chip text-xs">scripts/legacy/migrate-crypto-v2.py</code> against the
-          database (see the encryption-at-rest guide). It converts these values in place.
-        </p>
-      </template>
-      <p v-else class="mt-4 text-sm text-muted-foreground" data-testid="crypto-unreadable-none">
-        None — every stored value is in the current format.
+      <p class="mt-4 text-sm text-warning" data-testid="crypto-unreadable-total">
+        {{ unreadable.total }} value(s) are not loaded. Secrets, host credentials and tokens among
+        them fail with a clear error wherever they are used; a job that references one of them is
+        failed at dispatch with the reason in its log instead of running without it.
+      </p>
+      <ul class="mt-2 space-y-1 text-sm">
+        <li v-for="s in unreadable.surfaces" :key="s.surface" class="flex gap-2">
+          <code class="mono-chip text-xs">{{ s.surface }}</code>
+          <span class="text-muted-foreground">{{ s.rows }} value(s)</span>
+        </li>
+        <li v-if="unreadable.trigger_param_jobs > 0" class="flex gap-2">
+          <code class="mono-chip text-xs">jobs.trigger_params</code>
+          <span class="text-muted-foreground">{{ unreadable.trigger_param_jobs }} job(s)</span>
+        </li>
+      </ul>
+      <p class="type-meta mt-3">
+        Fix: stop the Manager and run
+        <code class="mono-chip text-xs">scripts/legacy/migrate-crypto-v2.py</code> against the
+        database (see the encryption-at-rest guide). It converts these values in place.
       </p>
     </section>
 
