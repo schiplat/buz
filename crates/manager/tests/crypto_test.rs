@@ -276,10 +276,16 @@ async fn migrate_to_sm4_reseals_every_surface_and_leaves_legacy_alone() {
     // 8 column values + 1 job
     assert_eq!(report.resealed, 9, "{report:?}");
     assert_eq!(report.skipped_legacy, 3, "{report:?}");
-    assert!(report
-        .snapshot
-        .as_deref()
-        .is_some_and(|p| p.contains(".pre-crypto-migrate-")));
+    // The `VACUUM INTO` snapshot is SQLite-only by design (Postgres commits
+    // the single transaction and relies on the operator's pg_dump).
+    if pool.as_sqlite().is_some() {
+        assert!(report
+            .snapshot
+            .as_deref()
+            .is_some_and(|p| p.contains(".pre-crypto-migrate-")));
+    } else {
+        assert!(report.snapshot.is_none(), "{report:?}");
+    }
 
     let status = status::status(&pool, &keys).await.unwrap();
     assert_eq!(status.algorithm, Algorithm::Sm4Gcm);
