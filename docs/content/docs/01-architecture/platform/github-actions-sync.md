@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS github_connections (
 ```
 
 The PAT is sealed at rest under the instance's data key (see
-[Encryption at Rest](./encryption-at-rest/)). API responses never include the token; audit logs only record
+[Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). API responses never include the token; audit logs only record
 `has_token=true`.
 
 Auto-fetch is per-connection: `fetch_owners` (comma-separated org/user names) +

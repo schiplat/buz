@@ -197,7 +197,7 @@ Bindings are created when:
 | **Name** | Env var key / reference name |
 | **Team** | Required ownership |
 | **Share with team** | Opt-in same-team allowlist for `${secrets.NAME}` (default off; never env injection) |
-| **Value** | Sealed at rest under the active data key (AES-256-GCM or SM4-GCM — see [Encryption at Rest](./encryption-at-rest/)); list shows partial redaction, and a **Needs migration** badge for values this build cannot load |
+| **Value** | Sealed at rest under the active data key (AES-256-GCM or SM4-GCM — see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)); list shows partial redaction, and a **Needs migration** badge for values this build cannot load |
 
 ### Pipeline form (Advanced)
 
