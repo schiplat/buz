@@ -42,7 +42,14 @@ Jenkins](https://buz.docs.sconts.com/docs/01-architecture/comparison/).
 - **Steps are shell, SSH, Docker, or plugins.** `uses:` references resolve
   against a plugin marketplace and are content-hash locked at save time.
 - **Secrets are GHA-style.** `${secrets.NAME}` at the use site, encrypted at
-  rest (AES-256-GCM), never auto-injected into the process environment.
+  rest, never auto-injected into the process environment.
+- **Cipher-agile at-rest encryption — SM4-GCM (国密) included.** Every
+  stored secret, credential and token is sealed under envelope encryption:
+  AES-256-GCM by default, **SM4-GCM (国密)** switchable online from the
+  dashboard (one click re-seals everything, no restart, no logout). The
+  master key that wraps the data keys stays in the config file and never
+  reaches the web backend. See
+  [Encryption at Rest](https://buz.docs.sconts.com/docs/01-architecture/platform/encryption-at-rest/).
 - **SSO if you want it.** OIDC sign-in (Signet, Keycloak, any compliant IdP)
   alongside local accounts — configured from the UI, no restart. The account
   list shows which accounts are linked to the provider; with
@@ -251,12 +258,12 @@ research is covered by a safe harbor. Suspected malicious **step templates**
 are reported the same way in
 [buz-plugins](https://github.com/schiplat/buz-plugins/security/advisories/new).
 
-The full policy — trust model, known limitations (no rate limiting, one
-secret serving as both the JWT signing key and the secrets-encryption root,
-runner tenancy boundary, execution-tier honesty, and more), the
-dependency-advisory policy, and the supported rotation procedure
-(`buz-manager rotate-jwt-key`) — is documented in
-[SECURITY.md](SECURITY.md).
+The full policy — trust model, known limitations (no rate limiting, the
+JWT-secret fallback for the data-key wrapper until a `[crypto] master_key`
+is set, runner tenancy boundary, execution-tier honesty, and more), the
+dependency-advisory policy, and the supported key rotation procedures
+(dashboard data-key rotation online; JWT secret and master key in config) —
+is documented in [SECURITY.md](SECURITY.md).
 
 Two points evaluators should know before exposing anything:
 

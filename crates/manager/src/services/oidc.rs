@@ -224,10 +224,10 @@ impl EffectiveOidc {
 /// `api/oidc_settings.rs`). An absent row simply means SSO is off until an
 /// administrator saves settings from the web. `jwt_secret` decrypts the
 /// stored client secret. Validation is the caller's job (`validate`).
-pub fn resolve_effective(
+pub async fn resolve_effective(
     row: Option<&crate::store::oidc_settings::OidcSettingsRow>,
     public_base_url: &str,
-    jwt_secret: &str,
+    keys: &crate::crypto::KeyRing,
 ) -> Result<EffectiveOidc, String> {
     let Some(row) = row else {
         return Ok(EffectiveOidc {
@@ -251,8 +251,9 @@ pub fn resolve_effective(
         // row without one is an invalid configuration (validate refuses).
         String::new()
     } else {
-        crate::crypto::decrypt(&row.client_secret_ciphertext, jwt_secret)
-            .map_err(|e| format!("cannot decrypt the stored OIDC client secret: {e}"))?
+        keys.open(&row.client_secret_ciphertext)
+            .await
+            .map_err(|e| format!("cannot read the stored OIDC client secret: {e}"))?
     };
     let redirect_uri = match row.redirect_uri_override.as_deref() {
         Some(override_uri) if !override_uri.trim().is_empty() => override_uri.trim().to_string(),

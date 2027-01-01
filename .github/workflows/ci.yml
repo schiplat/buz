@@ -204,8 +204,8 @@ jobs:
       # The dual-backend fixture matrix: every converted suite (incl.
       # slot_scheduling via the guarded host-row reconcile) runs unmodified
       # on Postgres via BUZ_TEST_DB=pg. SQLite-only suites (migration-chain
-      # tests, cluster_mode, schema_dump, run_number, rotate_jwt_key,
-      # step_resolver) and the pg_* suites are not part of the matrix.
+      # tests, cluster_mode, schema_dump, run_number, step_resolver) and the
+      # pg_* suites are not part of the matrix.
       - name: Fixture matrix (BUZ_TEST_DB=pg)
         run: |
           BUZ_TEST_DB=pg cargo test -p manager --features postgres \

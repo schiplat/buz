@@ -17,7 +17,6 @@ use uuid::Uuid;
 use crate::rbac;
 
 use crate::audit::{self, Action, AuditEvent};
-use crate::crypto;
 use crate::rbac::AuthUser;
 use crate::state::AppState;
 
@@ -145,8 +144,11 @@ pub async fn create_hook(
     let id = Uuid::new_v4().to_string();
     let hook_key = random_hex(12);
     let secret = random_hex(24);
-    let cipher =
-        crypto::encrypt(&secret, &state.config.auth.jwt_secret).map_err(AppError::Internal)?;
+    let cipher = state
+        .crypto
+        .seal(&secret)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
 
     crate::store::git_hooks::insert(
         &state.db(),

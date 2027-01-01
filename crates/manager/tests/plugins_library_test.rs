@@ -64,6 +64,7 @@ async fn test_app_with_dir(dir: &std::path::Path) -> (Router, String) {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     };
     config.plugin_index.local_dir = dir.to_string_lossy().into_owned();
 
@@ -72,6 +73,7 @@ async fn test_app_with_dir(dir: &std::path::Path) -> (Router, String) {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: common::test_keyring(&pool),
     };
     (
         Router::new().nest("/api/v1", api::router(state)),

@@ -60,6 +60,7 @@ fn production_config() -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -103,6 +104,7 @@ async fn app_with_runner() -> (Router, exec::DbPool, String, String) {
         config: production_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &production_config()),
     };
     (
         Router::new().nest("/api/v1", api::router(state)),

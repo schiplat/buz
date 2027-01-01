@@ -33,6 +33,7 @@ gaps on this list, not from CI.
 | Dashboard build | `(cd dashboard && npm run build)` | Runs `vue-tsc` **typecheck + vite** — rerun after ANY `.vue`/`.ts` edit |
 | Dashboard tests | `(cd dashboard && npm test)` | vitest does **not** typecheck and only compiles files its tests import — a page with no direct test import can hold a syntax error that only the build catches |
 | npm audit | `(cd dashboard && npm audit --omit=dev --audit-level=high)` | **Release-gate only** — CI does not run it, the release preflight does (the v2.1.22 tag failed here on an axios high advisory that CI never saw). Run before tagging |
+| Legacy migration script tests | `python3 -I scripts/legacy/tests/test_migrate_crypto_v2.py` | Needs `cryptography` (system python on this Mac lacks it — use the venv, e.g. `/tmp/bp-venv/bin/python3 -I …`). Any change to `crypto/format.rs`, `crypto/aead.rs::kdf` or `crypto/status.rs::ENCRYPTED_COLUMNS` must keep `scripts/legacy/migrate-crypto-v2.py` and its fixtures (`crates/manager/tests/fixtures/legacy_migration_fixture.json`, `scripts/legacy/tests/rust_vectors.json`) green |
 
 Ordering rules learned from misses:
 

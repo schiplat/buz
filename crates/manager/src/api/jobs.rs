@@ -16,7 +16,7 @@ use crate::state::AppState;
 use crate::store::jobs::now_utc;
 
 /// Redact masking input values in API-facing trigger_params using snapshot.masking_input_keys.
-/// Does not decrypt — sealed (`buzenc:v1:…`) or legacy plaintext values are replaced with `***`.
+/// Does not decrypt — sealed (`buzenc:v2:…`) or legacy plaintext values are replaced with `***`.
 fn redact_trigger_params_for_api(
     trigger_params_raw: Option<&str>,
     snapshot: &serde_json::Value,

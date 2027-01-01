@@ -36,6 +36,16 @@ jwt_secret = ""                     # required — or set BUZ_JWT_SECRET (openss
 jwt_ttl_hours = 24
 runner_register_token_ttl_hours = 24
 
+[crypto]
+# Master key that wraps the data keys sealing secrets, credentials and
+# tokens at rest. Optional but recommended: without it the data keys are
+# wrapped with a key derived from jwt_secret, so rotating jwt_secret would
+# make every stored value unreadable. Env: BUZ_MASTER_KEY (openssl rand -hex 32).
+# The dashboard never sees this value — it manages data keys only.
+master_key = ""
+# Or read it from a file (Docker secrets, systemd LoadCredential); wins over master_key.
+# master_key_file = "/run/secrets/buz_master_key"
+
 # [auth.oidc] — LEGACY: imported into the database once at startup, then
 # ignored. Configure SSO in the web UI (Settings → SSO) — values saved there
 # live in the database and apply without a restart. Remove this section from
@@ -111,10 +121,13 @@ level = "info"                 # error | warn | info | debug | trace
 | `server` | `tls_cert` + `tls_key` | Optional HTTPS (both required). See [TLS](/docs/03-operations/tls/) |
 | `database` | `url` | **Recommended.** Explicit connection target. `sqlite:<path>` works in the default build; `postgres://…` (PostgreSQL 14+) requires a binary built with `--features postgres` — **official release binaries are SQLite-only**. In-place migration: `buz-manager migrate-sqlite-to-pg`. See [Storage & cluster mode](/docs/03-operations/storage-cluster/) |
 | `database` | `path` | Legacy alias — a plain SQLite file path, honored when `url` is absent |
-| `auth` | `jwt_secret` | Signs JWTs + encrypts secrets/hosts. **Required** (≥ 32 chars). Empty / `CHANGE_ME` / `changeme` / `demo-only` placeholders are **refused at startup** unless `BUZ_ALLOW_INSECURE_JWT=1` (local only) |
+| `auth` | `jwt_secret` | Signs JWTs. **Required** (≥ 32 chars). Empty / `CHANGE_ME` / `changeme` / `demo-only` placeholders are **refused at startup** unless `BUZ_ALLOW_INSECURE_JWT=1` (local only). Also the **fallback** master key for data keys when `[crypto] master_key` is unset |
 | `auth` | `jwt_ttl_hours` | UI/API JWT lifetime (default when no DB override; **Settings → SSO → Access policy** stores `session_ttl_hours` in the database and wins) |
 | `auth` | `runner_register_token_ttl_hours` | Runner JWT lifetime after register (1–87600) — default when no DB override; **Runners page → Runner sessions** stores `runner_register_token_ttl_hours` (web-editable, hot) |
-| env `BUZ_JWT_SECRET` | — | Overrides `auth.jwt_secret` (same key derivation); takes precedence over the config file |
+| env `BUZ_JWT_SECRET` | — | Overrides `auth.jwt_secret`; takes precedence over the config file. With a `[crypto] master_key` set, changing it only invalidates sessions — stored values are unaffected |
+| `crypto` | `master_key` | Wraps the data keys that encrypt secrets/credentials/tokens at rest ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). Optional; ≥ 32 chars with the same placeholder refusal as `jwt_secret`. **Back it up with the database** — without it stored values are unrecoverable. When set later on an existing install, data keys are re-wrapped on the next start |
+| `crypto` | `master_key_file` | Path to a file holding the key (Docker secrets, systemd `LoadCredential`); wins over `master_key` |
+| env `BUZ_MASTER_KEY` | — | Overrides both `crypto.master_key*` |
 | env `BUZ_HTTP_NO_SYSTEM_PROXY` | — | Set (any value except `0`) to skip the OS-level proxy probe in outbound HTTP clients and honor proxy environment variables explicitly (`http_proxy`/`https_proxy`/`all_proxy`/`no_proxy`). On macOS the default probe can stall seconds per process. See `.cargo/config.toml` for the workspace default |
 | `runner` | `heartbeat_timeout_seconds` | Offline threshold for runners (30–86400; cannot be disabled — the sweep also fails a dead runner's orphaned jobs) — default when no DB override; **Runners page → Runner sessions** stores `heartbeat_timeout_seconds` (web-editable, hot) |
 | `pipeline` | `yaml_scan_*` | Import/export location for pipeline YAML — used by the `buz-manager pipeline import/export` CLI only. **Never watched, never written by the server** (the pipeline row is the authority). `yaml_scan_interval_seconds` is retired: accepted for compatibility, no longer used. **Flat directory only** (basename files; no private subdirs). See [YAML-First Authoring](/docs/01-architecture/authoring/yaml-first-authoring/) |
@@ -170,7 +183,7 @@ For an air-gapped mirror, prefer a catalog snapshot tag / the site's
 
 **First admin:** not in config. On a fresh database, open the UI — you are redirected to `/setup` to create the platform admin (password ≥ 8 chars, complexity rules apply). After that, use `/login`.
 
-**Password storage:** login passwords use **Argon2id** in `users.password_hash`. This is separate from Secrets/Hosts **AES-256-GCM** encryption. A login failure is almost always a wrong password (or wrong username), not a crypto mismatch.
+**Password storage:** login passwords use **Argon2id** in `users.password_hash`. This is separate from Secrets/Hosts **envelope encryption** (AES-256-GCM / SM4-GCM data keys — see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). A login failure is almost always a wrong password (or wrong username), not a crypto mismatch.
 
 **Forgot admin password (local/dev recovery):** stop Manager, then from a machine with the Argon2 tooling available set a new hash, e.g. generate one via a one-liner and:
 
@@ -451,6 +464,7 @@ per-step log layout depends on.
 | Variable | Effect |
 |----------|--------|
 | `BUZ_JWT_SECRET` | Overrides `auth.jwt_secret` (required for packaged/Docker deploys) |
+| `BUZ_MASTER_KEY` | Overrides `[crypto] master_key` / `master_key_file` — the key that wraps the data keys |
 | `BUZ_ALLOW_INSECURE_JWT` | `1` / `true` — allow empty or placeholder JWT secrets (**local/demo only**) |
 | `BUZ_MANAGER_URL` | Overrides `runner.manager_url` |
 | `BUZ_REGISTER_TOKEN` | Overrides `runner.register_token` |

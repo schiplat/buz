@@ -20,6 +20,8 @@ const AUDITED: &[(&str, &str)] = &[
     ("PUT /api/v1/auth/session-policy", "setting.update"),
     ("PUT /api/v1/admin/branding", "branding.update"),
     ("DELETE /api/v1/admin/branding", "branding.reset"),
+    ("POST /api/v1/admin/crypto/migrate", "crypto.migrate"),
+    ("POST /api/v1/admin/crypto/rotate", "crypto.rotate"),
     (
         "POST /api/v1/auth/oidc/backchannel-logout",
         "auth.oidc_backchannel_logout",

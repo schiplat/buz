@@ -326,11 +326,30 @@ picked up:
 - **WS auth uses token-in-query** (`api/logs.rs` stream endpoints) —
   appears in proxy/access logs. The standard fix is a short-lived one-time
   ticket endpoint; a design change, not a sweep item.
-- **Secret encryption key shares fate with the JWT secret**
-  (`crypto.rs` derives the AES key as bare `SHA-256(jwt_secret)`; rotating
-  the JWT key invalidates every stored ciphertext). Nonce handling is
-  sound; supporting independent rotation needs a KDF + key-version header
-  + re-encryption migration.
+- **Secret encryption key no longer shares fate with the JWT secret —
+  closed (2027-01-01).** The Manager now uses envelope encryption:
+  `crypto_keys` rows hold the data keys (`buzenc:v2:<alg>:<key_id>:…`),
+  wrapped by an independent `[crypto] master_key` / `BUZ_MASTER_KEY`
+  (`HMAC(secret, "buz-kek-v1")` over SHA-256 or SM3), with AES-256-GCM and
+  SM4-GCM (国密) switchable online from **Access → Encryption**. Setting a
+  master key on an existing install re-wraps the data keys on the next
+  start; without one the wrapper stays the old `jwt_secret` derivation, so
+  existing deployments start unchanged. `rotate-jwt-key` was removed — data
+  keys rotate from the dashboard; the JWT secret is plain config. **Not yet
+  supported: changing the master key in place** (no old-KEK → new-KEK
+  re-wrap) — keep it backed up with the database; also worth picking up:
+  an HSM/KMS-backed master key.
+- **Legacy pre-envelope data is not loaded — one-off script, then delete
+  (2027-01-01).** Values written before `buzenc:v2:` (raw AES base64 under
+  `SHA-256(jwt_secret)`, `buzenc:v1:` masking inputs) are refused with clear
+  errors, counted on the Encryption page and warned at startup; the
+  Manager starts normally. Conversion is a deliberate one-time script
+  (`scripts/legacy/migrate-crypto-v2.py`, SQLite + Postgres, tests in
+  `scripts/legacy/tests/`), not a binary command and not in the engine.
+  Once every supported instance has run it, drop the script together with
+  `scripts/legacy/`, the `legacy_format` API flags and the dashboard
+  banner; the surface list in `crypto/status.rs` and the script's
+  `ENCRYPTED_COLUMNS` must stay in sync until then.
 - **Plugin pool never mirrors removals; "latest-only" has no upgrade path**
   (`services/plugin_pool.rs` `sync_source_inner` / `upsert_plugin_meta` only
   upsert). A version deleted upstream lingers in `plugin_pool` forever — an

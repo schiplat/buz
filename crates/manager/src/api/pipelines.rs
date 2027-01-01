@@ -15,7 +15,6 @@ use shared::rbac::Perm;
 use uuid::Uuid;
 
 use crate::audit::{self, Action, AuditEvent};
-use crate::crypto;
 use crate::middleware::AuthUser;
 use crate::rbac::{pipeline_team_id, resolve_required_team_id, secret_team_id};
 use crate::state::AppState;
@@ -1219,9 +1218,12 @@ pub async fn do_trigger(
         }
     }
 
-    // Masking input values encrypted at rest (buzenc:v1:…); claim decrypts for Runner.
-    let sealed = crypto::seal_trigger_params(inputs, &masking_keys, &state.config.auth.jwt_secret)
-        .map_err(AppError::Internal)?;
+    // Masking input values sealed at rest (buzenc:v2:…); claim opens them for Runner.
+    let sealed = state
+        .crypto
+        .seal_trigger_params(inputs, &masking_keys)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
     let trigger_params_json = serde_json::to_string(&sealed).unwrap_or_else(|_| "{}".into());
 
     // Allocate the GHA-style build number and create the job atomically (see

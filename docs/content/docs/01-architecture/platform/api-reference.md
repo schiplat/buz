@@ -425,6 +425,7 @@ Response (with task):
 - `env` — platform Variables + pipeline inline `env:` (shown in clear in Job logs)
 - `secrets` — Infrastructure Secrets only (redacted as `***` in RUN banners and stream logs)
 - `inputs` — trigger params (also not redacted; Runner also exports `INPUT_<KEY>` uppercased)
+- If the claimed job references a stored value this build cannot open ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)), Manager fails the job itself and answers the cancel-only payload `{ "cancelled_jobs": [...] }` without `job_id`; the reasons are in the job log. A step whose SSH host credential cannot be open instead carries `host_resolution_error` and the Runner fails that step.
 
 Empty response: `204 No Content`
 
@@ -576,9 +577,9 @@ Response:
 | PUT | `/api/v1/secrets/:id` | JWT |
 | DELETE | `/api/v1/secrets/:id` | JWT |
 
-- Values are **AES-256-GCM encrypted at rest** (key derived from Manager `jwt_secret`). Plaintext rows are rejected at decrypt (re-save required).
+- Values are **encrypted at rest** under the instance's data key (AES-256-GCM or SM4-GCM — see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). Plaintext rows are rejected at decrypt (re-save required).
 - List/get return a **partially redacted** preview (`ab****yz`, or JSON with `password`/`token` fields masked) — never full plaintext.
-- When ciphertext cannot be decrypted: `value` is `****` and `reencrypt_required: true`.
+- When ciphertext cannot be decrypted: `value` is `****` and `reencrypt_required: true`; values stored before the current format additionally set `legacy_format: true` (dashboard badge **Needs migration** — fix with the one-off migration script, not by re-saving).
 - Empty `value` on PUT keeps the existing ciphertext.
 - `share_with_team` (boolean, default `false` on create): when `true`, same-team pipelines may reference the secret through `${secrets.NAME}` without an explicit binding (allowlist only — it is never injected as an env var); when `false`, use Authorized Secrets / YAML `secrets:` / step `secrets:`. See [Secrets Access Control](/docs/01-architecture/platform/secrets-access-control/).
 - Secret `name` is unique **per owning team** (`UNIQUE(team_id, name)`), not globally. `owner_group` is accepted as a deprecated team-selector alias; responses keep it as the derived team slug.
@@ -767,6 +768,20 @@ Response `data`: `{ items, total, page, page_size }`. Items include summary fiel
 The export endpoint takes the same filters without paging and answers `text/csv` (max 2000 newest rows per request). It records an `audit.export` row naming the filters and row count.
 
 **Tiered visibility**: super admins see every record; regular platform admins only see records where they are the actor (`actor_user_id` matches their own id).
+
+## Encryption (admin)
+
+Platform-admin only. Manages **data keys** — which cipher seals stored values and when the key is replaced. The master key is never accepted or returned here; it lives in the config file. See [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/).
+
+| Method | Path | Auth |
+|--------|------|------|
+| GET | `/api/v1/admin/crypto` | JWT + PlatformAdmin |
+| POST | `/api/v1/admin/crypto/migrate` | JWT + PlatformAdmin |
+| POST | `/api/v1/admin/crypto/rotate` | JWT + PlatformAdmin |
+
+`GET` returns `data: { algorithm, active_key_id, kek_source, keys: [{ id, algorithm, status, created_at, retired_at }], unreadable: { total, surfaces: [{ surface, rows }], trigger_param_jobs } }` — `kek_source` is `master_key` or `jwt_secret_fallback` (reported, never the material); `unreadable` counts pre-envelope values this build does not load.
+
+`POST …/migrate` body `{ "algorithm": "sm4-gcm" | "aes-256-gcm" }` generates a new data key of that cipher and re-seals every stored value online; `422` when the active key already uses it. `POST …/rotate` does the same with a new key of the current cipher. Both return `data: { from_key_id, from_algorithm, to_key_id, to_algorithm, resealed, surfaces: [{ surface, resealed }], skipped_legacy, snapshot }` and record `crypto.migrate` / `crypto.rotate` in the audit log.
 
 ## Global search
 

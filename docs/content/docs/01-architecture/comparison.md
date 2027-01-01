@@ -76,7 +76,7 @@ This is where the platforms genuinely differ — everything else is degrees.
 
 | Dimension | Buz | Drone | GitHub Actions | Jenkins |
 |---|---|---|---|---|
-| Built-in storage | ✅ AES-256-GCM encryption at rest ([Secrets & Access](/docs/01-architecture/platform/secrets-access-control/)) | ✅ Basic secrets | ✅ org / repo / environment tiers | ✅ Credentials plugin |
+| Built-in storage | ✅ Envelope encryption at rest — AES-256-GCM or **SM4-GCM (国密)**, switchable from the admin UI with online re-seal; master key stays in the config file ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/), [Secrets & Access](/docs/01-architecture/platform/secrets-access-control/)) | ✅ Basic secrets | ✅ org / repo / environment tiers | ✅ Credentials plugin |
 | Injection model | `${secrets.NAME}` at the use site; **never auto-injected** into the process environment | Environment injection | Explicit references, masked in logs | `withCredentials` wrapping |
 | GitHub Actions interop | ✅ Bind secrets/variables to GitHub repos and push them to Actions with one click ([GHA Sync](/docs/01-architecture/platform/github-actions-sync/)) | — | — | — |
 
@@ -87,6 +87,7 @@ This is where the platforms genuinely differ — everything else is degrees.
 | Approval gates | ✅ Built-in environment gates, optional second approver, [switchable](/docs/01-architecture/platform/ops-approval-switch/) | No environment-style gates in OSS; promotions, RBAC and audit sit in the source-available Enterprise edition | ✅ Environments with required reviewers — free in public repos, paid plans for private repos | ⚠️ No environment-scoped gate model; the bundled Pipeline `input` step can pause a job for manual approval |
 | RBAC | ✅ Built-in ([RBAC](/docs/01-architecture/platform/rbac/)) | SCM-derived permissions; finer control in Drone Enterprise | GitHub's repo/org/team permission system | Plugins (Role-based Authorization, Matrix) |
 | Audit logs | ✅ Built-in admin audit logs ([Audit Logs](/docs/01-architecture/platform/admin-audit-logs/)) | Drone Enterprise | Organization audit log | Plugins (Audit Trail) |
+| National cipher (国密) at rest | ✅ **SM4-GCM (国密)** selectable at runtime — one click re-seals every stored value online; default stays AES-256-GCM. At-rest data only: JWT signing, TLS and password hashing are unchanged ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)) | — | — | — |
 
 ## Execution isolation
 

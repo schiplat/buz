@@ -946,7 +946,7 @@ async fn poll_once(
                 let _ = crate::store::runners::fail_pending_job(&state.db(), &job_id).await;
                 crate::services::notify::spawn_job_notify(
                     state.db(),
-                    state.config.auth.jwt_secret.clone(),
+                    state.crypto.clone(),
                     state.config.server.public_base_url.clone(),
                     job_id.clone(),
                     "failed".to_string(),
@@ -1212,9 +1212,9 @@ async fn build_claim_payload(
 
     let trigger_params_map = crypto::trigger_params_to_map(&trigger_params_stored);
 
-    // Keys sealed at trigger time (buzenc:v1:) are authoritative even if snapshot list is stale.
+    // Keys sealed at trigger time (buzenc:v2:) are authoritative even if snapshot list is stale.
     for (k, v) in &trigger_params_map {
-        if v.starts_with(crypto::TRIGGER_PARAM_ENC_PREFIX) && !masking_input_keys.contains(k) {
+        if v.starts_with(crate::crypto::format::PREFIX) && !masking_input_keys.contains(k) {
             masking_input_keys.push(k.clone());
         }
     }
@@ -1229,13 +1229,18 @@ async fn build_claim_payload(
         masking_input_keys = shared::protocol::masking_input_names(&defs);
     }
 
-    let trigger_params_plain =
-        crypto::open_trigger_params(&trigger_params_map, &state.config.auth.jwt_secret).map_err(
-            |e| {
-                tracing::error!(job = %job_id, error = %e, "Failed to decrypt trigger_params");
-                AppError::Internal(e)
-            },
-        )?;
+    let trigger_params_plain = match state.crypto.open_trigger_params(&trigger_params_map).await {
+        Ok(plain) => plain,
+        Err(e) => {
+            return fail_unreadable(
+                state,
+                &job_id,
+                &[("trigger params".to_string(), e.to_string())],
+                cancelled_jobs,
+            )
+            .await
+        }
+    };
     let trigger_params = serde_json::to_value(&trigger_params_plain).unwrap_or_default();
     let has_frozen_tasks = job_snapshot
         .get("tasks")
@@ -1285,26 +1290,38 @@ async fn build_claim_payload(
     let mut env: serde_json::Value = serde_json::json!({});
     let mut secret_env_keys: Vec<String> = Vec::new();
 
+    // Secrets the claim could not open (name → reason). A job must not run
+    // without a secret it references, so those fail the job before dispatch
+    // (`fail_unreadable`). `unreadable` holds secrets loaded *because* the
+    // pipeline references them; `unreadable_allowlist` holds bound /
+    // shared-with-team secrets, which are loaded wholesale and only matter
+    // when something references them. `referenced` is the set of names the
+    // pipeline's env, step allowlists and step env refer to.
+    let mut unreadable: Vec<(String, String)> = Vec::new();
+    let mut unreadable_allowlist: Vec<(String, String)> = Vec::new();
+    let mut referenced: std::collections::BTreeSet<String> = Default::default();
+
     // Environment Secret overrides (name → plaintext). Applied only when the
     // secret is already on the job allowlist (bound / share_with_team / implied).
-    let env_secret_overrides: std::collections::HashMap<String, String> =
-        if let Some(ref env_id) = job_environment_id {
-            super::environments::load_secret_override_plaintexts(
-                &state.db(),
-                env_id,
-                &state.config.auth.jwt_secret,
-            )
+    // An override that cannot be opened only matters to a job that uses that
+    // secret — but then it must fail rather than run on the pipeline-level
+    // value in place of the environment's.
+    let (env_secret_overrides, unreadable_overrides): (
+        std::collections::HashMap<String, String>,
+        Vec<(String, String)>,
+    ) = if let Some(ref env_id) = job_environment_id {
+        super::environments::load_secret_override_plaintexts(&state.db(), env_id, &state.crypto)
             .await?
-        } else {
-            std::collections::HashMap::new()
-        };
+    } else {
+        (std::collections::HashMap::new(), Vec::new())
+    };
 
     // ── Explicit secret bindings (pipeline_secrets table) ──
     // Same-team only: ignore stale/cross-team rows if any slipped into the table.
     let explicit_rows =
         crate::store::runners::bound_secret_values(&state.db(), &pipeline_id).await?;
     for (name, stored) in explicit_rows {
-        match crypto::decrypt(&stored, &state.config.auth.jwt_secret) {
+        match state.crypto.open(&stored).await {
             Ok(decrypted) => {
                 let value = env_secret_overrides
                     .get(&name)
@@ -1319,6 +1336,7 @@ async fn build_claim_payload(
             }
             Err(e) => {
                 tracing::error!("Failed to decrypt pipeline secret '{name}': {e}");
+                unreadable_allowlist.push((name.clone(), e.to_string()));
             }
         }
     }
@@ -1327,7 +1345,7 @@ async fn build_claim_payload(
     let team_secret_rows =
         crate::store::runners::share_with_team_secret_values(&state.db(), &pipeline_id).await?;
     for (name, stored) in team_secret_rows {
-        match crypto::decrypt(&stored, &state.config.auth.jwt_secret) {
+        match state.crypto.open(&stored).await {
             Ok(decrypted) => {
                 let value = env_secret_overrides
                     .get(&name)
@@ -1344,6 +1362,7 @@ async fn build_claim_payload(
             }
             Err(e) => {
                 tracing::error!("Failed to decrypt team secret '{name}': {e}");
+                unreadable_allowlist.push((name.clone(), e.to_string()));
             }
         }
     }
@@ -1414,16 +1433,32 @@ async fn build_claim_payload(
                 }
             }
         }
-        merge_team_secrets_by_name(
-            &state.pool,
-            &pipeline_id,
-            &state.config.auth.jwt_secret,
-            &needed,
-            &mut secrets_by_name,
-            Some(&mut secrets),
-            &env_secret_overrides,
-        )
-        .await?;
+        referenced.extend(needed.iter().cloned());
+        unreadable.extend(
+            merge_team_secrets_by_name(
+                &state.pool,
+                &state.crypto,
+                &pipeline_id,
+                &needed,
+                &mut secrets_by_name,
+                Some(&mut secrets),
+                &env_secret_overrides,
+            )
+            .await?,
+        );
+    }
+
+    // Before any env expansion: a referenced secret that did not open makes
+    // the job impossible to run correctly — fail it here rather than let the
+    // `${secrets.X}` expansion below bail on a "missing" reference.
+    let problems = unreadable_problems(
+        &unreadable,
+        &unreadable_allowlist,
+        &unreadable_overrides,
+        &referenced,
+    );
+    if !problems.is_empty() {
+        return fail_unreadable(state, &job_id, &problems, cancelled_jobs).await;
     }
 
     // Expand pipeline `env:` values (`GIT_SSH_KEY: ${secrets.GIT_SSH_KEY}` → concrete).
@@ -1520,16 +1555,19 @@ async fn build_claim_payload(
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect();
-            merge_team_secrets_by_name(
-                &state.pool,
-                &pipeline_id,
-                &state.config.auth.jwt_secret,
-                &step_names,
-                &mut step_secrets_map,
-                None,
-                &env_secret_overrides,
-            )
-            .await?;
+            referenced.extend(step_names.iter().cloned());
+            unreadable.extend(
+                merge_team_secrets_by_name(
+                    &state.pool,
+                    &state.crypto,
+                    &pipeline_id,
+                    &step_names,
+                    &mut step_secrets_map,
+                    None,
+                    &env_secret_overrides,
+                )
+                .await?,
+            );
         }
 
         // Implicit allowlist from purpose slots + step env `${secrets.X}` (top-level optional).
@@ -1547,6 +1585,7 @@ async fn build_claim_payload(
             }
             implied.sort();
             implied.dedup();
+            referenced.extend(implied.iter().cloned());
             // Prefer job-level map when already bound; otherwise load into step map.
             let mut still_needed = Vec::new();
             for n in implied {
@@ -1554,16 +1593,18 @@ async fn build_claim_payload(
                     still_needed.push(n);
                 }
             }
-            merge_team_secrets_by_name(
-                &state.pool,
-                &pipeline_id,
-                &state.config.auth.jwt_secret,
-                &still_needed,
-                &mut step_secrets_map,
-                None,
-                &env_secret_overrides,
-            )
-            .await?;
+            unreadable.extend(
+                merge_team_secrets_by_name(
+                    &state.pool,
+                    &state.crypto,
+                    &pipeline_id,
+                    &still_needed,
+                    &mut step_secrets_map,
+                    None,
+                    &env_secret_overrides,
+                )
+                .await?,
+            );
         }
 
         // Expand step `env:` map (required path for `$NAME` in run scripts).
@@ -1742,7 +1783,12 @@ async fn build_claim_payload(
                 )
                 .await
                 {
-                    task_json["host"] = build_host_json(&host_row, &state.config.auth.jwt_secret);
+                    match build_host_json(&state.crypto, &host_row).await {
+                        Ok(host) => task_json["host"] = host,
+                        Err(error) => {
+                            task_json["host_resolution_error"] = serde_json::Value::String(error)
+                        }
+                    }
                 } else {
                     task_json["host_resolution_error"] = serde_json::Value::String(
                         "one or more hosts are not available to this pipeline team".into(),
@@ -1759,10 +1805,19 @@ async fn build_claim_payload(
                     )
                     .await
                     {
-                        host_list.push(build_host_json(&host_row, &state.config.auth.jwt_secret));
+                        match build_host_json(&state.crypto, &host_row).await {
+                            Ok(host) => host_list.push(host),
+                            Err(error) => {
+                                task_json["host_resolution_error"] =
+                                    serde_json::Value::String(error);
+                                break;
+                            }
+                        }
                     }
                 }
-                if host_list.len() != host_ids.len() {
+                if task_json.get("host_resolution_error").is_none()
+                    && host_list.len() != host_ids.len()
+                {
                     task_json["host_resolution_error"] = serde_json::Value::String(
                         "one or more hosts are not available to this pipeline team".into(),
                     );
@@ -1792,6 +1847,18 @@ async fn build_claim_payload(
         );
 
         tasks.push(task_json);
+    }
+
+    // Step-level secrets are merged inside the loop above — the same rule
+    // applies once every reference is known.
+    let problems = unreadable_problems(
+        &unreadable,
+        &unreadable_allowlist,
+        &unreadable_overrides,
+        &referenced,
+    );
+    if !problems.is_empty() {
+        return fail_unreadable(state, &job_id, &problems, cancelled_jobs).await;
     }
 
     tracing::info!("Job dispatched: {job_id} → runner {}", auth.runner_id);
@@ -1851,18 +1918,19 @@ async fn build_claim_payload(
 
 /// Load same-team secrets by name into `into_by_name` (and optionally a parallel map).
 /// Skips names already present. Used for GHA-style implicit allowlist via `${secrets.X}`
-/// / purpose slots when top-level `secrets:` is omitted.
-/// the step allowlist but not resolvable in the pipeline's team. Returns
-/// `None` when `missing` is empty. The message never leaks secret values.
+/// / purpose slots when top-level `secrets:` is omitted. Returns the `(name,
+/// reason)` pairs that could not be opened — the caller fails the job on them.
+/// The reason never carries a secret value.
 async fn merge_team_secrets_by_name(
     pool: &DbPool,
+    keys: &crate::crypto::KeyRing,
     pipeline_id: &str,
-    jwt_secret: &str,
     names: &[String],
     into_by_name: &mut serde_json::Value,
     mut into_parallel: Option<&mut serde_json::Value>,
     env_secret_overrides: &std::collections::HashMap<String, String>,
-) -> Result<(), AppError> {
+) -> Result<Vec<(String, String)>, AppError> {
+    let mut unreadable: Vec<(String, String)> = Vec::new();
     let needed: Vec<&str> = names
         .iter()
         .map(|s| s.trim())
@@ -1870,12 +1938,12 @@ async fn merge_team_secrets_by_name(
         .filter(|s| into_by_name.get(*s).and_then(|v| v.as_str()).is_none())
         .collect();
     if needed.is_empty() {
-        return Ok(());
+        return Ok(unreadable);
     }
     let rows =
         crate::store::runners::team_secret_values_by_name(pool, pipeline_id, &needed).await?;
     for (name, stored) in rows {
-        match crypto::decrypt(&stored, jwt_secret) {
+        match keys.open(&stored).await {
             Ok(decrypted) => {
                 let value = env_secret_overrides
                     .get(&name)
@@ -1893,10 +1961,77 @@ async fn merge_team_secrets_by_name(
             }
             Err(e) => {
                 tracing::error!("Failed to decrypt secret '{name}': {e}");
+                unreadable.push((name.clone(), e.to_string()));
             }
         }
     }
-    Ok(())
+    Ok(unreadable)
+}
+
+/// The stored values a claim could not open, as the job log states them: the
+/// referenced secrets, the allowlist secrets and environment overrides among
+/// the names the pipeline references. Sorted and deduplicated — the same
+/// secret can be reached through several allowlists.
+fn unreadable_problems(
+    unreadable: &[(String, String)],
+    unreadable_allowlist: &[(String, String)],
+    unreadable_overrides: &[(String, String)],
+    referenced: &std::collections::BTreeSet<String>,
+) -> Vec<(String, String)> {
+    let mut problems: Vec<(String, String)> = unreadable
+        .iter()
+        .map(|(name, reason)| (format!("secret '{name}'"), reason.clone()))
+        .collect();
+    problems.extend(
+        unreadable_allowlist
+            .iter()
+            .filter(|(name, _)| referenced.contains(name))
+            .map(|(name, reason)| (format!("secret '{name}'"), reason.clone())),
+    );
+    problems.extend(
+        unreadable_overrides
+            .iter()
+            .filter(|(name, _)| referenced.contains(name))
+            .map(|(name, reason)| {
+                (
+                    format!("environment override for secret '{name}'"),
+                    reason.clone(),
+                )
+            }),
+    );
+    problems.sort();
+    problems.dedup();
+    problems
+}
+
+/// A claimed job must not run with a stored value this build does not load —
+/// and it must not sit in `running` either, because the claim has already
+/// committed. Fail it here with every reason in the job log, fan the failure
+/// out like any other terminal transition, and hand the runner the
+/// cancel-only payload so it simply moves on.
+async fn fail_unreadable(
+    state: &AppState,
+    job_id: &str,
+    problems: &[(String, String)],
+    cancelled_jobs: Vec<String>,
+) -> Result<serde_json::Value, AppError> {
+    let mut log = String::from(
+        "==> JOB NOT STARTED — stored values not loaded\n\
+         This job needs encrypted values this Manager does not load:\n",
+    );
+    for (what, reason) in problems {
+        log.push_str(&format!("  {what}: {reason}\n"));
+    }
+    log.push_str("Fix: Settings → Encryption in the dashboard (docs: encryption at rest).\n");
+    tracing::error!(
+        job = %job_id,
+        problems = ?problems,
+        "claim failed — stored values not loaded; job marked failed"
+    );
+    if crate::store::jobs::fail_job_with_log(&state.db(), job_id, &log).await? {
+        crate::services::transition::announce_job_status(state, job_id, "failed", true).await;
+    }
+    Ok(cancel_only_response(cancelled_jobs))
 }
 
 /// Build a [`ValueMap`] for expanding `env:` / step `env:` expressions at claim.
@@ -1973,10 +2108,10 @@ fn resolve_var_ref(raw: &str, inputs: &serde_json::Value) -> Vec<String> {
 /// Credential data (private key or password) is decrypted from the encrypted
 /// database value and sent as `credential_value` so the runner can use it
 /// directly without reading local files.
-fn build_host_json(
+async fn build_host_json(
+    keys: &crate::crypto::KeyRing,
     host_row: &crate::store::hosts::HostCredentialsRow,
-    jwt_secret: &str,
-) -> serde_json::Value {
+) -> Result<serde_json::Value, String> {
     let host = host_row.host.clone();
     let port = host_row.port;
     let username = host_row.username.clone();
@@ -1991,32 +2126,19 @@ fn build_host_json(
         );
         String::new()
     } else {
-        match crypto::decrypt(&cred_data_encrypted, jwt_secret) {
-            Ok(decrypted) => {
-                tracing::debug!(
-                    "Host '{}': credential_data decrypted successfully ({} bytes)",
-                    host,
-                    decrypted.len()
-                );
-                decrypted
-            }
-            Err(e) => {
-                tracing::error!("Host '{}': failed to decrypt credential_data: {e}", host);
-                String::new()
-            }
-        }
+        keys.open(&cred_data_encrypted).await.map_err(|e| {
+            tracing::error!("Host '{}': credential_data not loaded: {e}", host);
+            format!("host '{host}' credential is unreadable: {e}")
+        })?
     };
 
     let passphrase = if passphrase_encrypted.is_empty() {
         String::new()
     } else {
-        match crypto::decrypt(&passphrase_encrypted, jwt_secret) {
-            Ok(decrypted) => decrypted,
-            Err(e) => {
-                tracing::error!("Host '{}': failed to decrypt passphrase: {e}", host);
-                String::new()
-            }
-        }
+        keys.open(&passphrase_encrypted).await.map_err(|e| {
+            tracing::error!("Host '{}': passphrase not loaded: {e}", host);
+            format!("host '{host}' key passphrase is unreadable: {e}")
+        })?
     };
 
     let mut host_json = serde_json::json!({
@@ -2033,7 +2155,7 @@ fn build_host_json(
         host_json["credential_passphrase"] = serde_json::Value::String(passphrase);
     }
 
-    host_json
+    Ok(host_json)
 }
 
 #[utoipa::path(

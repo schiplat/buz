@@ -15,7 +15,7 @@
 #
 # Optional DB check (Manager host):
 #   sqlite3 data/buz.db "SELECT trigger_params FROM jobs ORDER BY created_at DESC LIMIT 1;"
-#   deploy_token should look like "buzenc:v1:…" not plaintext.
+#   deploy_token should look like "buzenc:v2:…" not plaintext.
 
 name: masking-input-demo
 environments: [default]

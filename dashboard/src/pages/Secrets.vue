@@ -389,10 +389,17 @@ onMounted(loadSecrets)
                   <div class="flex flex-col gap-1 min-w-0">
                     <code class="mono-chip text-xs select-all break-all whitespace-pre-wrap">{{ s.value }}</code>
                     <span
-                      v-if="s.reencrypt_required"
+                      v-if="s.legacy_format"
+                      class="font-medium text-warning"
+                      data-testid="secret-legacy-format"
+                    >
+                      Needs migration (stored before the current encryption format — not loaded)
+                    </span>
+                    <span
+                      v-else-if="s.reencrypt_required"
                       class="font-medium text-warning"
                     >
-                      Re-save required (legacy plaintext is no longer accepted)
+                      Re-save required (stored value cannot be read)
                     </span>
                   </div>
                 </td>

@@ -1,0 +1,8 @@
+{
+ "jwt_secret": "test-secret-0123456789-abcdefghijklmnop",
+ "master_key": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+ "WRAPPED": "buzenc:v2:aes-256-gcm:kek:WXEYDmfemSANFg08vDC+tq7g3tpk+X4ioOwu7s+r5WSfApjGOjl9mHI0A36JGXlaxKHQf8dRHZrie2eK",
+ "SEALED": "buzenc:v2:aes-256-gcm:dk_7fb49cecf841b5f7:WPF7p7+RLgoZPWf9uZlWaW2xOUaI+Dh65KgkSnBfvF1f3QymLM+hn4SXVCtSTgE=",
+ "WRAPPED_MASTER": "buzenc:v2:aes-256-gcm:kek:ZPlTJAksRMi5J2g/yOlP6ziD+xPukUhV50MmvauWCu+w+UE2SIIlgaVhNq377bVUfNNauF9ijTnh1RyP",
+ "SEALED_MASTER": "buzenc:v2:aes-256-gcm:dk_9cee8d8d76d88170:hImUw2fU3A881vqcoa8+CHYCO7q8JRVFIzOKP+KR/zVO5OAn4a8Qc4lLAOmQtqqve13j"
+}

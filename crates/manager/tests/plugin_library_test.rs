@@ -20,7 +20,6 @@ use manager::config::Config;
 use manager::config::PipelineConfig;
 use manager::config::RunnerConfig;
 use manager::config::ServerConfig;
-use manager::crypto;
 use manager::services::log_broadcast::LogBroadcaster;
 use manager::state::AppState;
 
@@ -64,7 +63,8 @@ async fn test_app_with_index(index_dir: &std::path::Path) -> (Router, exec::DbPo
     .await
     .expect("seed runner");
 
-    let secret = crypto::encrypt("not-a-url", JWT_SECRET).expect("encrypt test secret");
+    let keys = manager::state::test_keyring(pool.clone(), &common::test_config());
+    let secret = keys.seal("not-a-url").await.expect("seal test secret");
     exec::execute(
         &pool,
         "INSERT INTO secrets (id, name, value, team_id, kind)
@@ -91,6 +91,7 @@ async fn test_app_with_index(index_dir: &std::path::Path) -> (Router, exec::DbPo
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     };
     config.plugin_index.local_dir = index_dir.to_string_lossy().into_owned();
     // Form retirement: create/update write a YAML file — each test gets its
@@ -104,6 +105,7 @@ async fn test_app_with_index(index_dir: &std::path::Path) -> (Router, exec::DbPo
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: common::test_keyring(&pool),
     };
     (Router::new().nest("/api/v1", api::router(state)), pool)
 }

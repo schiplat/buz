@@ -49,6 +49,7 @@ fn test_config(scan_dir: &str) -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -76,6 +77,7 @@ async fn test_app(scan_dir: &str) -> Router {
         config: test_config(scan_dir),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config(scan_dir)),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -639,6 +641,7 @@ async fn create_rejects_target_team_without_write_before_file_exists() {
         config: test_config(&scan),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config(&scan)),
     };
     let app = Router::new().nest("/api/v1", api::router(state));
     let token = TokenManager::new(JWT_SECRET)

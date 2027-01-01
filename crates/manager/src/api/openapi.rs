@@ -41,7 +41,10 @@ use utoipa::OpenApi;
         crate::api::search::search,
         crate::api::secrets::list,
         crate::api::variables::list,
-        crate::api::hosts::list
+        crate::api::hosts::list,
+        crate::api::crypto::get_status,
+        crate::api::crypto::migrate,
+        crate::api::crypto::rotate
     )
 )]
 pub struct ApiDoc;

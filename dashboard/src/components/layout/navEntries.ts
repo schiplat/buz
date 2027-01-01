@@ -11,6 +11,7 @@ import {
   Package,
   Palette,
   Shield,
+  Lock,
 } from '@lucide/vue'
 import type { Component } from 'vue'
 
@@ -46,6 +47,7 @@ export const navEntries: NavEntry[] = [
   { kind: 'link', name: 'audit-logs', label: 'Audit logs', icon: ScrollText, to: '/audit-logs', adminOnly: true },
   { kind: 'link', name: 'sso-settings', label: 'SSO', icon: Shield, to: '/settings/sso', adminOnly: true },
   { kind: 'link', name: 'branding-settings', label: 'Branding', icon: Palette, to: '/settings/branding', adminOnly: true },
+  { kind: 'link', name: 'encryption-settings', label: 'Encryption', icon: Lock, to: '/settings/encryption', adminOnly: true },
 ]
 
 // route name → the sidebar section it belongs to

@@ -15,7 +15,6 @@ use shared::rbac::Perm;
 use uuid::Uuid;
 
 use crate::audit::{self, Action, AuditEvent};
-use crate::crypto;
 use crate::middleware::{AuthUser, PlatformAdmin};
 use crate::rbac::secret_team_id;
 use crate::services::github_actions_sync::{
@@ -28,15 +27,18 @@ use crate::state::AppState;
 /// Load a connection's token (decrypted) for outbound calls.
 async fn connection_client(
     state: &AppState,
-    jwt_secret: &str,
     connection_id: &str,
 ) -> Result<(GitHubClient, String), AppError> {
     let conn = crate::store::github::connection(&state.db(), connection_id)
         .await?
         .ok_or_else(|| AppError::NotFound("github connection not found".into()))?;
-    let token = crypto::decrypt(&conn.token_ciphertext, jwt_secret).map_err(|e| {
-        AppError::Internal(format!("decrypt connection token '{}': {e}", conn.name))
-    })?;
+    let token = state
+        .crypto
+        .open(&conn.token_ciphertext)
+        .await
+        .map_err(|e| {
+            AppError::Internal(format!("decrypt connection token '{}': {e}", conn.name))
+        })?;
     Ok((GitHubClient::new(&conn.api_base_url, &token), conn.name))
 }
 
@@ -217,7 +219,10 @@ pub async fn create_connection(
         )));
     }
 
-    let cipher = crypto::encrypt(req.token.trim(), &state.config.auth.jwt_secret)
+    let cipher = state
+        .crypto
+        .seal(req.token.trim())
+        .await
         .map_err(|e| AppError::Internal(format!("token encryption failed: {e}")))?;
     let id = crate::store::github::insert_connection(
         &state.db(),
@@ -316,7 +321,10 @@ pub async fn update_connection(
     // An absent token keeps the stored one; the API treats it as unchanged.
     let new_cipher = match requested_token {
         Some(token) => Some(
-            crypto::encrypt(token, &state.config.auth.jwt_secret)
+            state
+                .crypto
+                .seal(token)
+                .await
                 .map_err(|e| AppError::Internal(format!("token encryption failed: {e}")))?,
         ),
         None => None,
@@ -655,8 +663,7 @@ pub async fn fetch_repos(
         None => return Err(AppError::ValidationFailed("owner is required".into())),
     };
 
-    let (client, name) =
-        connection_client(&state, &state.config.auth.jwt_secret, &req.connection_id).await?;
+    let (client, name) = connection_client(&state, &req.connection_id).await?;
 
     tracing::info!(
         connection = %name,
@@ -694,8 +701,7 @@ pub async fn test_connection(
     State(state): State<AppState>,
     Json(req): Json<TestRequest>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    let (client, name) =
-        connection_client(&state, &state.config.auth.jwt_secret, &req.connection_id).await?;
+    let (client, name) = connection_client(&state, &req.connection_id).await?;
     let owner = req
         .owner
         .map(|s| s.trim().to_string())
@@ -907,7 +913,10 @@ pub async fn add_secret_bind(
             ));
         }
         Some(v) => Some(
-            crypto::encrypt(v, &state.config.auth.jwt_secret)
+            state
+                .crypto
+                .seal(v)
+                .await
                 .map_err(|e| AppError::Internal(format!("encrypt secret override: {e}")))?,
         ),
     };
@@ -971,7 +980,10 @@ pub async fn patch_secret_bind(
             ));
         }
         Some(v) => Some(
-            crypto::encrypt(v, &state.config.auth.jwt_secret)
+            state
+                .crypto
+                .seal(v)
+                .await
                 .map_err(|e| AppError::Internal(format!("encrypt secret override: {e}")))?,
         ),
     };
@@ -1066,8 +1078,10 @@ pub async fn delete_secret_bind(
 
     // Remove the value from GitHub Actions first; only unbind locally when the
     // remote cleanup succeeds. 404 is treated as success (never pushed).
-    let token = crypto::decrypt(&token_cipher, &state.config.auth.jwt_secret)
-        .map_err(|e| AppError::Internal(format!("decrypt connection token '{conn_name}': {e}")))?;
+    let token =
+        state.crypto.open(&token_cipher).await.map_err(|e| {
+            AppError::Internal(format!("decrypt connection token '{conn_name}': {e}"))
+        })?;
     let client = GitHubClient::new(&api_base, &token);
     if let Err(e) = client.delete_secret(&owner, &repo, &secret_name).await {
         // Record the failed unbind on the bind row so the UI can surface it;
@@ -1126,7 +1140,10 @@ pub async fn push_secret_binds(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let (secret_name, stored, secret_team) =
         crate::store::secrets::push_facts(&state.db(), &secret_id).await?;
-    let plaintext = crypto::decrypt(&stored, &state.config.auth.jwt_secret)
+    let plaintext = state
+        .crypto
+        .open(&stored)
+        .await
         .map_err(|e| AppError::Internal(format!("decrypt secret '{secret_name}': {e}")))?;
     validate_gh_name(&secret_name)?;
 
@@ -1169,7 +1186,7 @@ pub async fn push_secret_binds(
         let override_cipher: Option<String> = target.override_ciphertext;
 
         let push_plaintext = match &override_cipher {
-            Some(cipher) => match crypto::decrypt(cipher, &state.config.auth.jwt_secret) {
+            Some(cipher) => match state.crypto.open(cipher).await {
                 Ok(v) => v,
                 Err(e) => {
                     results.push(serde_json::json!({
@@ -1186,7 +1203,10 @@ pub async fn push_secret_binds(
         };
 
         let outcome = async {
-            let token = crypto::decrypt(&token_cipher, &state.config.auth.jwt_secret)
+            let token = state
+                .crypto
+                .open(&token_cipher)
+                .await
                 .map_err(|e| AppError::Internal(format!("decrypt connection token: {e}")))?;
             let client = GitHubClient::new(&api_base, &token);
             let pk = client.get_repo_public_key(&owner, &repo).await?;
@@ -1475,8 +1495,10 @@ pub async fn delete_variable_bind(
 
     // Remove the value from GitHub Actions first; only unbind locally when the
     // remote cleanup succeeds. 404 is treated as success (never pushed).
-    let token = crypto::decrypt(&token_cipher, &state.config.auth.jwt_secret)
-        .map_err(|e| AppError::Internal(format!("decrypt connection token '{conn_name}': {e}")))?;
+    let token =
+        state.crypto.open(&token_cipher).await.map_err(|e| {
+            AppError::Internal(format!("decrypt connection token '{conn_name}': {e}"))
+        })?;
     let client = GitHubClient::new(&api_base, &token);
     if let Err(e) = client.delete_variable(&owner, &repo, &var_name).await {
         // Record the failed unbind on the bind row so the UI can surface it;
@@ -1571,7 +1593,10 @@ pub async fn push_variable_binds(
             effective_variable_push_value(&value, target.override_value.as_deref()).to_string();
 
         let outcome = async {
-            let token = crypto::decrypt(&token_cipher, &state.config.auth.jwt_secret)
+            let token = state
+                .crypto
+                .open(&token_cipher)
+                .await
                 .map_err(|e| AppError::Internal(format!("decrypt connection token: {e}")))?;
             let client = GitHubClient::new(&api_base, &token);
             client

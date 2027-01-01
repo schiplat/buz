@@ -10,7 +10,7 @@ use tokio::time;
 pub fn spawn_monitor(
     pool: DbPool,
     runner_config: RunnerConfig,
-    jwt_secret: String,
+    keys: std::sync::Arc<crate::crypto::KeyRing>,
     public_base_url: String,
     broadcast: LogBroadcaster,
 ) {
@@ -77,7 +77,7 @@ pub fn spawn_monitor(
                 };
 
                 for job_id in &orphaned {
-                    match crate::store::jobs::fail_orphaned_job(
+                    match crate::store::jobs::fail_job_with_log(
                         &pool,
                         job_id,
                         &format!(
@@ -93,7 +93,7 @@ pub fn spawn_monitor(
                                 // watchers see the runner-lost failure live.
                                 crate::services::transition::announce_job_status_ctx(
                                     &pool,
-                                    &jwt_secret,
+                                    keys.clone(),
                                     &public_base_url,
                                     &broadcast,
                                     job_id,

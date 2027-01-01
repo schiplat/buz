@@ -47,19 +47,6 @@ async fn main() -> anyhow::Result<()> {
             println!("sample pipeline: {}", outcome.as_str());
             return Ok(());
         }
-        Some(Command::RotateJwtKey {
-            db_path,
-            apply,
-            new_secret_file,
-        }) => {
-            return services::rotate_key::run(
-                &cli.config,
-                db_path.as_deref(),
-                apply,
-                new_secret_file.as_deref(),
-            )
-            .await;
-        }
         Some(Command::MigrateSqliteToPg {
             sqlite_path,
             pg_url,
@@ -185,6 +172,26 @@ async fn main() -> anyhow::Result<()> {
     // schema-only baseline, so seed them here for both backends (idempotent).
     db::seed_default_rows(&db).await?;
     rbac::bootstrap(&db).await?;
+    // Encryption key ring: unwrap the data keys under the configured master
+    // key (bootstrapping the first key on a fresh install), then report any
+    // pre-envelope data this build does not load — the startup never fails on
+    // it, but the operator must see it.
+    let keyring = std::sync::Arc::new(manager::crypto::KeyRing::new(db.clone(), &config)?);
+    keyring.load().await.map_err(anyhow::Error::msg)?;
+    let crypto_status = manager::crypto::status::status(&db, &keyring).await?;
+    tracing::info!(
+        algorithm = crypto_status.algorithm.id(),
+        key_id = %crypto_status.active_key_id,
+        kek_source = %crypto_status.kek_source,
+        "encryption at rest"
+    );
+    if crypto_status.kek_source == manager::crypto::KekSource::JwtSecretFallback {
+        tracing::info!(
+            "no [crypto] master_key configured — data keys are wrapped with a \
+             jwt_secret-derived key; set crypto.master_key or BUZ_MASTER_KEY (docs: encryption at rest)"
+        );
+    }
+    manager::crypto::status::log_unreadable(&crypto_status.unreadable);
     if let Ok(report) = manager::store::consistency::check(&db).await {
         if !report.is_clean() {
             tracing::warn!(
@@ -363,7 +370,7 @@ async fn main() -> anyhow::Result<()> {
     services::runner_monitor::spawn_monitor(
         db.clone(),
         config.runner.clone(),
-        config.auth.jwt_secret.clone(),
+        keyring.clone(),
         config.server.public_base_url.clone(),
         log_broadcast.clone(),
     );
@@ -412,7 +419,7 @@ async fn main() -> anyhow::Result<()> {
             &db,
             &config.auth.oidc,
             &config.server.public_base_url,
-            &config.auth.jwt_secret,
+            &keyring,
         )
         .await;
         let row = manager::store::oidc_settings::get(&db)
@@ -423,8 +430,10 @@ async fn main() -> anyhow::Result<()> {
         match services::oidc::resolve_effective(
             row.as_ref(),
             &config.server.public_base_url,
-            &config.auth.jwt_secret,
-        ) {
+            &keyring,
+        )
+        .await
+        {
             Ok(effective) => services::oidc::OidcRuntime::build_effective(&effective)
                 .await
                 // build_effective logs the precise reason itself (config
@@ -443,6 +452,7 @@ async fn main() -> anyhow::Result<()> {
         config: config.clone(),
         log_broadcast,
         oidc: std::sync::Arc::new(tokio::sync::RwLock::new(oidc)),
+        crypto: keyring.clone(),
     };
 
     services::cron_scheduler::spawn_scheduler(app_state.clone(), 30);

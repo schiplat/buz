@@ -9,8 +9,11 @@ export interface Secret {
   name: string
   /** Partially redacted value for display (never full plaintext). */
   value: string
-  /** True when stored ciphertext cannot be decrypted (legacy plaintext) — re-save required. */
+  /** True when the stored value cannot be read — re-save (or migrate) required. */
   reencrypt_required?: boolean
+  /** True when the value predates the current ciphertext format: it is not
+   *  loaded by this build; the one-off migration script converts it. */
+  legacy_format?: boolean
   owner_group: string
   team_id: string
   /**

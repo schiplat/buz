@@ -58,6 +58,7 @@ fn test_config() -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -168,6 +169,7 @@ async fn test_app() -> Router {
         config: test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config()),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -411,6 +413,7 @@ async fn trend_with_no_jobs_is_zero_filled() {
         config: test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config()),
     };
     let app = Router::new().nest("/api/v1", api::router(state));
 

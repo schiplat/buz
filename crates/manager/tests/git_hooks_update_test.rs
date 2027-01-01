@@ -50,6 +50,7 @@ fn test_config() -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -59,6 +60,7 @@ fn test_state(pool: exec::DbPool) -> std::sync::Arc<AppState> {
         config: test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config()),
     })
 }
 

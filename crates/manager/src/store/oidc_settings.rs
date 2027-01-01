@@ -2,8 +2,8 @@
 //!
 //! A saved row makes the **database authoritative** (DB > `[auth.oidc]`
 //! file > defaults); an absent row means "the file seed applies". The client
-//! secret lives encrypted at rest (`buzenc:v1:` via `crypto::encrypt`, key
-//! derived from `jwt_secret`) and is re-encrypted by `rotate-jwt-key` —
+//! secret lives encrypted at rest (`buzenc:v2:` under the active data key,
+//! re-sealed by the Encryption settings page's rotate/switch operations) —
 //! the row's plaintext never exists outside the request that set it.
 
 use crate::store::exec::{self, DbPool, SqlValue};

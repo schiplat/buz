@@ -70,13 +70,28 @@ pub async fn handle(
             &webhook_secret_name,
         )
         .await?;
-        let secret_value = match ciphertext
-            .and_then(|c| crate::crypto::decrypt(&c, &state.config.auth.jwt_secret).ok())
-        {
-            Some(v) => v,
+        let opened = match ciphertext.as_deref() {
+            Some(c) => Some(state.crypto.open(c).await),
+            None => None,
+        };
+        let secret_value = match opened {
+            Some(Ok(value)) => value,
+            Some(Err(error)) => {
+                tracing::warn!(
+                    secret = %webhook_secret_name,
+                    pipeline = %pipeline_name,
+                    %error,
+                    "Webhook rejected: team secret not loaded"
+                );
+                return Err(AppError::Forbidden(
+                    "webhook secret is configured on this pipeline but could not be resolved \
+                     — ask an admin to check the team secret"
+                        .into(),
+                ));
+            }
             None => {
                 tracing::warn!(
-                    "Webhook rejected: secret '{webhook_secret_name}' missing or undecryptable \
+                    "Webhook rejected: secret '{webhook_secret_name}' missing \
                      for pipeline '{pipeline_name}'"
                 );
                 return Err(AppError::Forbidden(

@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use shared::pipeline_yaml::{notify_should_send, NotifyChannelYaml};
 use shared::secret_ref::resolve_secret_slot;
 
-use crate::crypto;
+use crate::crypto::KeyRing;
 use crate::store::exec::DbPool;
 
 #[allow(unused_imports)] // re-export for unit tests / future callers
@@ -85,14 +85,14 @@ pub fn job_detail_url(public_base_url: &str, job_id: &str) -> Option<String> {
 /// Fire-and-forget notify after a non-terminal → terminal transition.
 pub fn spawn_job_notify(
     pool: DbPool,
-    jwt_secret: String,
+    keys: std::sync::Arc<KeyRing>,
     public_base_url: String,
     job_id: String,
     new_status: String,
 ) {
     tokio::spawn(async move {
         if let Err(e) =
-            send_job_notifications(&pool, &jwt_secret, &public_base_url, &job_id, &new_status).await
+            send_job_notifications(&pool, &keys, &public_base_url, &job_id, &new_status).await
         {
             tracing::warn!(
                 job_id = %job_id,
@@ -106,7 +106,7 @@ pub fn spawn_job_notify(
 
 async fn send_job_notifications(
     pool: &DbPool,
-    jwt_secret: &str,
+    keys: &KeyRing,
     public_base_url: &str,
     job_id: &str,
     new_status: &str,
@@ -163,27 +163,27 @@ async fn send_job_notifications(
             );
             continue;
         };
-        let webhook_url =
-            match load_team_secret_value(pool, jwt_secret, &pipeline_id, &secret_name).await {
-                Ok(Some(url)) => url,
-                Ok(None) => {
-                    tracing::warn!(
-                        job_id = %job_id,
-                        secret = %secret_name,
-                        "notify webhook secret not found — skipped"
-                    );
-                    continue;
-                }
-                Err(e) => {
-                    tracing::warn!(
-                        job_id = %job_id,
-                        secret = %secret_name,
-                        error = %e,
-                        "notify webhook secret load failed — skipped"
-                    );
-                    continue;
-                }
-            };
+        let webhook_url = match load_team_secret_value(pool, keys, &pipeline_id, &secret_name).await
+        {
+            Ok(Some(url)) => url,
+            Ok(None) => {
+                tracing::warn!(
+                    job_id = %job_id,
+                    secret = %secret_name,
+                    "notify webhook secret not found — skipped"
+                );
+                continue;
+            }
+            Err(e) => {
+                tracing::warn!(
+                    job_id = %job_id,
+                    secret = %secret_name,
+                    error = %e,
+                    "notify webhook secret load failed — skipped"
+                );
+                continue;
+            }
+        };
 
         let channel_type = ch.channel_type.trim();
         let result = match channel_type {
@@ -219,7 +219,7 @@ async fn send_job_notifications(
 
 async fn load_team_secret_value(
     pool: &DbPool,
-    jwt_secret: &str,
+    keys: &KeyRing,
     pipeline_id: &str,
     secret_name: &str,
 ) -> Result<Option<String>, NotifyError> {
@@ -230,7 +230,9 @@ async fn load_team_secret_value(
     let Some(stored) = stored else {
         return Ok(None);
     };
-    let plain = crypto::decrypt(&stored, jwt_secret)
+    let plain = keys
+        .open(&stored)
+        .await
         .map_err(|e| NotifyError::Message(format!("decrypt secret '{secret_name}': {e}")))?;
     Ok(Some(plain))
 }

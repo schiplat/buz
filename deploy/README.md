@@ -156,6 +156,9 @@ mkdir -p /opt/buz-standalone && cd /opt/buz-standalone
 mkdir -p data pipelines workspace logs && sudo chown -R 10001:10001 data pipelines workspace logs
 cat > .env <<EOF
 BUZ_JWT_SECRET=$(openssl rand -hex 32)
+# Recommended: a master key for the data keys that seal secrets at rest
+# (docs: encryption at rest). Back it up together with ./data.
+BUZ_MASTER_KEY=$(openssl rand -hex 32)
 IMAGE_TAG=latest
 EOF
 chmod 600 .env
