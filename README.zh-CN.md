@@ -34,8 +34,11 @@ AI agent 编写自动化的安全落点。详见[与 Drone、GitHub Actions、Je
   并发队列、重试、每步超时——全部声明式，不需要在 UI 里配置。
 - **步骤支持 shell、SSH、Docker 或插件。** `uses:` 引用在管道保存时
   对插件市场解析，并按内容哈希锁定版本。
-- **密钥采用 GHA 风格。** 在使用处写 `${secrets.NAME}`，静态加密存储
-  （信封加密——默认 AES-256-GCM，仪表盘可切换 SM4-GCM 国密），绝不自动注入进程环境。
+- **密钥采用 GHA 风格。** 在使用处写 `${secrets.NAME}`，静态加密存储，绝不自动注入进程环境。
+- **静态加密支持 SM4-GCM（国密）。** 所有存储的密钥、凭证与 token 均为信封加密：
+  默认 AES-256-GCM，后台可一键在线切换到 **SM4-GCM（国密）**（整库重加密，不重启、
+  不登出）。包装数据密钥的主密钥独立存放在配置文件中，永不经过 web 后端。详见
+  [静态加密](https://buz.docs.sconts.com/docs/01-architecture/platform/encryption-at-rest/)。
 - **可选 SSO。** 支持 OIDC 登录（Signet、Keycloak 或任何合规 IdP），与本地
   账号并存；在界面里配置，无需重启。账户列表会标出哪些账户关联了身份提供方；
   关闭 `auto_provision` 时，未识别的身份进入审批队列而不是被直接拒绝。

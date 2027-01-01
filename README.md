@@ -42,8 +42,14 @@ Jenkins](https://buz.docs.sconts.com/docs/01-architecture/comparison/).
 - **Steps are shell, SSH, Docker, or plugins.** `uses:` references resolve
   against a plugin marketplace and are content-hash locked at save time.
 - **Secrets are GHA-style.** `${secrets.NAME}` at the use site, encrypted at
-  rest (envelope encryption — AES-256-GCM by default, SM4-GCM switchable in
-  the dashboard), never auto-injected into the process environment.
+  rest, never auto-injected into the process environment.
+- **Cipher-agile at-rest encryption — SM4-GCM (国密) included.** Every
+  stored secret, credential and token is sealed under envelope encryption:
+  AES-256-GCM by default, **SM4-GCM (国密)** switchable online from the
+  dashboard (one click re-seals everything, no restart, no logout). The
+  master key that wraps the data keys stays in the config file and never
+  reaches the web backend. See
+  [Encryption at Rest](https://buz.docs.sconts.com/docs/01-architecture/platform/encryption-at-rest/).
 - **SSO if you want it.** OIDC sign-in (Signet, Keycloak, any compliant IdP)
   alongside local accounts — configured from the UI, no restart. The account
   list shows which accounts are linked to the provider; with

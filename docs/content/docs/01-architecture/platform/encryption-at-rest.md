@@ -82,6 +82,26 @@ Scope note — *国密 here means encryption at rest.* Login/runner JWTs are
 still signed with HS256 and TLS is whatever your listener or reverse proxy
 terminates; neither changes when you switch the at-rest cipher.
 
+### SM4-GCM (国密) — scope and boundaries
+
+SM4-GCM is the national-cipher option for **data at rest**. What it covers,
+and what it deliberately does not, so an evaluation or a 密评 review gets an
+accurate answer:
+
+| Covered when you switch to `sm4-gcm` | Not changed by the switch |
+|---|---|
+| All eight stored surfaces (secrets, host credentials, tokens, overrides) | Login / runner JWTs — still HS256 |
+| Masking trigger inputs in `jobs.trigger_params` | TLS — whatever your listener or reverse proxy terminates |
+| The data keys themselves — wrapped with SM4-GCM under an SM3-derived KEK | Login passwords — still Argon2id (never encrypted, only hashed) |
+| The SM4/SM3 primitives — verified against GB/T 32907 / GB/T 32905 vectors | SM2 signatures / certificates, GM/T TLCP transport |
+| Online re-seal: one click re-encrypts everything, no restart, no logout | Master-key material stays in the config file; changing it is a config edit, not a UI action |
+
+**No compliance claim is made.** Buz implements the SM4-GCM option and
+verifies it against the published test vectors; it has not undergone a
+商用密码产品检测 or 密评 assessment. Do not read this page as a certification.
+Defaults are unchanged: AES-256-GCM for fresh installs, and the switch is an
+explicit choice an administrator makes.
+
 ## Keys
 
 ### Master key (KEK)

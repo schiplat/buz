@@ -15,8 +15,10 @@ environments, concurrency queues, retries, and per-step timeouts.
 Steps are shell, SSH, Docker, or `uses:` references into a reviewed plugin
 marketplace, locked to a content hash at save time; secrets follow the
 GitHub Actions `${secrets.NAME}` style and are never auto-injected into the
-process environment. Runners connect outbound-only, so the machines doing
-the work keep zero inbound ports.
+process environment. At-rest encryption is cipher-agile: AES-256-GCM by
+default, **SM4-GCM (国密)** switchable online from the dashboard, with the
+master key kept in the config file. Runners connect outbound-only, so the
+machines doing the work keep zero inbound ports.
 
 Governance is built in — environments with approval gates, RBAC, and audit
 logs keep a human in charge of production deploys; the same primitives make
