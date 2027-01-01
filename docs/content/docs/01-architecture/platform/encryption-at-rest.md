@@ -178,7 +178,7 @@ inventory (below).
 
 | Action | What it does |
 |---|---|
-| **Switch to SM4-GCM · 国密** / **Switch to AES-256-GCM** | Generates a new data key of the other cipher and re-seals every stored value under it |
+| **Switch to SM4-GCM** / **Switch to AES-256-GCM** | Generates a new data key of the other cipher and re-seals every stored value under it |
 | **Rotate data key** | Generates a new key of the *current* cipher and re-seals every value |
 
 Both run online — the Manager keeps serving — and both follow the same
