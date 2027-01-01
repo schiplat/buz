@@ -1,7 +1,7 @@
 import apiClient from './client'
 
-/** The two at-rest ciphers. `sm4-gcm` is the 国密 option (SM4 block cipher
- *  in GCM mode with an SM3 key path); `aes-256-gcm` is the default. */
+/** The two at-rest ciphers. `sm4-gcm` is the SM4 block cipher in GCM mode
+ *  (the national-cipher option); `aes-256-gcm` is the default. */
 export type CryptoAlgorithm = 'aes-256-gcm' | 'sm4-gcm'
 
 /** Where the key-encryption key comes from. The material itself never
@@ -55,7 +55,7 @@ export interface MigrationReport {
 
 export const CRYPTO_LABELS: Record<CryptoAlgorithm, string> = {
   'aes-256-gcm': 'AES-256-GCM',
-  'sm4-gcm': 'SM4-GCM · 国密',
+  'sm4-gcm': 'SM4-GCM',
 }
 
 export const cryptoApi = {

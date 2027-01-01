@@ -106,13 +106,13 @@ describe('EncryptionSettings', () => {
     expect(kek.textContent).toContain('No master key configured')
     expect(kek.textContent).toContain('BUZ_MASTER_KEY')
     expect(kek.classList.contains('text-warning')).toBe(true)
-    // No pre-envelope data: the section says so instead of listing surfaces.
-    expect(host!.querySelector('[data-testid="crypto-unreadable-none"]')).not.toBeNull()
+    // No pre-envelope data: the section is absent, not an empty "None" card.
+    expect(host!.querySelector('[data-testid="crypto-unreadable"]')).toBeNull()
   })
 
   it('offers SM4-GCM while on AES and AES while on SM4', async () => {
     await mountPage()
-    expect(buttonByText('Switch to SM4-GCM · 国密')).toBeTruthy()
+    expect(buttonByText('Switch to SM4-GCM')).toBeTruthy()
     expect(buttonByText('Switch to AES-256-GCM')).toBeUndefined()
     app!.unmount()
     host!.remove()
@@ -146,7 +146,7 @@ describe('EncryptionSettings', () => {
     expect(dialog.confirm).toHaveBeenCalledOnce()
     expect(cryptoApi.migrate).toHaveBeenCalledWith('sm4-gcm')
     const notice = host!.querySelector('[data-testid="crypto-notice"]')!
-    expect(notice.textContent).toContain('re-sealed 42 value(s) under SM4-GCM · 国密')
+    expect(notice.textContent).toContain('re-sealed 42 value(s) under SM4-GCM')
     expect(notice.textContent).toContain('3 pre-envelope value(s) left in place')
     expect(notice.classList.contains('notice-success')).toBe(true)
     const report = host!.querySelector('[data-testid="crypto-last-report"]')!

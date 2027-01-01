@@ -34,7 +34,7 @@ online from the dashboard.
 - Recorded in the admin audit log as `crypto.rotate`.
 
 **Switching cipher** (AES-256-GCM ⇄ SM4-GCM 国密) is the same operation on
-the same page — **Switch to SM4-GCM · 国密** / **Switch to AES-256-GCM**
+the same page — **Switch to SM4-GCM** / **Switch to AES-256-GCM**
 (`POST /api/v1/admin/crypto/migrate`). It generates a new key of the other
 algorithm and re-seals every value under it; `crypto.migrate` in the audit
 log. No restart, no logout. The master key is **not** changed and never
