@@ -1,0 +1,29 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# oss-download@1.0.0
+# expect: boundary — dummy AK/SK -> OSS auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-oss-download
+environments: [default]
+description: 'plugin verification oss-download (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/oss-download@1.0.0
+    with:
+      endpoint: https://oss-cn-hangzhou.aliyuncs.com
+      region: cn-hangzhou
+      bucket: buz-verify
+      object: no/such.obj
+      dest: oss-dl.bin
+      access_key_id: ${secrets.BUZ_VERIFY_OSS_AK}
+      access_key_secret: ${secrets.BUZ_VERIFY_OSS_SK}

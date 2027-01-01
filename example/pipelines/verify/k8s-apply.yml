@@ -1,0 +1,32 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# k8s-apply@1.0.0
+# expect: boundary — dummy kubeconfig -> kubectl fails at cluster
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-k8s-apply
+environments: [default]
+description: 'plugin verification k8s-apply (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-manifest
+    run: |
+      cat > cm.yaml << 'EOF'
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: buz-verify
+      EOF
+  - name: verify
+    uses: buz/k8s-apply@1.0.0
+    with:
+      kubeconfig: ${secrets.BUZ_VERIFY_KUBECONFIG}
+      manifest: cm.yaml

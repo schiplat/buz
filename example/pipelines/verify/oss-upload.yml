@@ -1,0 +1,31 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# oss-upload@1.0.2
+# expect: boundary — dummy AK/SK -> OSS auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-oss-upload
+environments: [default]
+description: 'plugin verification oss-upload (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-payload
+    run: echo buz-verify > payload.txt
+  - name: verify
+    uses: buz/oss-upload@1.0.2
+    with:
+      source: payload.txt
+      bucket: buz-verify
+      object: buz-verify/payload.txt
+      endpoint: https://oss-cn-hangzhou.aliyuncs.com
+      region: cn-hangzhou
+      access_key_id: ${secrets.BUZ_VERIFY_OSS_AK}
+      access_key_secret: ${secrets.BUZ_VERIFY_OSS_SK}

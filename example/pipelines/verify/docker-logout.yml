@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# docker-logout@1.0.0
+# expect: pass — logout of a not-logged-in registry still succeeds
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-docker-logout
+environments: [default]
+description: 'plugin verification docker-logout (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/docker-logout@1.0.0
+    with:
+      registry: registry.cn-hangzhou.aliyuncs.com

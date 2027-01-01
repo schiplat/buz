@@ -1,0 +1,25 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# docker-login@1.1.0
+# expect: boundary — real registry, dummy credentials -> auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-docker-login
+environments: [default]
+description: 'plugin verification docker-login (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/docker-login@1.1.0
+    with:
+      registry: registry.cn-hangzhou.aliyuncs.com
+      username: buz-verify
+      password: ${secrets.BUZ_VERIFY_PASSWORD}

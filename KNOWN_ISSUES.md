@@ -331,6 +331,19 @@ picked up:
   the JWT key invalidates every stored ciphertext). Nonce handling is
   sound; supporting independent rotation needs a KDF + key-version header
   + re-encryption migration.
+- **Plugin pool never mirrors removals; "latest-only" has no upgrade path**
+  (`services/plugin_pool.rs` `sync_source_inner` / `upsert_plugin_meta` only
+  upsert). A version deleted upstream lingers in `plugin_pool` forever — an
+  enabled one keeps resolving. Verified 2027-01-01: no engine change is
+  needed. The official catalog keeps its superseded versions, auto-enable
+  only ever enables the newest compatible one and the rest sit staged and
+  inert, so nothing is removed today; the multi-version machinery also
+  serves community sources and the staged → "update available" upgrade flow.
+  A delete-based retirement was prototyped and dropped: should versions ever
+  be retired upstream, the retirement must be an **upgrade** (the retired
+  row's enable verdict moves to the plugin's newest compatible version and
+  the pipelines pinning it are re-saved), never a removal that leaves the
+  plugin with nothing enabled.
 - **CI coverage** — no llvm-cov/tarpaulin anywhere; adding it consumes
   Actions minutes on the free plan (the same quota that removed
   rust-cache, see Tooling above). A nightly or workflow_dispatch-only job

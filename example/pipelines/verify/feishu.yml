@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# feishu@1.0.0
+# expect: boundary — dummy webhook -> API auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-feishu
+environments: [default]
+description: 'plugin verification feishu (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/feishu@1.0.0
+    with:
+      webhook: ${secrets.BUZ_VERIFY_WEBHOOK}

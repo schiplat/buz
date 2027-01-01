@@ -277,7 +277,11 @@ fn build_args_includes_volumes() {
 
     let img_pos = args.iter().position(|a| a == "alpine:3.20").expect("image");
     assert_eq!(args[img_pos + 1], "sh");
-    assert_eq!(args[img_pos + 2], "-elc");
+    assert_eq!(
+        args[img_pos + 2],
+        "-ec",
+        "plain sh -e -c: a login shell resets PATH"
+    );
     assert_eq!(args[img_pos + 3], "echo hi");
 }
 

@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# slack@1.0.0
+# expect: boundary — dummy webhook -> Slack auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-slack
+environments: [default]
+description: 'plugin verification slack (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/slack@1.0.0
+    with:
+      webhook: ${secrets.BUZ_VERIFY_SLACK_WEBHOOK}

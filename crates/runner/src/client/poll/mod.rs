@@ -1415,9 +1415,19 @@ pub(super) async fn run_shell_step(
     let jid = run.log.job_id.clone();
     let sname = run.spec.name.to_string();
 
+    // A step without an explicit work_dir runs in the JOB workspace, not in
+    // the runner process's startup directory: plugin templates promise paths
+    // "relative to the Buz workspace" (env-render, config-fetch, oss/scp
+    // sources), and a runner-cwd default let jobs read and overwrite files
+    // next to the runner binary — its credential files included (observed:
+    // an env-render job rendered over the operator's `.env`).
+    let work_dir = run
+        .spec
+        .work_dir
+        .unwrap_or(run.config.runner.workspace_dir.as_str());
     let exec_result = engine::shell::execute_streaming(
         run.spec.command,
-        run.spec.work_dir,
+        Some(work_dir),
         Some(&env),
         run.config.engine.run_as_user.as_deref(),
         run.config.engine.netns_isolation,

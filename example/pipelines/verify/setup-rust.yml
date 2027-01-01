@@ -1,0 +1,21 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# setup-rust@1.1.0
+# expect: pass — toolchain in container
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-setup-rust
+environments: [default]
+description: 'plugin verification setup-rust (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/setup-rust@1.1.0

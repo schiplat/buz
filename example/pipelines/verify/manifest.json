@@ -1,0 +1,152 @@
+{
+ "archive": {
+  "uses": "buz/archive@1.1.0",
+  "expect": "pass",
+  "note": "1) shell step creates files; 2) pack them"
+ },
+ "checkout": {
+  "uses": "buz/checkout@1.2.0",
+  "expect": "pass",
+  "note": "public repo, shallow"
+ },
+ "config-fetch": {
+  "uses": "buz/config-fetch@1.1.0",
+  "expect": "pass",
+  "note": "downloads a config file served by the local sink"
+ },
+ "dingtalk": {
+  "uses": "buz/dingtalk@1.0.0",
+  "expect": "boundary",
+  "note": "dummy webhook -> API auth fail"
+ },
+ "docker": {
+  "uses": "buz/docker@1.1.0",
+  "expect": "pass",
+  "note": "local registry 127.0.0.1:5500; context under source/ (default_dir=source)"
+ },
+ "docker-compose": {
+  "uses": "buz/docker-compose@1.0.0",
+  "expect": "pass",
+  "note": "engine=ssh to a registered host (local-self) — full compose up verified"
+ },
+ "docker-login": {
+  "uses": "buz/docker-login@1.1.0",
+  "expect": "boundary",
+  "note": "real registry, dummy credentials -> auth fail"
+ },
+ "docker-logout": {
+  "uses": "buz/docker-logout@1.0.0",
+  "expect": "pass",
+  "note": "logout of a not-logged-in registry still succeeds"
+ },
+ "env-render": {
+  "uses": "buz/env-render@1.1.1",
+  "expect": "pass",
+  "note": "render with values from BUZV_* env"
+ },
+ "feishu": {
+  "uses": "buz/feishu@1.0.0",
+  "expect": "boundary",
+  "note": "dummy webhook -> API auth fail"
+ },
+ "git-clone": {
+  "uses": "buz/git-clone@1.1.0",
+  "expect": "pass",
+  "note": "public repo; into: repo-clone"
+ },
+ "helm-upgrade": {
+  "uses": "buz/helm-upgrade@1.0.0",
+  "expect": "boundary",
+  "note": "dummy kubeconfig -> \"Kubernetes cluster unreachable\" (BOUNDARY)"
+ },
+ "http-check": {
+  "uses": "buz/http-check@1.1.0",
+  "expect": "pass",
+  "note": "polls the manager health endpoint"
+ },
+ "k8s-apply": {
+  "uses": "buz/k8s-apply@1.0.0",
+  "expect": "boundary",
+  "note": "manifest as workspace file; dummy kubeconfig -> openapi fetch fails (BOUNDARY)"
+ },
+ "oss-download": {
+  "uses": "buz/oss-download@1.0.0",
+  "expect": "boundary",
+  "note": "TEMPLATE BUG in buz/oss-download@1.0.0: run block requires INPUT_KEY (\"key is required\") but inputs only declares `object`; with.key is rejected at save (not declared) and without it the plugin fails its own guard. Not verifiable until the template is fixed upstream (either declare `key` or use INPUT_OBJECT in the guard)."
+ },
+ "oss-upload": {
+  "uses": "buz/oss-upload@1.0.2",
+  "expect": "boundary",
+  "note": "dummy AK/SK -> OSS auth fail"
+ },
+ "s3-upload": {
+  "uses": "buz/s3-upload@1.0.2",
+  "expect": "boundary",
+  "note": "dummy AK/SK -> S3 auth fail; key via BUZ_VERIFY_S3_KEY secret (masking rule)"
+ },
+ "scp": {
+  "uses": "buz/scp@1.0.0",
+  "expect": "pass",
+  "note": "scp to self via local sshd (key in authorized_keys)"
+ },
+ "setup-go": {
+  "uses": "buz/setup-go@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-java": {
+  "uses": "buz/setup-java@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-lua": {
+  "uses": "buz/setup-lua@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-node": {
+  "uses": "buz/setup-node@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-php": {
+  "uses": "buz/setup-php@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-python": {
+  "uses": "buz/setup-python@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-ruby": {
+  "uses": "buz/setup-ruby@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "setup-rust": {
+  "uses": "buz/setup-rust@1.1.0",
+  "expect": "pass",
+  "note": "toolchain in container"
+ },
+ "slack": {
+  "uses": "buz/slack@1.0.0",
+  "expect": "boundary",
+  "note": "dummy webhook -> real Slack 404 (curl 22, BOUNDARY)"
+ },
+ "ssh-wait": {
+  "uses": "buz/ssh-wait@1.0.0",
+  "expect": "pass",
+  "note": "local sshd on port 22; user: user (box forbids root ssh)"
+ },
+ "webhook-notify": {
+  "uses": "buz/webhook-notify@1.0.0",
+  "expect": "pass",
+  "note": "local sink answers 200"
+ },
+ "wecom": {
+  "uses": "buz/wecom@1.0.0",
+  "expect": "boundary",
+  "note": "dummy webhook -> API auth fail"
+ }
+}

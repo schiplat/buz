@@ -1,0 +1,31 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# s3-upload@1.0.2
+# expect: boundary — dummy AK/SK -> S3 auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-s3-upload
+environments: [default]
+description: 'plugin verification s3-upload (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-payload
+    run: echo buz-verify > payload.txt
+  - name: verify
+    uses: buz/s3-upload@1.0.2
+    with:
+      source: payload.txt
+      bucket: buz-verify
+      key: ${secrets.BUZ_VERIFY_S3_KEY}
+      region: us-east-1
+      access_key_id: ${secrets.BUZ_VERIFY_S3_AK}
+      secret_access_key: ${secrets.BUZ_VERIFY_S3_SK}
+      endpoint_url: https://s3.us-east-1.amazonaws.com

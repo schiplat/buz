@@ -1,0 +1,30 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# docker@1.1.0
+# expect: pass — build + push to a local registry container (127.0.0.1 is insecure-by-design)
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-docker
+environments: [default]
+description: 'plugin verification docker (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: prepare-context
+    run: |
+      mkdir -p source
+      printf 'FROM alpine:3.20\nCMD echo buz-verify\n' > source/Dockerfile
+      echo hi > source/app.txt
+  - name: verify
+    uses: buz/docker@1.1.0
+    with:
+      tags: 127.0.0.1:5500/verify/app:1.0
+      context: .
+      dockerfile: Dockerfile

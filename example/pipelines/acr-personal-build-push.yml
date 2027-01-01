@@ -60,7 +60,7 @@ steps:
     timeout: 10m
 
   - name: Registry login
-    uses: buz/docker-login@1.0.0
+    uses: buz/docker-login@1.1.0
     with:
       registry: registry.cn-hongkong.aliyuncs.com
       username: ${secrets.REGISTRY_USERNAME}

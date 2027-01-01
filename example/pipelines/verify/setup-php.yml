@@ -1,0 +1,21 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# setup-php@1.1.0
+# expect: pass — toolchain in container
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-setup-php
+environments: [default]
+description: 'plugin verification setup-php (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/setup-php@1.1.0

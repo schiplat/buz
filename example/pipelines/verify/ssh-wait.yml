@@ -1,0 +1,25 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# ssh-wait@1.0.0
+# expect: pass — local sshd on port 22
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-ssh-wait
+environments: [default]
+description: 'plugin verification ssh-wait (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/ssh-wait@1.0.0
+    with:
+      host: 127.0.0.1
+      port: "22"
+      user: user

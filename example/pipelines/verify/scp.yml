@@ -1,0 +1,30 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# scp@1.0.0
+# expect: pass — scp to self via local sshd (key in authorized_keys)
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-scp
+environments: [default]
+description: 'plugin verification scp (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: make-file
+    run: echo buz-scp-verify > verify.txt
+  - name: verify
+    uses: buz/scp@1.0.0
+    with:
+      host: 127.0.0.1
+      port: "22"
+      user: user
+      ssh_private_key: ${secrets.BUZ_VERIFY_SSH_KEY}
+      source: verify.txt
+      dest: /tmp/buz-scp-verify/verify.txt

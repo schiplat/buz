@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# checkout@1.2.0
+# expect: pass — public repo, shallow
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-checkout
+environments: [default]
+description: 'plugin verification checkout (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/checkout@1.2.0
+    with:
+      repo: https://github.com/schiplat/buz-plugins.git

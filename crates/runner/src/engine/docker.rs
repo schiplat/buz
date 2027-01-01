@@ -180,7 +180,12 @@ pub fn build_docker_run_args_with_socket(
 
     args.push(image.into());
     args.push("sh".into());
-    args.push("-elc".into());
+    // `-e` (errexit) only — NOT a login shell. `-l` resets PATH from
+    // /etc/profile, which drops the PATH the official build images set for
+    // this user: `go`, `rustc` and friends stop resolving (observed with
+    // buz/setup-go and buz/setup-rust). Containers do not need a login
+    // shell — nothing sources a user profile here.
+    args.push("-ec".into());
     args.push(command.into());
     args
 }

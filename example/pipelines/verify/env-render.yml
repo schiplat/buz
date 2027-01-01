@@ -1,0 +1,30 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# env-render@1.1.1
+# expect: pass — render with values from BUZV_* env
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-env-render
+environments: [default]
+description: 'plugin verification env-render (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: prepare-template
+    run: printf 'A=${A}\nB=static\n' > env.example
+    env:
+      A: placeholder
+  - name: verify
+    uses: buz/env-render@1.1.1
+    with:
+      dest_dir: .
+      template: env.example
+    env:
+      BUZV_A: rendered-value

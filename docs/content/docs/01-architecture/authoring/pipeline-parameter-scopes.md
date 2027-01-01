@@ -141,7 +141,7 @@ notify:
 steps:
   # ── Scope 2.4: template step — credentials via with, masked ────────
   - name: Registry login
-    uses: buz/docker-login@1.0.0
+    uses: buz/docker-login@1.1.0
     with:
       registry: registry.example.com
       username: deploy

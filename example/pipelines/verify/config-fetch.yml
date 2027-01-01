@@ -1,0 +1,24 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# config-fetch@1.1.0
+# expect: pass — downloads a config file served by the local sink
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-config-fetch
+environments: [default]
+description: 'plugin verification config-fetch (pass)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/config-fetch@1.1.0
+    with:
+      url: ${secrets.BUZ_VERIFY_CONFIG_URL}
+      dest: config

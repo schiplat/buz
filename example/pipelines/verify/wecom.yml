@@ -1,0 +1,23 @@
+# ── Plugin verification sample ─────────────────────────────────────────
+# wecom@1.0.0
+# expect: boundary — dummy webhook -> API auth fail
+# Reusable sample: the steps below are the minimal real usage of this
+# plugin on a self-contained runner; masking inputs come from team secrets.
+
+name: verify-buz-wecom
+environments: [default]
+description: 'plugin verification wecom (boundary)'
+team: default
+
+on:
+  manual: {}
+
+runner:
+  labels: [linux-x64]
+  timeout: 12m
+
+steps:
+  - name: verify
+    uses: buz/wecom@1.0.0
+    with:
+      webhook: ${secrets.BUZ_VERIFY_WEBHOOK}
