@@ -103,9 +103,12 @@ statement that touches a timestamp.
    versions through v3 (including `pipelines.yaml_source`) and runs the
    one-time definition backfill. Wait for `Database migrations applied
    successfully` and `definition backfill finished`, then stop the Manager.
-2. **Keep the same `auth.jwt_secret`.** Stored secrets are encrypted with a key
-   derived from it; a different secret makes every copied ciphertext
-   undecryptable.
+2. **Keep the same encryption keys.** Stored secrets are sealed under the
+   data keys in `crypto_keys`, wrapped by the master key (`[crypto]
+   master_key` / `BUZ_MASTER_KEY`) or, without one, by a key derived from
+   `auth.jwt_secret` — a different secret makes every copied ciphertext
+   undecryptable. The `crypto_keys` table is copied with the database; keep
+   the same key material on both sides.
 3. **Provision an empty Postgres database** (14+). The tool applies the
    schema baseline; the target must carry no application rows.
 4. **Plan the copy:**
@@ -128,8 +131,11 @@ statement that touches a timestamp.
 - **Official release binaries are SQLite-only.** They are built without the
   `postgres` feature, so `postgres:` urls and `migrate-sqlite-to-pg` fail
   closed. Build from source with `--features postgres` to serve Postgres.
-- **`rotate-jwt-key` is SQLite-only.** It refuses a Postgres config instead of
-  rotating a stale SQLite file. Postgres key rotation is not implemented.
+- **Key rotation works on both backends.** Data-key rotation and the
+  AES-256-GCM ⇄ SM4-GCM switch are online dashboard operations
+  (`/api/v1/admin/crypto/*`) and run on SQLite and Postgres alike. Only the
+  automatic `VACUUM INTO` snapshot is SQLite-only — on Postgres take a
+  `pg_dump` before switching (see [Key Rotation](./key-rotation.md)).
 - **CI coverage:** the `postgres` job runs the journey, parity, and statement
   compile gates, the 62-suite dual-backend fixture matrix, the SQLite→Postgres
   migration test, and the concurrency gates (`pg_concurrency_test`) against a
@@ -140,8 +146,9 @@ statement that touches a timestamp.
 1. **Runtime wiring — done.** `db::init` produces a `DbPool`; `AppState.pool`
    is backend-neutral; `single` + Postgres takes a session advisory lock.
 2. **Services SQL convergence — done.** Every service statement lives in
-   `store::`; only `rotate_key` (a deliberately SQLite-only CLI using
-   `VACUUM INTO` + table rotation) stays outside.
+   `store::`; the only remaining non-store SQL is the `VACUUM INTO` snapshot
+   in `services/crypto_migrate.rs`, which is explicitly SQLite-only and
+   returns `None` on Postgres.
 3. **Postgres enablement — done.** Shared statements are portable (the
    rewriter only renumbers placeholders), the dual statements carry explicit
    PG bodies, the whole corpus prepares on a real server, and the CI

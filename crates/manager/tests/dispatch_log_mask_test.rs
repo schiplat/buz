@@ -22,7 +22,6 @@ use manager::config::Config;
 use manager::config::PipelineConfig;
 use manager::config::RunnerConfig;
 use manager::config::ServerConfig;
-use manager::crypto;
 use manager::services::log_broadcast::LogBroadcaster;
 use manager::state::AppState;
 
@@ -59,6 +58,7 @@ fn test_config() -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -116,7 +116,8 @@ async fn test_app() -> Router {
     // like production. The claim must ignore it entirely — no signing, no
     // mask registration, and the secret value must never appear.
     let oss_json = r#"{"endpoint":"oss.example.com","bucket":"buz-test","access_key_id":"akid-test","access_key_secret":"p4ssw0rd-secret"}"#;
-    let sealed = crypto::encrypt(oss_json, JWT_SECRET).expect("encrypt oss secret");
+    let keys = manager::state::test_keyring(pool.clone(), &test_config());
+    let sealed = keys.seal(oss_json).await.expect("seal oss secret");
     exec::execute(&pool,
         "INSERT INTO secrets (id, name, value, team_id, kind) VALUES ('s1', 'ossbox', ?, 'team-1', 'aliyun_oss_auth')",
         &[sealed.into()],
@@ -129,6 +130,7 @@ async fn test_app() -> Router {
         config: test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &test_config()),
     };
     Router::new().nest("/api/v1", api::router(state))
 }

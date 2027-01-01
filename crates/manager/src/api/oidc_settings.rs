@@ -1,7 +1,7 @@
 //! Web-editable OIDC SSO configuration (design: `platform/oidc-sso.md`).
 //!
 //! **The database is the only source.** A `PUT` validates, encrypts the
-//! client secret at rest (`buzenc:v1:`), saves the singleton row, and swaps
+//! client secret at rest (`buzenc:v2:`), saves the singleton row, and swaps
 //! the live runtime in place — enabled/disabled/changed without a restart.
 //! `DELETE` clears the configuration (SSO off until saved again). The
 //! `[auth.oidc]` section of manager.toml is a legacy seed: it is imported
@@ -19,6 +19,7 @@ use shared::error::AppError;
 use shared::protocol::response::ApiResponse;
 
 use crate::audit::{self, Action, AuditEvent, Resource};
+use crate::crypto::KeyRing;
 use crate::middleware::PlatformAdmin;
 use crate::services::oidc::{self, EffectiveOidc, OidcRuntime};
 use crate::state::AppState;
@@ -36,7 +37,7 @@ pub async fn import_file_seed(
     pool: &crate::store::exec::DbPool,
     config: &crate::config::OidcConfig,
     public_base_url: &str,
-    jwt_secret: &str,
+    keys: &KeyRing,
 ) {
     let file_configures_sso = config.issuer.trim().is_empty() || config.client_id.trim().is_empty();
     if file_configures_sso {
@@ -99,7 +100,7 @@ pub async fn import_file_seed(
     let ciphertext = if effective.client_secret.is_empty() {
         String::new()
     } else {
-        match crate::crypto::encrypt(&effective.client_secret, jwt_secret) {
+        match keys.seal(&effective.client_secret).await {
             Ok(ciphertext) => ciphertext,
             Err(error) => {
                 tracing::warn!(error = %error, "oidc import: secret encryption failed");
@@ -144,7 +145,7 @@ pub async fn get_settings(
     State(state): State<AppState>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let row = crate::store::oidc_settings::get(&state.pool).await?;
-    let effective = resolve_for_state(&state, row.as_ref())?;
+    let effective = resolve_for_state(&state, row.as_ref()).await?;
     Ok(Json(ApiResponse::success(
         settings_payload(&state, &effective, row.as_ref(), None).await,
     )))
@@ -194,14 +195,15 @@ pub async fn update_settings(
     let client_secret = match req.client_secret.as_deref().map(str::trim) {
         Some(secret) if !secret.is_empty() => secret.to_string(),
         _ => match row_before.as_ref() {
-            Some(row) if !row.client_secret_ciphertext.is_empty() => {
-                crate::crypto::decrypt(&row.client_secret_ciphertext, &state.config.auth.jwt_secret)
-                    .map_err(|e| {
-                        AppError::Internal(format!(
-                            "stored client secret unreadable — re-enter it: {e}"
-                        ))
-                    })?
-            }
+            Some(row) if !row.client_secret_ciphertext.is_empty() => state
+                .crypto
+                .open(&row.client_secret_ciphertext)
+                .await
+                .map_err(|e| {
+                    AppError::Internal(format!(
+                        "stored client secret unreadable — re-enter it: {e}"
+                    ))
+                })?,
             _ => {
                 return Err(AppError::ValidationFailed(
                     "client secret is required".into(),
@@ -253,7 +255,10 @@ pub async fn update_settings(
     let ciphertext = if effective.client_secret.is_empty() {
         String::new()
     } else {
-        crate::crypto::encrypt(&effective.client_secret, &state.config.auth.jwt_secret)
+        state
+            .crypto
+            .seal(&effective.client_secret)
+            .await
             .map_err(|e| AppError::Internal(format!("secret encryption failed: {e}")))?
     };
     let scopes_json = serde_json::to_string(&effective.scopes).unwrap_or_else(|_| "[]".into());
@@ -305,7 +310,7 @@ pub async fn update_settings(
     .await;
 
     let row = crate::store::oidc_settings::get(&state.pool).await?;
-    let effective = resolve_for_state(&state, row.as_ref())?;
+    let effective = resolve_for_state(&state, row.as_ref()).await?;
     Ok(Json(ApiResponse::success(
         settings_payload(&state, &effective, row.as_ref(), activation_error).await,
     )))
@@ -320,8 +325,10 @@ pub async fn reset_settings(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let existed = crate::store::oidc_settings::delete(&state.pool).await?;
 
-    let effective = oidc::resolve_effective(None, &state.config.server.public_base_url, "")
-        .expect("the empty configuration always resolves");
+    let effective =
+        oidc::resolve_effective(None, &state.config.server.public_base_url, &state.crypto)
+            .await
+            .expect("the empty configuration always resolves");
     // The cleared configuration is disabled by definition — build_effective
     // cannot fail here; `unwrap_or(None)` keeps the type honest anyway.
     let runtime = OidcRuntime::build_effective(&effective)
@@ -374,19 +381,16 @@ pub async fn test_settings(
 /// Resolve for the current state: the database row only. Resolution errors
 /// (e.g. undecryptable secret) surface as `validation_error` in the payload
 /// instead of failing the GET — the UI must be able to show them.
-fn resolve_for_state(
+async fn resolve_for_state(
     state: &AppState,
     row: Option<&crate::store::oidc_settings::OidcSettingsRow>,
 ) -> Result<EffectiveOidc, AppError> {
-    oidc::resolve_effective(
-        row,
-        &state.config.server.public_base_url,
-        &state.config.auth.jwt_secret,
-    )
-    .map_err(|error| {
-        tracing::warn!(error = %error, "oidc settings resolve failed");
-        AppError::Internal(error)
-    })
+    oidc::resolve_effective(row, &state.config.server.public_base_url, &state.crypto)
+        .await
+        .map_err(|error| {
+            tracing::warn!(error = %error, "oidc settings resolve failed");
+            AppError::Internal(error)
+        })
 }
 
 /// The masked settings payload: `client_secret_configured` instead of the

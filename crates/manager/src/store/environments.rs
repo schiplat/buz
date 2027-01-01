@@ -15,8 +15,6 @@ use shared::error::AppError;
 use shared::rbac::TeamRole;
 use shared::secret_kind::normalize_secret_kind;
 
-use crate::crypto;
-
 /// Protection / approval-gate settings for an Environment (方案 B).
 #[derive(Debug, Clone)]
 pub struct EnvironmentProtection {
@@ -789,12 +787,22 @@ pub async fn resolve_environment(
     }))
 }
 
-/// Load decrypted Environment secret overrides (name → plaintext) for claim.
+/// Load decrypted Environment secret overrides (name → plaintext) for claim,
+/// plus the `(name, reason)` pairs that could not be opened. An override that
+/// does not open is deliberately left out of the map: the caller decides
+/// whether the job uses that secret and fails it if so, instead of letting it
+/// run on the pipeline-level value in place of the environment's.
 pub async fn load_secret_override_plaintexts(
     pool: &DbPool,
     environment_id: &str,
-    jwt_secret: &str,
-) -> Result<std::collections::HashMap<String, String>, AppError> {
+    keys: &crate::crypto::KeyRing,
+) -> Result<
+    (
+        std::collections::HashMap<String, String>,
+        Vec<(String, String)>,
+    ),
+    AppError,
+> {
     let rows = exec::fetch_all(
         pool,
         "SELECT s.name, o.value
@@ -805,10 +813,11 @@ pub async fn load_secret_override_plaintexts(
     )
     .await?;
     let mut map = std::collections::HashMap::new();
+    let mut unreadable: Vec<(String, String)> = Vec::new();
     for r in rows {
         let name = r.text(0);
         let cipher = r.text(1);
-        match crypto::decrypt(&cipher, jwt_secret) {
+        match keys.open(&cipher).await {
             Ok(plain) => {
                 map.insert(name, plain);
             }
@@ -817,12 +826,13 @@ pub async fn load_secret_override_plaintexts(
                     environment_id = %environment_id,
                     secret = %name,
                     error = %e,
-                    "environments: failed to decrypt secret override — skipped"
+                    "environments: secret override not loaded — skipped"
                 );
+                unreadable.push((name, e.to_string()));
             }
         }
     }
-    Ok(map)
+    Ok((map, unreadable))
 }
 
 /// `(name, slug)` for one environment — the audit/log context of override writes.

@@ -55,8 +55,13 @@
 #
 # Notes:
 #   * REGISTRY_USERNAME / REGISTRY_PASSWORD may be set for non-interactive docker login.
-#   * BUZ_JWT_SECRET encrypts stored secrets/hosts credentials. It is generated
-#     once and reused on later runs; losing it means re-entering stored secrets.
+#   * BUZ_JWT_SECRET signs sessions and — unless BUZ_MASTER_KEY is set — also
+#     wraps the data keys that encrypt stored secrets/hosts credentials. It is
+#     generated once and reused on later runs; losing it means re-entering
+#     stored secrets.
+#   * BUZ_MASTER_KEY (optional, recommended) decouples the two: put it in
+#     $DEPLOY_DIR/.env and back it up with data/. Set it before the first
+#     `up`, or later — existing data keys are re-wrapped on the next start.
 #   * To let Runner drive host Docker (`engine: docker` steps), uncomment the
 #     docker.sock mounts in the generated compose file.
 #   * `docker pull` always contacts the registry even when the tag exists locally.
@@ -262,6 +267,7 @@ services:
       - "${MANAGER_PORT}:8080"
     environment:
       BUZ_JWT_SECRET: \${BUZ_JWT_SECRET}
+      BUZ_MASTER_KEY: \${BUZ_MASTER_KEY:-}
     volumes:
       - ${DEPLOY_DIR}/data:/app/buz/data
       - ${DEPLOY_DIR}/pipelines:/app/buz/pipelines

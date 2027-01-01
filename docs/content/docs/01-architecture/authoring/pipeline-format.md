@@ -226,7 +226,7 @@ on:
   - `default` — Fallback value when the user leaves the field blank
   - `masking` — If `true`, the value is still injected as env for execution, but:
     - Redacted (`***`) in Runner `==> RUN` env echo / step logs, job snapshot, API `trigger_params`, and `pipeline.trigger` audit
-    - **Encrypted at rest** in `jobs.trigger_params` (AES-256-GCM, same key as Secrets; `buzenc:v1:` prefix). Claim decrypts for the Runner.
+    - **Encrypted at rest** in `jobs.trigger_params` (sealed `buzenc:v2:` string under the same data key as Secrets — see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). Claim decrypts for the Runner.
   - `type` — Optional value constraint, validated **at trigger time** (fail-fast, before a job is scheduled):
     - `string` (default) — free-form text
     - `number` — must parse as an integer
@@ -283,7 +283,7 @@ on:
         masking: true
 ```
 
-> **`masking` vs Secrets:** Infrastructure Secrets are encrypted at rest with ACL and reused across jobs. `masking: true` inputs are also encrypted in `trigger_params`, but are one-shot per job — prefer Secrets for long-lived credentials. Changing `jwt_secret` makes old sealed masking values undecryptable (same as Secrets).
+> **`masking` vs Secrets:** Infrastructure Secrets are encrypted at rest with ACL and reused across jobs. `masking: true` inputs are also encrypted in `trigger_params`, but are one-shot per job — prefer Secrets for long-lived credentials. Both are sealed under the instance's data keys; rotating those from the dashboard re-seals old masking values too (see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)).
 
 > **Form behavior:** If a pipeline has `manual.inputs` defined, clicking "Build Now" opens the trigger dialog. If no inputs are defined, the pipeline is triggered immediately without a dialog.
 

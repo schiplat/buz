@@ -15,7 +15,6 @@ use shared::git_webhook::{
 };
 use shared::protocol::response::ApiResponse;
 
-use crate::crypto;
 use crate::state::AppState;
 use crate::store::git_hooks::find_by_hook_key;
 use crate::store::trigger_events::{
@@ -57,7 +56,10 @@ pub async fn handle(
         )));
     }
 
-    let secret = crypto::decrypt(&hook.secret_ciphertext, &state.config.auth.jwt_secret)
+    let secret = state
+        .crypto
+        .open(&hook.secret_ciphertext)
+        .await
         .map_err(|e| AppError::Internal(format!("git hook secret decrypt failed: {e}")))?;
 
     // Verify before parse side effects

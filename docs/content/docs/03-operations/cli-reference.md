@@ -1,7 +1,7 @@
 ---
 title: CLI Reference
 weight: 60
-description: operator subcommands for buz-manager and buz-sandboxd — scan, consistency, rotate, plan, tokens, doctor
+description: operator subcommands for buz-manager and buz-sandboxd — scan, consistency, plan, tokens, doctor
 ---
 
 `buz-manager` ships operator subcommands alongside the server. All of them
@@ -57,22 +57,9 @@ skips when `hello-buz.yml` or a pipeline named `Hello Buz` already exists.
 The sample is a normal pipeline owned by the `default` team and may be edited
 or deleted afterwards.
 
-## rotate-jwt-key
-
-Rotates the JWT secret and re-encrypts every stored value in place. See
-[Key Rotation](./key-rotation.md) for the full procedure.
-
-```bash
-buz-manager rotate-jwt-key            # plan only — validates, zero writes
-buz-manager rotate-jwt-key --apply    # snapshot + re-encrypt + verify
-```
-
-Stop the Manager service first. The current secret is resolved from the
-same config chain the service uses (`-c` / `BUZ_JWT_SECRET`).
-
-**SQLite only.** The command opens the SQLite file directly (resolving
-`[database] url` first) and refuses a Manager configured for Postgres instead
-of rotating a stale file. Postgres key rotation is not implemented.
+> `rotate-jwt-key` was removed. Stored values are now sealed under data
+> keys that the dashboard rotates online (**Access → Encryption**), and the
+> JWT secret is plain config — see [Key Rotation](./key-rotation.md).
 
 ## migrate-sqlite-to-pg
 

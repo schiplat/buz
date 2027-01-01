@@ -168,7 +168,7 @@ At job claim the Manager sends:
 - `inputs` — trigger params (masking values decrypted at claim for execution)
 - `masking_input_keys` — subset of input names to redact like secrets in logs / job UI snapshot
 
-`masking: true` values are stored encrypted in `jobs.trigger_params` (`buzenc:v1:` + AES-GCM). Job GET never returns ciphertext or plaintext for those keys (`***` only).
+`masking: true` values are stored encrypted in `jobs.trigger_params` (`buzenc:v2:` sealed string in place of the plaintext). Job GET never returns ciphertext or plaintext for those keys (`***` only).
 
 ---
 
@@ -197,7 +197,7 @@ Bindings are created when:
 | **Name** | Env var key / reference name |
 | **Team** | Required ownership |
 | **Share with team** | Opt-in same-team allowlist for `${secrets.NAME}` (default off; never env injection) |
-| **Value** | AES-256-GCM at rest; list shows partial redaction |
+| **Value** | Sealed at rest under the active data key (AES-256-GCM or SM4-GCM — see [Encryption at Rest](./encryption-at-rest/)); list shows partial redaction, and a **Needs migration** badge for values this build cannot load |
 
 ### Pipeline form (Advanced)
 

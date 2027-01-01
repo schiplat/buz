@@ -13,7 +13,6 @@ use std::time::Duration;
 use tracing;
 use uuid::Uuid;
 
-use crate::crypto;
 use crate::state::AppState;
 
 use super::github_actions_sync::{fetch_and_upsert_repos, GitHubClient};
@@ -108,7 +107,7 @@ async fn run_due_fetches(state: &AppState) -> anyhow::Result<()> {
     }
 
     for conn in due {
-        let token = match crypto::decrypt(&conn.token_ciphertext, &state.config.auth.jwt_secret) {
+        let token = match state.crypto.open(&conn.token_ciphertext).await {
             Ok(t) => t,
             Err(e) => {
                 tracing::error!(

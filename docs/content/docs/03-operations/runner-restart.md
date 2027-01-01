@@ -137,7 +137,7 @@ Two cases the Runner does **not** retry, because no retry can fix them:
 
 - **The runner was deleted or revoked** in the Manager → the Runner exits
   non-zero with the reason in its log.
-- **The Manager's JWT signing key was rotated** (`buz-manager rotate-jwt-key`)
+- **The Manager's JWT signing key was rotated** (`auth.jwt_secret` changed)
   → cached credentials stop verifying. The Runner exits with recovery
   instructions: re-issue the runner's register token in the dashboard, update
   `[runner] register_token`, and delete the token cache file.

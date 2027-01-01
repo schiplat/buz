@@ -53,10 +53,16 @@ jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 argon2 = "0.5"
 password-hash = "0.5"
 
-# Crypto (AES-256-GCM for credential_data encryption at rest)
+# Crypto at rest: AES-256-GCM (default) and SM4-GCM (国密), composed from
+# RustCrypto's block cipher + CTR32 + GHASH, keyed by HMAC-SHA256 / HMAC-SM3.
 aes-gcm = "0.10"
 sha2 = "0.10"
 hmac = "0.12"
+sm3 = "0.5"
+sm4 = "0.6"
+ctr = "0.10"
+ghash = "0.6"
+zeroize = "1"
 hex = "0.4"
 base64 = "0.22"
 rand = "0.8"

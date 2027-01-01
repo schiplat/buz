@@ -399,6 +399,7 @@ async fn sso_app(oidc: Option<Arc<OidcRuntime>>, pool: DbPool) -> Router {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: std::sync::Arc::new(tokio::sync::RwLock::new(oidc)),
+        crypto: common::test_keyring(&pool),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -431,6 +432,7 @@ async fn sso_app_jit_off(oidc: Arc<OidcRuntime>, pool: DbPool) -> Router {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: std::sync::Arc::new(tokio::sync::RwLock::new(Some(oidc))),
+        crypto: common::test_keyring(&pool),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -1167,6 +1169,7 @@ async fn settings_app(pool: DbPool) -> Router {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: common::test_keyring(&pool),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -1278,7 +1281,7 @@ async fn settings_put_enables_sso_hot_and_stores_the_secret_encrypted() {
         "stored encrypted, not plaintext: {cipher}"
     );
     assert_eq!(
-        manager::crypto::decrypt(&cipher, common::JWT_SECRET).unwrap(),
+        common::test_keyring(&pool).open(&cipher).await.unwrap(),
         CLIENT_SECRET
     );
 
@@ -1434,13 +1437,8 @@ async fn legacy_file_seed_imports_once_into_the_database() {
         scopes: vec!["openid".into(), "profile".into(), "email".into()],
         auto_provision: true,
     };
-    api::oidc_settings::import_file_seed(
-        &pool,
-        &config,
-        "http://127.0.0.1:8080",
-        common::JWT_SECRET,
-    )
-    .await;
+    let keys = common::test_keyring(&pool);
+    api::oidc_settings::import_file_seed(&pool, &config, "http://127.0.0.1:8080", &keys).await;
 
     let row = exec::fetch_optional(
         &pool,
@@ -1461,12 +1459,10 @@ async fn legacy_file_seed_imports_once_into_the_database() {
         .await
         .unwrap()
         .expect("row exists");
-    let effective = manager::services::oidc::resolve_effective(
-        Some(&row),
-        "http://127.0.0.1:8080",
-        common::JWT_SECRET,
-    )
-    .expect("imported row resolves");
+    let effective =
+        manager::services::oidc::resolve_effective(Some(&row), "http://127.0.0.1:8080", &keys)
+            .await
+            .expect("imported row resolves");
     assert!(effective.enabled);
     let runtime = build_mock_runtime(&effective)
         .await
@@ -1479,13 +1475,8 @@ async fn legacy_file_seed_imports_once_into_the_database() {
         .is_some());
 
     // A second import with an existing row must not touch it.
-    api::oidc_settings::import_file_seed(
-        &pool,
-        &config,
-        "http://127.0.0.1:8080",
-        common::JWT_SECRET,
-    )
-    .await;
+    let keys = common::test_keyring(&pool);
+    api::oidc_settings::import_file_seed(&pool, &config, "http://127.0.0.1:8080", &keys).await;
     let count: i64 = exec::fetch_scalar_i64(&pool, "SELECT COUNT(*) FROM oidc_settings", &[])
         .await
         .unwrap();
@@ -1506,13 +1497,8 @@ async fn legacy_file_seed_with_no_secret_is_not_imported() {
         scopes: vec!["openid".into()],
         auto_provision: true,
     };
-    api::oidc_settings::import_file_seed(
-        &pool,
-        &config,
-        "http://127.0.0.1:8080",
-        common::JWT_SECRET,
-    )
-    .await;
+    let keys = common::test_keyring(&pool);
+    api::oidc_settings::import_file_seed(&pool, &config, "http://127.0.0.1:8080", &keys).await;
     let count: i64 = exec::fetch_scalar_i64(&pool, "SELECT COUNT(*) FROM oidc_settings", &[])
         .await
         .unwrap();

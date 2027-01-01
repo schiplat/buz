@@ -29,6 +29,7 @@ pub mod audit_logs;
 pub mod auth;
 pub mod branding;
 pub mod consistency;
+pub mod crypto_keys;
 pub mod dialect;
 pub mod environments;
 pub mod exec;

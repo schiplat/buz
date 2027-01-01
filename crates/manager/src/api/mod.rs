@@ -22,6 +22,7 @@ pub(crate) use pipelines::{
 pub mod api_tokens;
 pub mod audit_logs;
 pub mod branding;
+pub mod crypto;
 pub mod environments;
 pub mod git_hooks;
 pub mod git_webhook;
@@ -370,6 +371,10 @@ pub fn router(state: AppState) -> Router {
             "/admin/settings/{key}",
             put(settings::update_setting).delete(settings::reset_setting),
         )
+        // Encryption at rest: status + re-seal operations (platform admin)
+        .route("/admin/crypto", get(crypto::get_status))
+        .route("/admin/crypto/migrate", post(crypto::migrate))
+        .route("/admin/crypto/rotate", post(crypto::rotate))
         // Step marketplace: sources + pool (platform admin)
         .route(
             "/admin/plugin-sources",

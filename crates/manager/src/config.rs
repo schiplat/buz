@@ -1,3 +1,4 @@
+use anyhow::Context;
 use serde::Deserialize;
 
 use shared::logging::LoggingConfig;
@@ -37,6 +38,12 @@ pub struct Config {
     /// air-gapped deployments (env: `BUZ_MARKETPLACE_URL`).
     #[serde(default)]
     pub marketplace_url: String,
+    /// `[crypto]` — the master key (主密钥) that wraps data keys. Unset → the
+    /// key-encryption key falls back to a `jwt_secret` derivation, exactly as
+    /// older builds derived it; the encryption settings page then recommends
+    /// configuring one.
+    #[serde(default)]
+    pub crypto: CryptoConfig,
 }
 
 /// `[plugin_index]` — where `uses:` marketplace references resolve (ADR §6).
@@ -274,6 +281,60 @@ impl Default for AuthConfig {
             oidc: OidcConfig::default(),
         }
     }
+}
+
+/// `[crypto]` — where the master key (主密钥, the key-encryption key) comes
+/// from. The dashboard never reads or shows it: it manages data keys only.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct CryptoConfig {
+    /// `openssl rand -hex 32`. Env: `BUZ_MASTER_KEY`.
+    #[serde(default)]
+    pub master_key: String,
+    /// File holding the key (Docker secrets, systemd `LoadCredential`).
+    /// Takes precedence over `master_key` when set.
+    #[serde(default)]
+    pub master_key_file: Option<String>,
+}
+
+impl CryptoConfig {
+    /// The configured master key: env `BUZ_MASTER_KEY`, then the file, then
+    /// the inline value. `None` = not configured (jwt_secret fallback).
+    pub fn master_key(&self) -> anyhow::Result<Option<String>> {
+        if let Ok(from_env) = std::env::var("BUZ_MASTER_KEY") {
+            let from_env = from_env.trim().to_string();
+            if !from_env.is_empty() {
+                return Ok(Some(from_env));
+            }
+        }
+        if let Some(path) = self
+            .master_key_file
+            .as_deref()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+        {
+            let raw = std::fs::read_to_string(path)
+                .with_context(|| format!("cannot read crypto.master_key_file {path}"))?;
+            let key = raw.trim().to_string();
+            if key.is_empty() {
+                anyhow::bail!("crypto.master_key_file {path} is empty");
+            }
+            return Ok(Some(key));
+        }
+        let key = self.master_key.trim();
+        Ok((!key.is_empty()).then(|| key.to_string()))
+    }
+}
+
+/// A configured master key must meet the same bar as the JWT secret.
+pub fn validate_master_key(key: &str) -> anyhow::Result<()> {
+    if !is_insecure_jwt_secret(key) {
+        return Ok(());
+    }
+    anyhow::bail!(
+        "refusing to start: [crypto] master_key is shorter than {MIN_JWT_SECRET_LEN} characters or a \
+         known placeholder. Set it with `openssl rand -hex 32` via crypto.master_key or \
+         BUZ_MASTER_KEY, or remove it to keep the jwt_secret-derived key"
+    )
 }
 
 /// `[auth.oidc]` — generic OIDC provider configuration. There is nothing
@@ -520,6 +581,9 @@ pub fn validate_jwt_secret(secret: &str) -> anyhow::Result<()> {
 pub fn load(config_path: Option<&str>) -> anyhow::Result<Config> {
     let cfg = load_unchecked(config_path)?;
     validate_jwt_secret(&cfg.auth.jwt_secret)?;
+    if let Some(master_key) = cfg.crypto.master_key()? {
+        validate_master_key(&master_key)?;
+    }
     Ok(cfg)
 }
 

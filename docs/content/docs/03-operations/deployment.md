@@ -335,6 +335,12 @@ url = "sqlite:./data/buz.db"
 # Prefer env: export BUZ_JWT_SECRET="$(openssl rand -hex 32)"
 jwt_secret = ""
 
+[crypto]
+# Optional but recommended: master key wrapping the data keys that seal
+# stored secrets at rest (docs/01-architecture/platform/encryption-at-rest).
+# Back it up together with data/. Env: BUZ_MASTER_KEY.
+master_key = ""
+
 [runner]
 heartbeat_timeout_seconds = 90
 
@@ -345,6 +351,7 @@ EOF
 
 # Start (run under systemd or a process supervisor in production)
 export BUZ_JWT_SECRET="$(openssl rand -hex 32)"
+export BUZ_MASTER_KEY="$(openssl rand -hex 32)"   # optional — back it up with data/
 ./bin/buz-manager -c conf/manager.toml
 # Open https://... or http://... -> /setup to create the first admin
 ```

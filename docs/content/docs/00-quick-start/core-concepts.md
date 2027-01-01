@@ -25,10 +25,11 @@ content-hash-locked at save time.
 
 ## Secrets
 
-Secrets are team-scoped, encrypted at rest (AES-256-GCM, keyed by the
-Manager's `jwt_secret`), and referenced GHA-style: `${secrets.NAME}` at a
-use site allowlists and binds the value — nothing is auto-injected into the
-process environment. See [Secrets & Variables](/docs/01-architecture/authoring/secrets-variables/).
+Secrets are team-scoped, encrypted at rest (envelope encryption under a
+data key — AES-256-GCM by default, SM4-GCM (国密) switchable in the dashboard
+— wrapped by a master key from the Manager's config), and referenced
+GHA-style: `${secrets.NAME}` at a use site allowlists and binds the value —
+nothing is auto-injected into the process environment. See [Secrets & Variables](/docs/01-architecture/authoring/secrets-variables/) and [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/).
 
 ## Governance
 

@@ -31,6 +31,9 @@ public_base_url = "https://buz.example.com"   # notify deep links (BUZ_JOB_URL)
 [auth]
 jwt_secret = "generate-with-openssl-rand-hex-32"  # or env BUZ_JWT_SECRET
 
+[crypto]
+master_key = "generate-with-openssl-rand-hex-32"  # optional — or env BUZ_MASTER_KEY
+
 marketplace_url = "https://plugins.example.com"   # Dashboard YAML-editor link
 ```
 
@@ -52,7 +55,7 @@ token_cache_path = "./state/runner-token"
 
 ## 1. Manager process — `manager.toml`
 
-Override rule: **env vars beat TOML** (`BUZ_JWT_SECRET`, `BUZ_MARKETPLACE_URL`, `BUZ_PLUGIN_INDEX__LOCAL_DIR`). Nothing else overrides this file.
+Override rule: **env vars beat TOML** (`BUZ_JWT_SECRET`, `BUZ_MASTER_KEY`, `BUZ_MARKETPLACE_URL`, `BUZ_PLUGIN_INDEX__LOCAL_DIR`). Nothing else overrides this file.
 
 | Key | Declared in | Takes effect on | Overridable by |
 |---|---|---|---|
@@ -62,7 +65,8 @@ Override rule: **env vars beat TOML** (`BUZ_JWT_SECRET`, `BUZ_MARKETPLACE_URL`, 
 | `server.public_base_url` | `manager.toml → [server]` | Notify deep links (`BUZ_JOB_URL`) | — |
 | `database.url` / `database.path` / `max_connections` | `manager.toml → [database]` | Backend target (`url` wins) / pool | — |
 | `cluster.mode` | `manager.toml → [cluster]` | `single` only; `multi` refused at startup | — |
-| `auth.jwt_secret` (`BUZ_JWT_SECRET`) | `manager.toml → [auth]` | Signs JWTs **and** encrypts secrets | env |
+| `auth.jwt_secret` (`BUZ_JWT_SECRET`) | `manager.toml → [auth]` | Signs JWTs; also the fallback wrapper for data keys when no master key is set | env |
+| `crypto.master_key` / `master_key_file` (`BUZ_MASTER_KEY`) | `manager.toml → [crypto]` | Wraps the data keys that seal secrets/credentials/tokens at rest ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)). **Never** in the dashboard — which cipher and when data keys rotate is UI-managed, the master key is file-only | env |
 | `auth.jwt_ttl_hours` | `manager.toml → [auth]` | UI/API session tokens | — |
 | `auth.runner_register_token_ttl_hours` | `manager.toml → [auth]` | Runner registration tokens | — |
 | `auth.oidc.*` (`BUZ_OIDC_CLIENT_SECRET`) | `manager.toml → [auth.oidc]` | **Legacy seed**: imported into the database once at startup, then ignored — configure SSO in the web UI | env |

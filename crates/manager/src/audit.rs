@@ -57,6 +57,10 @@ pub enum Action {
     BrandingUpdate,
     BrandingReset,
 
+    // crypto (encryption at rest)
+    CryptoMigrate,
+    CryptoRotate,
+
     // environment
     EnvironmentConcurrencyCancel,
     EnvironmentCreate,
@@ -195,6 +199,8 @@ impl Action {
             Action::ApiTokenRevoke => "api_token.revoke",
             Action::BrandingUpdate => "branding.update",
             Action::BrandingReset => "branding.reset",
+            Action::CryptoMigrate => "crypto.migrate",
+            Action::CryptoRotate => "crypto.rotate",
             Action::EnvironmentConcurrencyCancel => "environment.concurrency_cancel",
             Action::EnvironmentCreate => "environment.create",
             Action::EnvironmentDelete => "environment.delete",
@@ -303,6 +309,10 @@ pub enum Resource<'a> {
     Setting {
         key: &'a str,
     },
+    /// The data key an encryption operation ended on.
+    Crypto {
+        key_id: &'a str,
+    },
     Runner {
         id: &'a str,
         name: &'a str,
@@ -396,6 +406,7 @@ impl<'a> Resource<'a> {
             Resource::PluginSource { .. } => "plugin_source",
             Resource::PluginPool { .. } => "plugin_pool",
             Resource::Setting { .. } => "setting",
+            Resource::Crypto { .. } => "crypto",
             Resource::Runner { .. } => "runner",
             Resource::SandboxHost { .. } => "sandbox_host",
             Resource::ResourceGrant { .. } => "resource_grant",
@@ -423,6 +434,7 @@ impl<'a> Resource<'a> {
                 version,
             } => format!("{namespace}/{plugin_id}@{version}"),
             Resource::Setting { key } => (*key).to_string(),
+            Resource::Crypto { key_id } => (*key_id).to_string(),
             Resource::PluginPoolEntry {
                 namespace,
                 plugin_id,
@@ -442,6 +454,7 @@ impl<'a> Resource<'a> {
             | Resource::Identity { name, .. } => (*name).to_string(),
             Resource::PluginPool { .. } | Resource::PluginPoolEntry { .. } => self.id(),
             Resource::Setting { key } => (*key).to_string(),
+            Resource::Crypto { .. } => self.id(),
         }
     }
 }
@@ -465,6 +478,8 @@ const AUDIT_SENSITIVE_KEYS: &[&str] = &[
     "password_hash",
     "register_token",
     "jwt_secret",
+    "master_key",
+    "wrapped_key",
 ];
 
 #[derive(Debug, Clone)]

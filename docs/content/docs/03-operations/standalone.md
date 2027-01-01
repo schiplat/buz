@@ -265,7 +265,8 @@ docker compose up -d
 
 | Variable | Required | Meaning |
 |----------|----------|---------|
-| `BUZ_JWT_SECRET` | **Yes** | Encrypts stored secrets; must stay stable across upgrades |
+| `BUZ_JWT_SECRET` | **Yes** | Signs sessions; also the fallback wrapper for data keys when `BUZ_MASTER_KEY` is unset; must stay stable across upgrades |
+| `BUZ_MASTER_KEY` | No | Recommended: wraps the data keys that seal secrets at rest ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)); back it up with `./data` |
 | `BUZ_MODE` | No | `all` (default) / `manager` / `runner` |
 | `BUZ_PORT` | No | Host port in Compose example (default `8080`) |
 | `IMAGE_TAG` | No | Image tag for Compose (default `latest`) |
@@ -320,10 +321,22 @@ docker compose restart
 
 `BUZ_JWT_SECRET` was not passed into the container. Fix `.env` / `-e` and recreate.
 
+**`the configured master_key cannot unwrap data key 'dk_…'`**
+
+`BUZ_MASTER_KEY` (or `[crypto] master_key`) changed or was lost. Restore the
+master key the database's data keys were wrapped with — without it every
+stored secret is unrecoverable (see
+[Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/)).
+
 **Secrets garbage after upgrade**
 
-`BUZ_JWT_SECRET` changed. Restore the old secret from backup `.env`, or re-enter
-Secrets/Hosts under the new secret.
+Pre-envelope data — values stored before the `buzenc:v2:` format. The
+dashboard shows a banner and the Encryption page lists the affected surfaces;
+convert them once with `scripts/legacy/migrate-crypto-v2.py` (see
+[Encryption at Rest → Legacy data](/docs/01-architecture/platform/encryption-at-rest/#legacy-data-pre-envelope)).
+Without a `[crypto] master_key`, the old data is also tied to the old
+`BUZ_JWT_SECRET`; restore that secret from backup `.env` for the migration,
+then set a master key.
 
 **Pull TLS timeout to Docker Hub**
 

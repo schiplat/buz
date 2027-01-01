@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 use crate::config::Config;
+use crate::crypto::KeyRing;
 use crate::services::log_broadcast::LogBroadcaster;
 use crate::services::oidc::OidcRuntime;
 use crate::store::exec::DbPool;
@@ -18,6 +19,15 @@ pub struct AppState {
     /// `None` inside the lock when SSO is disabled or its configuration is
     /// invalid — local login is unaffected either way.
     pub oidc: Arc<RwLock<Option<Arc<OidcRuntime>>>>,
+    /// The encryption key ring every at-rest cipher call goes through
+    /// (`seal` / `open`). Loaded lazily, so building the state never touches
+    /// the database; startup calls [`KeyRing::load`] explicitly.
+    pub crypto: Arc<KeyRing>,
+}
+
+/// Fixture/test default: a key ring for an in-memory database.
+pub fn test_keyring(pool: DbPool, config: &Config) -> Arc<KeyRing> {
+    Arc::new(KeyRing::new(pool, config).expect("test key ring"))
 }
 
 impl AppState {

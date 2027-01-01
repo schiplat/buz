@@ -17,6 +17,9 @@ services:
       - "${BUZ_PORT:-8080}:8080"
     environment:
       BUZ_JWT_SECRET: ${BUZ_JWT_SECRET:?set BUZ_JWT_SECRET in .env}
+      # Optional but recommended: master key that wraps the data keys sealing
+      # secrets at rest (docs: encryption at rest). Back it up with ./data.
+      BUZ_MASTER_KEY: ${BUZ_MASTER_KEY:-}
       # BUZ_MODE: all
     volumes:
       - ./data:/app/buz/data

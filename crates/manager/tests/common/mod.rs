@@ -214,6 +214,7 @@ pub fn test_config() -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -270,6 +271,7 @@ impl TestApp {
             config: test_config(),
             log_broadcast: LogBroadcaster::new(),
             oidc: manager::state::no_oidc(),
+            crypto: manager::state::test_keyring(pool.clone(), &test_config()),
         };
         Self {
             router: Router::new().nest("/api/v1", api::router(state)),
@@ -374,4 +376,15 @@ impl TestApp {
 /// The `data` envelope of an ApiResponse, or null when absent.
 pub fn data(json: &serde_json::Value) -> serde_json::Value {
     json.get("data").cloned().unwrap_or_default()
+}
+
+/// A key ring for a test database (jwt_secret-derived KEK, the fallback an
+/// install without `[crypto] master_key` uses).
+pub fn test_keyring(pool: &DbPool) -> std::sync::Arc<manager::crypto::KeyRing> {
+    manager::state::test_keyring(pool.clone(), &test_config())
+}
+
+/// JSON object → string map, the shape `trigger_params` is read as.
+pub fn map(value: &serde_json::Value) -> std::collections::HashMap<String, String> {
+    manager::crypto::trigger_params_to_map(value)
 }

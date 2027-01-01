@@ -76,7 +76,7 @@ This is where the platforms genuinely differ — everything else is degrees.
 
 | Dimension | Buz | Drone | GitHub Actions | Jenkins |
 |---|---|---|---|---|
-| Built-in storage | ✅ AES-256-GCM encryption at rest ([Secrets & Access](/docs/01-architecture/platform/secrets-access-control/)) | ✅ Basic secrets | ✅ org / repo / environment tiers | ✅ Credentials plugin |
+| Built-in storage | ✅ Envelope encryption at rest — AES-256-GCM or **SM4-GCM (国密)**, switchable from the admin UI with online re-seal; master key stays in the config file ([Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/), [Secrets & Access](/docs/01-architecture/platform/secrets-access-control/)) | ✅ Basic secrets | ✅ org / repo / environment tiers | ✅ Credentials plugin |
 | Injection model | `${secrets.NAME}` at the use site; **never auto-injected** into the process environment | Environment injection | Explicit references, masked in logs | `withCredentials` wrapping |
 | GitHub Actions interop | ✅ Bind secrets/variables to GitHub repos and push them to Actions with one click ([GHA Sync](/docs/01-architecture/platform/github-actions-sync/)) | — | — | — |
 

@@ -17,6 +17,7 @@ async fn metrics_app() -> Router {
         config: common::test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(common::test_db(4).await, &common::test_config()),
     };
     Router::new()
         .route("/metrics", get(api::metrics::metrics))
@@ -111,6 +112,10 @@ async fn metrics_counts_rows_and_leaks_no_identifiers() {
         config: common::test_config(),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(
+            manager::store::exec::DbPool::from_sqlite(&pool),
+            &common::test_config(),
+        ),
     };
     let app = Router::new()
         .route("/metrics", get(api::metrics::metrics))

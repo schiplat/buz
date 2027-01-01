@@ -473,7 +473,7 @@ async fn migrate_host_whitelists_to_runners(pool: &SqlitePool) {
 /// dispatch below, and **never edit or reorder an existing entry** — its
 /// version is already recorded on deployed databases, so an edited body would
 /// silently never run. New bodies need not be idempotent: they run once.
-const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
 /// Highest SQLite schema version this build applies. The SQLite → Postgres
 /// migration tool requires its source to be at this version: the copy
@@ -537,6 +537,7 @@ async fn apply_migration(pool: &SqlitePool, jwt_secret: &str, version: i64) -> a
         10 => apply_v10_oidc_settings_claim_auth(pool).await,
         11 => apply_v11_failure_summary(pool).await,
         12 => apply_v12_job_list_indexes(pool).await,
+        13 => apply_v13_crypto_keys(pool).await,
         other => anyhow::bail!("unknown migration version {other}"),
     }
 }
@@ -844,8 +845,8 @@ async fn apply_v10_oidc_settings_claim_auth(pool: &SqlitePool) -> anyhow::Result
 
 /// v5: web-editable SSO configuration (`platform/oidc-sso.md`, Phase 1.5).
 /// Single-row table holding the dashboard-managed OIDC settings; the client
-/// secret is stored encrypted at rest (`buzenc:v1:` via `crypto::encrypt`,
-/// re-encrypted by `rotate-jwt-key`). Absent row = file `[auth.oidc]` seed
+/// secret is stored encrypted at rest (`buzenc:v2:` via the key ring, see
+/// `platform/encryption-at-rest.md`). Absent row = file `[auth.oidc]` seed
 /// applies; a saved row makes the database authoritative (DB > file).
 async fn apply_v5_oidc_settings(pool: &SqlitePool) -> anyhow::Result<()> {
     sqlx::query(
@@ -861,6 +862,32 @@ async fn apply_v5_oidc_settings(pool: &SqlitePool) -> anyhow::Result<()> {
             updated_by TEXT NOT NULL DEFAULT '',
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// v13: envelope encryption — the data keys (`crypto::keys`). One row per
+/// key; the partial unique index makes "exactly one active" a database
+/// invariant on both backends. `wrapped_key` is KEK-sealed key material.
+async fn apply_v13_crypto_keys(pool: &SqlitePool) -> anyhow::Result<()> {
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS crypto_keys (
+            id TEXT PRIMARY KEY,
+            algorithm TEXT NOT NULL,
+            wrapped_key TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            retired_at TEXT
+        )",
+    )
+    .execute(pool)
+    .await?;
+    sqlx::query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_keys_one_active \
+         ON crypto_keys(status) WHERE status = 'active'",
     )
     .execute(pool)
     .await?;

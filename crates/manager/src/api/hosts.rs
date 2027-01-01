@@ -9,7 +9,6 @@ use shared::rbac::Perm;
 use uuid::Uuid;
 
 use crate::audit::{self, Action, AuditEvent};
-use crate::crypto;
 use crate::middleware::AuthUser;
 use crate::rbac::{host_team_id, resolve_optional_team_id};
 use crate::ssh_probe::{self, ProbeParams};
@@ -90,7 +89,10 @@ pub async fn create(
     let encrypted_cred_data = if credential_data.is_empty() {
         String::new()
     } else {
-        crypto::encrypt(&credential_data, &state.config.auth.jwt_secret)
+        state
+            .crypto
+            .seal(&credential_data)
+            .await
             .map_err(|e| AppError::Internal(format!("credential encryption failed: {e}")))?
     };
 
@@ -98,7 +100,10 @@ pub async fn create(
     let encrypted_passphrase = if passphrase.is_empty() {
         String::new()
     } else {
-        crypto::encrypt(&passphrase, &state.config.auth.jwt_secret)
+        state
+            .crypto
+            .seal(&passphrase)
+            .await
             .map_err(|e| AppError::Internal(format!("passphrase encryption failed: {e}")))?
     };
 
@@ -222,7 +227,10 @@ pub async fn update(
         let encrypted = if cd.is_empty() {
             String::new()
         } else {
-            crypto::encrypt(cd, &state.config.auth.jwt_secret)
+            state
+                .crypto
+                .seal(cd)
+                .await
                 .map_err(|e| AppError::Internal(format!("credential encryption failed: {e}")))?
         };
         crate::store::hosts::update_credential_data(&state.db(), &id, &encrypted).await?;
@@ -232,7 +240,10 @@ pub async fn update(
         let encrypted = if pp.is_empty() {
             String::new()
         } else {
-            crypto::encrypt(pp, &state.config.auth.jwt_secret)
+            state
+                .crypto
+                .seal(pp)
+                .await
                 .map_err(|e| AppError::Internal(format!("passphrase encryption failed: {e}")))?
         };
         crate::store::hosts::update_credential_passphrase(&state.db(), &id, &encrypted).await?;
@@ -381,7 +392,7 @@ pub async fn test_connection(
                         .into(),
                 })));
             }
-            cred_data = crypto::decrypt(&stored, &state.config.auth.jwt_secret).map_err(|e| {
+            cred_data = state.crypto.open(&stored).await.map_err(|e| {
                 AppError::ValidationFailed(format!(
                     "stored credential cannot be decrypted ({e}); re-save the host credential"
                 ))
@@ -391,7 +402,7 @@ pub async fn test_connection(
         if passphrase.trim().is_empty() && cred_type == "key_path" {
             let stored_pp: String = stored_creds.credential_passphrase;
             if !stored_pp.is_empty() {
-                match crypto::decrypt(&stored_pp, &state.config.auth.jwt_secret) {
+                match state.crypto.open(&stored_pp).await {
                     Ok(pp) => passphrase = pp,
                     Err(e) => {
                         tracing::warn!("host probe: passphrase decrypt failed: {e}");

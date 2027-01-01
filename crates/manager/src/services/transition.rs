@@ -34,7 +34,7 @@ pub(crate) async fn announce_job_status(
 ) {
     announce_job_status_ctx(
         &state.db(),
-        &state.config.auth.jwt_secret,
+        state.crypto.clone(),
         &state.config.server.public_base_url,
         &state.log_broadcast,
         job_id,
@@ -50,7 +50,7 @@ pub(crate) async fn announce_job_status(
 /// forget the notify half or hand-build a different payload.
 pub(crate) async fn announce_job_status_ctx(
     pool: &crate::store::exec::DbPool,
-    jwt_secret: &str,
+    keys: std::sync::Arc<crate::crypto::KeyRing>,
     public_base_url: &str,
     broadcast: &crate::services::log_broadcast::LogBroadcaster,
     job_id: &str,
@@ -60,7 +60,7 @@ pub(crate) async fn announce_job_status_ctx(
     if notify && is_notify_status(status) {
         crate::services::notify::spawn_job_notify(
             pool.clone(),
-            jwt_secret.to_string(),
+            keys,
             public_base_url.to_string(),
             job_id.to_string(),
             status.to_string(),

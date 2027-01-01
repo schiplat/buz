@@ -18,7 +18,6 @@ use shared::protocol::response::ApiResponse;
 use uuid::Uuid;
 
 use crate::audit::{self, Action, AuditEvent};
-use crate::crypto;
 use crate::middleware::{AuthUser, PlatformAdmin};
 use crate::state::AppState;
 
@@ -511,7 +510,10 @@ pub async fn upsert_secret_override(
     let kind = shared::secret_kind::normalize_secret_kind(Some(&kind_raw));
     crate::store::environments::validate_secret_override_value(req.value.trim())?;
 
-    let cipher = crypto::encrypt(req.value.trim(), &state.config.auth.jwt_secret)
+    let cipher = state
+        .crypto
+        .seal(req.value.trim())
+        .await
         .map_err(|e| AppError::Internal(format!("encrypt secret override: {e}")))?;
 
     crate::store::environments::upsert_secret_override(&state.db(), &id, &req.secret_id, &cipher)

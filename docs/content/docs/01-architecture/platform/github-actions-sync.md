@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS github_connections (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,                              -- e.g. "buz-org-writer"
     api_base_url TEXT NOT NULL DEFAULT 'https://api.github.com',  -- GitHub Enterprise Server support
-    token_ciphertext TEXT NOT NULL,                         -- crypto::encrypt(token, jwt_secret)
+    token_ciphertext TEXT NOT NULL,                         -- sealed at rest (buzenc:v2:)
     fetch_owners TEXT NOT NULL DEFAULT '',                  -- comma-separated owners to auto-fetch
     fetch_interval_minutes INTEGER,                         -- poll interval; NULL disables auto-fetch
     last_fetch_at TEXT,                                     -- last successful fetch (manual or auto)
@@ -80,8 +80,8 @@ CREATE TABLE IF NOT EXISTS github_connections (
 );
 ```
 
-The PAT is encrypted at rest with the existing `crypto::encrypt` (AES-256-GCM,
-`jwt_secret`). API responses never include the token; audit logs only record
+The PAT is sealed at rest under the instance's data key (see
+[Encryption at Rest](./encryption-at-rest/)). API responses never include the token; audit logs only record
 `has_token=true`.
 
 Auto-fetch is per-connection: `fetch_owners` (comma-separated org/user names) +

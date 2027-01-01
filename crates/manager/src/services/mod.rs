@@ -1,5 +1,6 @@
 pub mod consistency_scan;
 pub mod cron_scheduler;
+pub mod crypto_migrate;
 pub mod debug_log_cleanup;
 pub mod definition_backfill;
 pub mod definition_transfer;
@@ -18,7 +19,6 @@ pub mod plugin_pool;
 pub mod plugin_resolver;
 pub mod poll_events;
 pub mod resource_grants;
-pub mod rotate_key;
 pub mod runner_monitor;
 pub mod sample_pipeline;
 pub mod sandbox_config;

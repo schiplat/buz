@@ -84,6 +84,11 @@ path = "./data/buz.db"
 # Prefer: export BUZ_JWT_SECRET="$(openssl rand -hex 32)"
 jwt_secret = ""
 
+[crypto]
+# Optional but recommended: master key wrapping the data keys that seal
+# stored secrets at rest. Env: BUZ_MASTER_KEY.
+master_key = ""
+
 [logging]
 level = "info"
 ```

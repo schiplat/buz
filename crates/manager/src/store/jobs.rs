@@ -1385,13 +1385,14 @@ pub async fn purge_debug_job_logs(pool: &DbPool, job_id: &str) -> Result<(), App
     Ok(())
 }
 
-/// Fail a job orphaned by its runner going offline and append the
-/// runner-lost log chunk. Returns whether the guarded update applied — the
-/// job may have finished in the window between the orphan scan and this
-/// write, and a finished job must not be marked failed afterwards. Errors
-/// propagate (the caller logs them): a swallowed failure would strand the
-/// job in `running` until lease expiry.
-pub async fn fail_orphaned_job(
+/// Fail a job the Manager itself takes out of `running`/`pending` — its
+/// runner went offline, or the claim could not be delivered — and append
+/// `log_content` as the job-log chunk saying why. Returns whether the guarded
+/// update applied: the job may have finished in the window between the
+/// caller's decision and this write, and a finished job must not be marked
+/// failed afterwards. Errors propagate (the caller logs them): a swallowed
+/// failure would strand the job in `running` until lease expiry.
+pub async fn fail_job_with_log(
     pool: &DbPool,
     job_id: &str,
     log_content: &str,

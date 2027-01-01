@@ -1,0 +1,56 @@
+{
+ "fallback_kek": {
+  "jwt_secret": "test-secret-0123456789-abcdefghijklmnop",
+  "master_key": null,
+  "kek_hex": "2993059c96c154bdc4915726a6143d8e4289511c43b10876b9d84e57795bbf03",
+  "key_row": {
+   "id": "dk_7ef713f3e855e099",
+   "algorithm": "aes-256-gcm",
+   "wrapped_key": "buzenc:v2:aes-256-gcm:kek:twCRXbAnrkjZsXrYXzhYLn/NFoGZOqzexJGletFhQwHOt8q+xe/e28d40oqVie1/NK85AZMvXU9Xm7dv",
+   "status": "active",
+   "created_by": "migration-script",
+   "created_at": "2027-01-01 09:00:00"
+  },
+  "samples": [
+   {
+    "plaintext": "legacy-secret-value",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_7ef713f3e855e099:v3bhvlwfu+aOkdsQkStrF205Zl1cX0MK0eIm7ZazfytoLk+BsBYHaMob6UpEYKw="
+   },
+   {
+    "plaintext": "-----BEGIN OPENSSH PRIVATE KEY-----\nkey\n",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_7ef713f3e855e099:tNDkrLns8NfBb9H/9Gm4iKeqXwlC68vrYg2JtkH44GH9R1TgxSwupYHyE5TzdJK//SOKY6LN/RRZtqAYs8FOh3IWPwg="
+   },
+   {
+    "plaintext": "p@ssw0rd-中文-🔑",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_7ef713f3e855e099:Kzee4Qb/LJnf63IS7b7CS8s7gAmroWkKXpBZgtXFpaaesZc9Q5VZwfQWx52XVIRS"
+   }
+  ]
+ },
+ "master_key_kek": {
+  "jwt_secret": "test-secret-0123456789-abcdefghijklmnop",
+  "master_key": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+  "kek_hex": "f045192d47c8cfd5ed101341b44472ed74b50b3f8fa8824f38f77a0ec11fd023",
+  "key_row": {
+   "id": "dk_5ef15f15f22e67cd",
+   "algorithm": "aes-256-gcm",
+   "wrapped_key": "buzenc:v2:aes-256-gcm:kek:VN299IV2fuOIbFywJr4vZNynhG/RmoI9JDf4l4T5IM96Rg2YWcn5T74JfL1n1GR285j1LwyP78j2b1eG",
+   "status": "active",
+   "created_by": "migration-script",
+   "created_at": "2027-01-01 09:00:00"
+  },
+  "samples": [
+   {
+    "plaintext": "legacy-secret-value",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_5ef15f15f22e67cd:yiKBdYSH62PdLgaFxPD77war5k6yhW02sCK9AR77VBxaDcf+VydFSPIx6qZ6C0o="
+   },
+   {
+    "plaintext": "-----BEGIN OPENSSH PRIVATE KEY-----\nkey\n",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_5ef15f15f22e67cd:C5CDzqVGTNN+n5XqnLZgXe3rWjPjx0mu6nUgszIPEFccO7MufCTgtevc+V1H+/n92ZKM7fO/pJgnzt6nzLAkg+FcFHM="
+   },
+   {
+    "plaintext": "p@ssw0rd-中文-🔑",
+    "ciphertext": "buzenc:v2:aes-256-gcm:dk_5ef15f15f22e67cd:kEXvzycs+mlmNxTOiq8pJZjxZ26o9WD9CCwUcI6aAevWtqPuvKJys5vkFgXw9Uit"
+   }
+  ]
+ }
+}

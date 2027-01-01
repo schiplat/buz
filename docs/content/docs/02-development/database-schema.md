@@ -6,6 +6,8 @@ description: "Buz Phase 1 database tables and indexes"
 
 All tables use SQLite with WAL mode enabled, synchronous=NORMAL, and foreign_keys=ON.
 
+Encrypted columns hold `buzenc:v2:<algorithm>:<key_id>:<base64>` strings sealed under a data key from `crypto_keys` (AES-256-GCM or SM4-GCM). Values without that prefix are pre-envelope data this build does not load — see [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/).
+
 ## Tables
 
 ### runners
@@ -39,7 +41,7 @@ SSH remote host configuration. Stores encrypted credentials (private key or pass
 |--------|------|-------|
 | name | TEXT | Unique per owner: per team when scoped, per platform tier when `team_id` is `NULL`/`''` |
 | credential_type | TEXT | `vault`, `key_path`, or `agent` |
-| credential_data | TEXT | AES-256-GCM encrypted private key or password; empty for `agent` |
+| credential_data | TEXT | Sealed at rest (`buzenc:v2:`) private key or password; empty for `agent` |
 | team_id | TEXT NULL | `NULL`/`''` = platform-owned (usable by every team, platform-admin managed); otherwise team-scoped |
 
 ### users / teams / team_members (Phase 2 RBAC)
@@ -122,7 +124,7 @@ Secret storage. Values are stored in the database and injected as environment va
 |--------|------|-------|
 | id | TEXT PK | UUID v4 |
 | name | TEXT | Secret name (e.g. `DOCKER_PASS`, `GIT_SSH_KEY`); unique per `(team_id, name)` |
-| value | TEXT | AES-256-GCM ciphertext only (plaintext rows are rejected at decrypt) |
+| value | TEXT | Sealed at rest (`buzenc:v2:`) only (plaintext and pre-envelope rows are rejected at decrypt) |
 | team_id | TEXT | Owning team (required after bootstrap) |
 | share_with_team | INTEGER NOT NULL DEFAULT 0 | `1` = same-team pipelines may reference this secret without an explicit binding (allowlist only, never env injection); `0` = explicit bind/reference only. See [Secrets Access Control](/docs/01-architecture/platform/secrets-access-control/) |
 | kind | TEXT NOT NULL DEFAULT `'generic'` | `generic` = env inject; `registry` = legacy JSON credentials retained on existing rows (no longer creatable or validated; kernel support removed in the 2.x retirement). Historical backfill marked decryptable registry JSON as `registry`. |
@@ -151,7 +153,7 @@ GitHub/Gitee webhook adapter config per pipeline. See [Git Webhook Triggers](/do
 | label | TEXT | Optional display name |
 | provider | TEXT | `github` \| `gitee` |
 | hook_key | TEXT UNIQUE | Opaque URL path segment |
-| secret_ciphertext | TEXT | AES-256-GCM; plaintext shown once in UI; pasted into platform Webhook Secret |
+| secret_ciphertext | TEXT | Sealed at rest (`buzenc:v2:`); plaintext shown once in UI; pasted into platform Webhook Secret |
 | branch_filter | TEXT | Optional; empty = all branches |
 | enabled | INTEGER | 0/1 |
 | created_at, updated_at | TEXT | |
@@ -189,7 +191,7 @@ See [GitHub Actions Secrets/Variables Sync](/docs/01-architecture/platform/githu
 | id | TEXT PK | UUID v4 |
 | name | TEXT UNIQUE | Human-readable name, e.g. `buz-org-writer` |
 | api_base_url | TEXT | Default `https://api.github.com`; GHE server base URL supported |
-| token_ciphertext | TEXT | AES-256-GCM ciphertext (`crypto::encrypt(token, jwt_secret)`); never returned by API |
+| token_ciphertext | TEXT | Sealed at rest (`buzenc:v2:`); never returned by API |
 | fetch_owners | TEXT | Comma-separated org/user owners to auto-fetch; empty string disables |
 | fetch_interval_minutes | INTEGER NULL | Poll interval; NULL disables auto-fetch. Must be > 0 when set |
 | last_fetch_at | TEXT NULL | Last successful fetch (manual or auto); drives the scheduler's due check |
@@ -224,7 +226,7 @@ repo, plus the last operation state.
 | last_status | TEXT | `pending` \| `ok` \| `failed` |
 | last_error | TEXT | Failure message; empty when ok |
 | last_op | TEXT | Last operation: `bind` (added) \| `push` (value pushed) \| `unbind` (remote cleanup failed, row kept) |
-| override_value | TEXT NULL | Per-repo Actions value when pushing. **Variables**: plaintext; `NULL` = inherit `platform_vars.value`. **Secrets**: AES-256-GCM ciphertext (same scheme as `secrets.value`); `NULL` = inherit secret default. API never returns secret override plaintext (`has_override` only). |
+| override_value | TEXT NULL | Per-repo Actions value when pushing. **Variables**: plaintext; `NULL` = inherit `platform_vars.value`. **Secrets**: sealed at rest (same scheme as `secrets.value`); `NULL` = inherit secret default. API never returns secret override plaintext (`has_override` only). |
 | created_at, updated_at | TEXT | Auto-managed |
 | UNIQUE(secret_id, repo_id) / UNIQUE(var_id, repo_id) | | One bind per resource per repo |
 
@@ -350,3 +352,16 @@ Singleton (`id = 1`) instance logo uploaded from **Settings → Branding**.
 The public read path is `GET /api/v1/branding` (descriptor + recommendations)
 and `GET /api/v1/branding/logo` (bytes, ETag + `nosniff` + restrictive CSP).
 See [Instance Branding](/docs/01-architecture/platform/branding/).
+
+### crypto_keys (envelope encryption)
+
+The data keys that seal every encrypted column (SQLite migration v13, Postgres `012_crypto_keys.sql`). Design: [Encryption at Rest](/docs/01-architecture/platform/encryption-at-rest/).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | TEXT PK | `dk_` + 16 hex chars |
+| algorithm | TEXT | `aes-256-gcm` \| `sm4-gcm` |
+| wrapped_key | TEXT | The key material sealed under the master key: `buzenc:v2:<algorithm>:kek:<base64>` — the database never holds it in the clear |
+| status | TEXT | `active` \| `retired`; partial unique index `idx_crypto_keys_one_active` enforces exactly one active key |
+| created_by | TEXT | `system` (first start), `migration-script`, or the admin's user id |
+| created_at / retired_at | TEXT | Retired keys are kept — values sealed before a re-seal still name them |

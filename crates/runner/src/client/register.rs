@@ -222,8 +222,8 @@ pub async fn register_with_center(
         anyhow::bail!(
             "registration failed ({status}): {body}\n  \
              The manager rejected this runner's credential. Either the runner was \
-             deleted in the Manager, or the manager's JWT signing key was rotated \
-             (buz-manager rotate-jwt-key) and the cached credential is stale.\n  \
+             deleted in the Manager, or the manager's JWT signing key (auth.jwt_secret) \
+             changed and the cached credential is stale.\n  \
              Recovery: re-create the runner (or re-issue its register token) in the \
              Manager, update [runner] register_token here, and delete the token \
              cache at {}.",

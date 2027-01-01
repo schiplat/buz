@@ -10,17 +10,38 @@ use shared::secret_kind::{normalize_secret_kind, validate_secret_name};
 use uuid::Uuid;
 
 use crate::audit::{self, secret_snapshot, Action, AuditEvent};
-use crate::crypto;
+use crate::crypto::{self, CryptoError, KeyRing};
 use crate::middleware::AuthUser;
 use crate::rbac::{resolve_required_team_id, secret_team_id, team_in_clause};
 use crate::state::AppState;
 
-/// Decrypt for API display with partial redaction. Plaintext/corrupt rows are
-/// not shown — operators must re-save (`reencrypt_required: true`).
-fn value_fields_for_api(stored: &str, jwt_secret: &str) -> (String, bool) {
-    match crypto::decrypt(stored, jwt_secret) {
-        Ok(plain) => (crypto::mask_for_display(&plain), false),
-        Err(_) => ("****".to_string(), true),
+/// Display fields for one stored value: partial redaction when it opens;
+/// otherwise a mask plus the reason. `reencrypt_required` covers every
+/// unreadable value (operators re-save it); `legacy_format` narrows it to
+/// pre-envelope data the one-off migration script converts.
+struct ValueFields {
+    value: String,
+    reencrypt_required: bool,
+    legacy_format: bool,
+}
+
+async fn value_fields_for_api(keys: &KeyRing, stored: &str) -> ValueFields {
+    match keys.open(stored).await {
+        Ok(plain) => ValueFields {
+            value: crypto::mask_for_display(&plain),
+            reencrypt_required: false,
+            legacy_format: false,
+        },
+        Err(CryptoError::LegacyFormat) => ValueFields {
+            value: "****".into(),
+            reencrypt_required: true,
+            legacy_format: true,
+        },
+        Err(_) => ValueFields {
+            value: "****".into(),
+            reencrypt_required: true,
+            legacy_format: false,
+        },
     }
 }
 
@@ -50,31 +71,33 @@ pub async fn list(
         team_filter.as_ref().map(|(_, ids)| ids.as_slice()),
     )
     .await?;
-    let jwt = &state.config.auth.jwt_secret;
-
     // Batch-load GitHub bind summaries so list rows can render bound repos.
     let secret_ids: Vec<String> = rows.iter().map(|s| s.id.clone()).collect();
     let binds_map = super::github_sync::secret_binds_map(&state, &secret_ids).await?;
 
-    let secrets: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|s| {
-            let (value, reencrypt_required) = value_fields_for_api(&s.value, jwt);
-            let github_binds = binds_map.get(&s.id).cloned().unwrap_or_default();
-            serde_json::json!({
+    let mut secrets: Vec<serde_json::Value> = Vec::with_capacity(rows.len());
+    for s in rows {
+        let fields = value_fields_for_api(&state.crypto, &s.value).await;
+        let ValueFields {
+            value,
+            reencrypt_required,
+            legacy_format,
+        } = fields;
+        let github_binds = binds_map.get(&s.id).cloned().unwrap_or_default();
+        secrets.push(serde_json::json!({
                 "id": s.id,
                 "name": s.name,
                 "value": value,
                 "reencrypt_required": reencrypt_required,
+                "legacy_format": legacy_format,
                 "owner_group": s.owner_group,
                 "team_id": s.team_id,
                 "share_with_team": share_with_team_from_row(s.share_with_team),
                 "kind": normalize_secret_kind(Some(&s.kind)),
                 "updated_at": s.updated_at,
                 "github_binds": github_binds,
-            })
-        })
-        .collect();
+        }));
+    }
 
     Ok(Json(ApiResponse::success(secrets)))
 }
@@ -114,7 +137,10 @@ pub async fn create(
 
     let id = Uuid::new_v4().to_string();
 
-    let encrypted = crypto::encrypt(&req.value, &state.config.auth.jwt_secret)
+    let encrypted = state
+        .crypto
+        .seal(&req.value)
+        .await
         .map_err(|e| AppError::Internal(format!("secret encryption failed: {e}")))?;
 
     let share_with_team = req.share_with_team.unwrap_or(false);
@@ -167,13 +193,18 @@ pub async fn get_one(
         .await?
         .ok_or_else(|| AppError::NotFound("secret not found".into()))?;
 
-    let (value, reencrypt_required) = value_fields_for_api(&s.value, &state.config.auth.jwt_secret);
+    let ValueFields {
+        value,
+        reencrypt_required,
+        legacy_format,
+    } = value_fields_for_api(&state.crypto, &s.value).await;
 
     Ok(Json(ApiResponse::success(serde_json::json!({
         "id": s.id,
         "name": s.name,
         "value": value,
         "reencrypt_required": reencrypt_required,
+        "legacy_format": legacy_format,
         "owner_group": s.owner_group,
         "team_id": s.team_id,
         "share_with_team": share_with_team_from_row(s.share_with_team),
@@ -264,7 +295,10 @@ pub async fn update(
         )
         .await?;
     } else {
-        let encrypted = crypto::encrypt(&req.value, &state.config.auth.jwt_secret)
+        let encrypted = state
+            .crypto
+            .seal(&req.value)
+            .await
             .map_err(|e| AppError::Internal(format!("secret encryption failed: {e}")))?;
         crate::store::secrets::update_value_and_metadata(
             &state.db(),
@@ -282,7 +316,7 @@ pub async fn update(
     // does not depend on the platform default).
     let mut github_binds_stale: u64 = 0;
     if !req.value.is_empty() {
-        let value_changed = match crypto::decrypt(&current_value, &state.config.auth.jwt_secret) {
+        let value_changed = match state.crypto.open(&current_value).await {
             Ok(plain) => plain != req.value,
             Err(_) => true, // corrupt / legacy plaintext — treat as a real change
         };

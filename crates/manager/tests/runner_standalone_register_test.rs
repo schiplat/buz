@@ -60,6 +60,7 @@ fn base_config(standalone: bool) -> Config {
         storage: Default::default(),
         logging: Default::default(),
         marketplace_url: String::new(),
+        crypto: Default::default(),
     }
 }
 
@@ -76,6 +77,7 @@ async fn test_app(standalone: bool) -> Router {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: common::test_keyring(&pool),
     };
     Router::new().nest("/api/v1", api::router(state))
 }
@@ -146,6 +148,7 @@ async fn production_mode_rejects_empty_token() {
         config: base_config(false),
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: manager::state::test_keyring(pool.clone(), &base_config(false)),
     };
     let app = Router::new().nest("/api/v1", api::router(state));
     let loopback: SocketAddr = "127.0.0.1:9".parse().unwrap();
@@ -183,6 +186,7 @@ async fn standalone_rejects_non_loopback_even_with_token() {
         config,
         log_broadcast: LogBroadcaster::new(),
         oidc: manager::state::no_oidc(),
+        crypto: common::test_keyring(&pool),
     };
     let app = Router::new().nest("/api/v1", api::router(state));
     let remote: SocketAddr = "10.0.0.5:9".parse().unwrap();
